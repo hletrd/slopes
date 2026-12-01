@@ -14,16 +14,16 @@
     "node": ">=24"
   },
   "dependencies": {
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.6",
-    "@vitejs/plugin-rsc": "^0.5.19",
+    "@vitejs/plugin-rsc": "^0.5.41",
     "typescript": "^5.8.3",
-    "vite": "^7.3.1",
-    "vinext": "latest"
+    "vinext": "latest",
+    "vite": "^7.3.8"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
