@@ -1313,6 +1313,26 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
   }
 
+  // The relay lists Vivaldi channels that have sent nothing for a while; their tiles go to the end of the resort grid.
+  let offlineVivaldi = new Set();
+  let vivaldiStatusReady = Promise.resolve();
+  function loadVivaldiStatus() {
+    const base = window.location.hostname === 'hletrd.github.io' ? 'https://ski.atik.kr' : '';
+    const request = fetch(`${base}/relay/vivaldi/status`)
+      .then(response => response.ok ? response.json() : null)
+      .then(status => {
+        if (status && Array.isArray(status.offline)) offlineVivaldi = new Set(status.offline);
+      })
+      .catch(() => {});
+    return Promise.race([request, new Promise(resolve => setTimeout(resolve, 1000))]);
+  }
+
+  function isOfflineVivaldi(webcam) {
+    if (webcam.video_type !== 'vivaldi') return false;
+    const [channel, serial] = String(webcam.video || '').split(':');
+    return offlineVivaldi.has(`${serial}:${channel}`);
+  }
+
   function loadAllWebcams(resortId) {
     const resort = data.find(r => r.id === resortId);
     if (!resort) return;
@@ -1338,7 +1358,11 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     videosGrid.innerHTML = '';
 
-    webcams.forEach((webcam, index) => {
+    // Offline cameras keep their index, so links and favorites still point at them.
+    const order = webcams.map((webcam, index) => index)
+      .sort((a, b) => isOfflineVivaldi(webcams[a]) - isOfflineVivaldi(webcams[b]));
+    order.forEach(index => {
+      const webcam = webcams[index];
       const videoUrl = webcam.video || webcam.link;
       if (!videoUrl) return;
 
@@ -1772,9 +1796,12 @@ document.addEventListener('DOMContentLoaded', async function () {
       return;
     }
 
-    if (window.location.hash) {
-      handleHashChange();
-    }
+    // The first grid waits up to a second for the relay so dark Vivaldi channels start at the end.
+    vivaldiStatusReady.then(() => {
+      if (window.location.hash) {
+        handleHashChange();
+      }
+    });
   }
 
   function createVideoPlayer(videoUrl, container, id, videoType, autoplayOverride = null) {
@@ -2566,6 +2593,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   function initializeApp() {
     let initialWeatherDataPromise = Promise.resolve(null);
+    vivaldiStatusReady = loadVivaldiStatus();
 
     if (window.location.hash) {
       initialWeatherDataPromise = fetch('weather.json?v=' + new Date().getTime())
@@ -2634,11 +2662,13 @@ document.addEventListener('DOMContentLoaded', async function () {
           updateAllResortsWeather();
         }
 
-        if (window.location.hash) {
-          handleHashChange();
-        } else {
-          updateFavoritesDisplay();
-        }
+        return vivaldiStatusReady.then(() => {
+          if (window.location.hash) {
+            handleHashChange();
+          } else {
+            updateFavoritesDisplay();
+          }
+        });
       })
       .catch(error => {
         console.error('Error initializing app:', error);
