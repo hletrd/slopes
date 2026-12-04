@@ -1840,6 +1840,11 @@ document.addEventListener('DOMContentLoaded', async function () {
           }
         };
 
+        // A message posted before vivaldi.html loads is lost, so re-send the wanted state once it loads.
+        iframe.addEventListener('load', () => {
+          iframe.contentWindow?.postMessage({ action: vivaldiPlayerWrapper._paused ? 'pause' : 'play' }, '*');
+        });
+
         // Track this Vivaldi player for concurrent stream management
         activeVivaldiPlayers.push(vivaldiPlayerWrapper);
 
@@ -3018,10 +3023,15 @@ document.addEventListener('DOMContentLoaded', async function () {
   window.addEventListener('scroll', onScrollOrResize, { passive: true });
   window.addEventListener('resize', onScrollOrResize, { passive: true });
 
+  // Vivaldi, YouTube and iframe embeds return dispose-only handles; only Video.js players expose playback.
+  function isPlaybackPlayer(player) {
+    return player && typeof player.el === 'function' && typeof player.paused === 'function';
+  }
+
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       activePlayers.forEach(player => {
-        if (!player.paused()) {
+        if (isPlaybackPlayer(player) && !player.paused()) {
           player.pause();
         }
       });
@@ -3040,6 +3050,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     // Filter out disposed players or those not in the DOM
     activePlayers = activePlayers.filter(player => {
+      if (!isPlaybackPlayer(player)) return true;
       const el = player.el();
       return el && document.body.contains(el);
     });
@@ -3051,7 +3062,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
 
     // Combine Video.js players and Vivaldi players for unified management
-    const allPlayers = [...activePlayers, ...activeVivaldiPlayers];
+    const allPlayers = [...activePlayers.filter(isPlaybackPlayer), ...activeVivaldiPlayers];
 
     const playersWithPosition = allPlayers.map(player => {
       const el = player.el();
