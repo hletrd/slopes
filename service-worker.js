@@ -1,4 +1,5 @@
-const CACHE_NAME = 'slopes-cam-v11';
+const CACHE_NAME = 'slopes-cam-v12';
+const NETWORK_TIMEOUT = 4000;
 const urlsToCache = [
   './',
   './index.html',
@@ -43,108 +44,72 @@ const externalResources = [
 const isLocalhost = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
 
 self.addEventListener('install', event => {
+  // New workers take over at once so a deploy reaches open tabs without waiting for every tab to close.
+  self.skipWaiting();
   if (isLocalhost) return;
 
   event.waitUntil(
+    // Each file is cached on its own so one missing file cannot block the update.
     caches.open(CACHE_NAME)
-      .then(cache => {
-        console.log('Opened cache');
-        return cache.addAll(urlsToCache)
-          .then(() => {
-            return Promise.allSettled(
-              externalResources.map(url =>
-                fetch(url, { mode: 'no-cors' })
-                  .then(response => {
-                    return cache.put(url, response);
-                  })
-                  .catch(err => {
-                    console.warn(`Failed to cache external resource: ${url}`, err);
-                  })
-              )
-            );
-          });
-      })
+      .then(cache => Promise.allSettled([
+        ...urlsToCache.map(url => cache.add(url)),
+        ...externalResources.map(url => fetch(url, { mode: 'no-cors' }).then(response => cache.put(url, response))),
+      ]))
   );
 });
 
 self.addEventListener('fetch', event => {
-  if (isLocalhost) {
-    return;
-  }
+  if (isLocalhost || event.request.method !== 'GET') return;
 
   const requestUrl = new URL(event.request.url);
   if (requestUrl.pathname.startsWith('/relay/') || /\/weather(?:\.grid)?\.json$/.test(requestUrl.pathname)) return;
 
-  if (requestUrl.hostname.includes('googletagmanager.com') ||
-      requestUrl.hostname.includes('google-analytics.com') ||
-      requestUrl.hostname.includes('ghbtns.com')) {
+  if (requestUrl.origin === self.location.origin) {
+    // Site files come from the network first so every load runs the deployed code. The cached copy is used when the
+    // network fails, answers with a server error or takes longer than NETWORK_TIMEOUT. Cache keys drop the query
+    // because pages add cache-busting timestamps.
+    const key = requestUrl.origin + requestUrl.pathname;
+    const network = fetch(event.request);
+    event.waitUntil(network
+      .then(response => {
+        if (response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          return caches.open(CACHE_NAME).then(cache => cache.put(key, copy));
+        }
+      })
+      .catch(() => {}));
+    const cached = () => caches.match(key).then(hit => hit || caches.match(event.request, { ignoreSearch: true }));
+    event.respondWith((async () => {
+      let timer;
+      const slow = new Promise(resolve => { timer = setTimeout(resolve, NETWORK_TIMEOUT); });
+      try {
+        const response = await Promise.race([network, slow]);
+        if (response && response.status < 500) return response;
+        return (await cached()) || await network;
+      } catch (error) {
+        return (await cached()) || Response.error();
+      } finally {
+        clearTimeout(timer);
+      }
+    })());
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request)
-      .then(response => {
-        if (response) {
-          return response;
-        }
-
-        return fetch(event.request.clone())
-          .then(response => {
-            if (!response || response.status !== 200) {
-              return response;
-            }
-
-            const shouldCache = (
-              (requestUrl.origin === self.location.origin) ||
-              externalResources.includes(event.request.url) ||
-              event.request.url.endsWith('.json') ||
-              event.request.url.includes('font') ||
-              event.request.url.includes('.woff') ||
-              event.request.url.includes('.woff2') ||
-              event.request.url.endsWith('.css') ||
-              event.request.url.endsWith('.js') ||
-              event.request.url.endsWith('.png') ||
-              event.request.url.endsWith('.jpg') ||
-              event.request.url.endsWith('.svg') ||
-              event.request.url.endsWith('/js')
-            );
-
-            if (shouldCache) {
-              const responseToCache = response.clone();
-              caches.open(CACHE_NAME)
-                .then(cache => {
-                  cache.put(event.request, responseToCache);
-                });
-            }
-
-            return response;
-          })
-          .catch(error => {
-            console.log('Fetch failed:', error);
-            return caches.match(event.request);
-          });
-      })
-  );
+  // Pinned third-party libraries never change at the same URL.
+  if (externalResources.includes(event.request.url)) {
+    event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request)));
+  }
 });
 
 self.addEventListener('activate', event => {
   const cacheAllowlist = isLocalhost ? [] : [CACHE_NAME];
 
   event.waitUntil(
-    caches.keys().then(cacheNames => {
-      return Promise.all(
-        cacheNames.map(cacheName => {
-          if (cacheAllowlist.indexOf(cacheName) === -1) {
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
+    caches.keys()
+      // The /vinext/ app keeps its own caches under another prefix.
+      .then(cacheNames => Promise.all(cacheNames
+        .filter(cacheName => cacheName.startsWith('slopes-cam-') && !cacheAllowlist.includes(cacheName))
+        .map(cacheName => caches.delete(cacheName))))
+      .then(() => self.clients.claim())
   );
-});
-
-self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
 });

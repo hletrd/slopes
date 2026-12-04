@@ -1,25 +1,3 @@
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-
-    if (isLocalhost) {
-      navigator.serviceWorker.getRegistrations().then(function (registrations) {
-        for (let registration of registrations) {
-          registration.unregister();
-        }
-      });
-    } else {
-      navigator.serviceWorker.register('./service-worker.js')
-        .then(function (registration) {
-          console.log('ServiceWorker registration successful with scope: ', registration.scope);
-        })
-        .catch(function (error) {
-          console.log('ServiceWorker registration failed: ', error);
-        });
-    }
-  });
-}
-
 function showGlobalToast(message, type = 'info', duration = 3000) {
   let container = document.querySelector('.global-toast-container');
   if (!container) {
