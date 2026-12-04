@@ -15,7 +15,7 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 1536m
     cpus: 2
-    pids_limit: 128
+    pids_limit: 512
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

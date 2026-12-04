@@ -8,6 +8,9 @@ import { MujuTokens } from './muju-token.mjs';
 import { VideoDecoder } from './video-decoder.mjs';
 
 const require = createRequire(import.meta.url);
+// VP9 viewers may queue a join burst; beyond this backlog they skip to the next keyframe instead of falling behind.
+const VIDEO_BACKLOG = 256 * 1024;
+const MAX_GOP = 64;
 const { WespConnection, decryptSiteInfo } = require('../vivaldi.js');
 
 export class CameraPool {
@@ -15,20 +18,31 @@ export class CameraPool {
     idleMs = 15000, retryMs = 1000, staleMs = 30000 }) {
     Object.assign(this, { createConnection, createDecoder, idleMs, retryMs, staleMs });
     this.cameras = new Map();
+    this.sent = { jpeg: 0, vp9: 0 };
   }
 
-  subscribe(key, client) {
+  // JPEG viewers get [timestamp][JPEG]. VP9 viewers get [type][timestamp][data], where type 0 is a VP9 delta frame,
+  // 1 a VP9 keyframe and 2 a JPEG shown until video is available.
+  subscribe(key, client, format = 'jpeg') {
     let camera = this.cameras.get(key);
     if (!camera) {
-      camera = { key, clients: new Set(), connection: null, idle: null, retry: null, watchdog: null,
-        packet: null, lastFrame: 0, failures: 0, frames: 0, bytes: 0, dropped: 0, attempts: 0,
+      camera = { key, clients: new Map(), connection: null, idle: null, retry: null, watchdog: null,
+        packet: null, bridge: null, gop: [], lastFrame: 0, lastVideo: 0, failures: 0, frames: 0, bytes: 0,
+        videoFrames: 0, videoBytes: 0, dropped: 0, attempts: 0,
         decoder: null, codec: null, error: null, preferEncoded: false, passthroughJpeg: false };
       this.cameras.set(key, camera);
     }
     clearTimeout(camera.idle);
     camera.idle = null;
-    camera.clients.add(client);
-    if (camera.packet && Date.now() - camera.lastFrame < 5000) this.send(camera, client, camera.packet);
+    const viewer = { video: format === 'vp9', needsKey: true };
+    camera.clients.set(client, viewer);
+    if (viewer.video && camera.gop.length) {
+      // A new viewer needs the frames since the last keyframe to decode the current picture.
+      for (const packet of camera.gop) this.deliver(client, packet, 'vp9');
+      viewer.needsKey = false;
+    } else if (camera.packet && Date.now() - camera.lastFrame < 5000) {
+      this.send(camera, client, viewer.video ? camera.bridge : camera.packet, viewer.video ? 'vp9' : 'jpeg');
+    }
     if (!camera.connection && !camera.retry) this.connect(camera);
     return () => {
       camera.clients.delete(client);
@@ -38,10 +52,29 @@ export class CameraPool {
     };
   }
 
-  send(camera, client, packet) {
-    if (client.readyState !== WebSocket.OPEN) return;
-    if (client.bufferedAmount > 0) { camera.dropped++; return; }
+  send(camera, client, packet, format = 'jpeg') {
+    if (client.readyState !== WebSocket.OPEN) return false;
+    if (client.bufferedAmount > 0) { camera.dropped++; return false; }
+    return this.deliver(client, packet, format);
+  }
+
+  deliver(client, packet, format) {
+    if (client.readyState !== WebSocket.OPEN) return false;
+    this.sent[format] += packet.length;
     client.send(packet, { binary: true }, error => { if (error) client.terminate(); });
+    return true;
+  }
+
+  sendVideo(camera, client, viewer, packet, key) {
+    if (viewer.needsKey && !key) return;
+    if (client.bufferedAmount > VIDEO_BACKLOG) { camera.dropped++; viewer.needsKey = true; return; }
+    if (this.deliver(client, packet, 'vp9')) viewer.needsKey = false;
+  }
+
+  resetVideo(camera) {
+    camera.gop = [];
+    camera.lastVideo = 0;
+    for (const viewer of camera.clients.values()) viewer.needsKey = true;
   }
 
   connect(camera) {
@@ -61,6 +94,7 @@ export class CameraPool {
       camera.error = String(error || 'source_stalled').slice(0, 300);
       camera.connection = null;
       camera.packet = null;
+      this.resetVideo(camera);
       if (camera.clients.size) {
         const delay = Math.min(this.retryMs * 2 ** Math.min(camera.failures++, 5), 30000);
         camera.retry = setTimeout(() => { camera.retry = null; this.connect(camera); }, delay);
@@ -77,23 +111,50 @@ export class CameraPool {
       const packet = Buffer.allocUnsafe(8 + jpeg.length);
       packet.writeDoubleBE(timestamp, 0);
       jpeg.copy(packet, 8);
+      const bridge = Buffer.allocUnsafe(9 + jpeg.length);
+      bridge[0] = 2;
+      packet.copy(bridge, 1);
       camera.packet = packet;
+      camera.bridge = bridge;
       camera.lastFrame = Date.now();
       camera.failures = 0;
       camera.error = null;
       camera.frames++;
       camera.bytes += jpeg.length;
       armWatchdog();
-      for (const client of camera.clients) this.send(camera, client, packet);
+      // VP9 viewers see JPEG while the camera has no video output or while they wait for a keyframe.
+      const noVideo = !camera.lastVideo;
+      for (const [client, viewer] of camera.clients) {
+        if (!viewer.video) this.send(camera, client, packet);
+        else if (noVideo || viewer.needsKey) this.send(camera, client, bridge, 'vp9');
+      }
+    };
+    const deliverVideo = (frame, key, timestamp) => {
+      if (closed || camera.connection !== connection) return;
+      const packet = Buffer.allocUnsafe(9 + frame.length);
+      packet[0] = key ? 1 : 0;
+      packet.writeDoubleBE(timestamp, 1);
+      frame.copy(packet, 9);
+      if (key) camera.gop = [];
+      if (camera.gop.length >= MAX_GOP) camera.gop = [];
+      else if (key || camera.gop.length) camera.gop.push(packet);
+      camera.lastVideo = Date.now();
+      camera.videoFrames++;
+      camera.videoBytes += frame.length;
+      for (const [client, viewer] of camera.clients) if (viewer.video) this.sendVideo(camera, client, viewer, packet, key);
     };
     connection.onFrame = async (blob, timestamp) => deliverFrame(Buffer.from(await blob.arrayBuffer()), timestamp);
     connection.onEncodedFrame = (bytes, codec, timestamp) => {
       if (closed || camera.connection !== connection) return;
-      if (codec !== camera.codec) { camera.decoder?.close(); camera.decoder = null; camera.codec = codec; }
+      if (codec !== camera.codec) { camera.decoder?.close(); camera.decoder = null; camera.codec = codec; this.resetVideo(camera); }
       if (codec === 3 && camera.passthroughJpeg) { deliverFrame(Buffer.from(bytes), timestamp); return; }
-      // JPEG is recompressed to cut viewer bandwidth; if FFmpeg rejects it, later connections pass it through unchanged.
-      const failed = error => { if (codec === 3) camera.passthroughJpeg = true; retry(error); };
-      if (!camera.decoder) camera.decoder = this.createDecoder(codec, deliverFrame, failed, { frameRate: connection.videoFrameRate });
+      // JPEG is recompressed to cut viewer bandwidth; if FFmpeg rejects it before producing a frame, later connections
+      // pass it through unchanged. A decoder that worked and then died is simply restarted.
+      const frames = camera.frames;
+      const failed = error => { if (codec === 3 && camera.frames === frames) camera.passthroughJpeg = true; retry(error); };
+      if (!camera.decoder) {
+        camera.decoder = this.createDecoder(codec, deliverFrame, failed, { frameRate: connection.videoFrameRate, onVideo: deliverVideo });
+      }
       return camera.decoder.write(bytes, timestamp);
     };
     armWatchdog();
@@ -117,8 +178,10 @@ export class CameraPool {
 
   stats() {
     return [...this.cameras.values()].map(camera => ({ key: camera.key, viewers: camera.clients.size,
+      videoViewers: [...camera.clients.values()].filter(viewer => viewer.video).length,
       upstream: camera.connection ? 1 : 0, attempts: camera.attempts, frames: camera.frames,
-      bytes: camera.bytes, dropped: camera.dropped, lastFrame: camera.lastFrame, codec: camera.codec, error: camera.error }));
+      bytes: camera.bytes, videoFrames: camera.videoFrames, videoBytes: camera.videoBytes, dropped: camera.dropped,
+      lastFrame: camera.lastFrame, codec: camera.codec, error: camera.error }));
   }
 }
 
@@ -140,7 +203,7 @@ export function createRelay({ cameras, allowedHosts, createConnection, allowedOr
     }
     if (url.pathname === '/healthz') {
       response.setHeader('Content-Type', 'application/json');
-      response.end(JSON.stringify({ cameras: pool.stats(), clients: wsServer.clients.size,
+      response.end(JSON.stringify({ cameras: pool.stats(), clients: wsServer.clients.size, sent: pool.sent,
         hls: { entries: hls.entries.size, bytes: hls.bytes, pending: hls.pending.size,
           active: hls.active, queued: hls.waiters.length, hits: hls.hits, misses: hls.misses } }));
       return;
@@ -178,7 +241,7 @@ export function createRelay({ cameras, allowedHosts, createConnection, allowedOr
     let url;
     try { url = new URL(request.url, 'http://localhost'); }
     catch (_) { socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return; }
-    const match = /^\/relay\/vivaldi\/([A-Z0-9]+)\/([1-9][0-9]?)$/.exec(url.pathname);
+    const match = /^\/relay\/vivaldi\/([A-Z0-9]+)\/([1-9][0-9]?)(\/vp9)?$/.exec(url.pathname);
     const key = match && `${match[1]}:${match[2]}`;
     const origin = request.headers.origin;
     const ip = request.headers['x-real-ip'] || request.socket.remoteAddress;
@@ -194,7 +257,7 @@ export function createRelay({ cameras, allowedHosts, createConnection, allowedOr
       client.on('pong', () => { client.alive = true; });
       client.on('error', () => {});
       client.on('message', () => client.close(1008, 'Read only'));
-      const unsubscribe = pool.subscribe(key, client);
+      const unsubscribe = pool.subscribe(key, client, match[3] ? 'vp9' : 'jpeg');
       client.once('close', () => {
         unsubscribe();
         const count = perIp.get(ip) - 1;

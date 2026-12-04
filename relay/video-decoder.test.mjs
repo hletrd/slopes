@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { JpegFrames, VideoDecoder } from './video-decoder.mjs';
+import { IvfFrames, JpegFrames, VideoDecoder, isVp9Keyframe } from './video-decoder.mjs';
 import { CameraPool } from './server.mjs';
 const { WespConnection } = createRequire(import.meta.url)('../vivaldi.js');
 
@@ -13,6 +13,27 @@ test('JPEG output parser handles split markers and multiple frames', () => {
   parser.push(Buffer.from([216, 1, 2, 255]));
   parser.push(Buffer.from([217, 255, 216, 3, 255, 217]));
   assert.deepEqual(frames.map(frame => [...frame]), [[255, 216, 1, 2, 255, 217], [255, 216, 3, 255, 217]]);
+});
+
+test('IVF output parser skips the file header and splits frames across chunks', () => {
+  const frames = [];
+  const parser = new IvfFrames(frame => frames.push([...frame]));
+  const header = Buffer.alloc(32);
+  header.write('DKIF', 0);
+  header.writeUInt16LE(32, 6);
+  const frame = (bytes, pts) => {
+    const head = Buffer.alloc(12);
+    head.writeUInt32LE(bytes.length, 0);
+    head.writeBigUInt64LE(BigInt(pts), 4);
+    return Buffer.concat([head, Buffer.from(bytes)]);
+  };
+  const stream = Buffer.concat([header, frame([0x82, 1, 2], 0), frame([0x86], 1000)]);
+  let start = 0;
+  for (const end of [5, 33, 47, 50, stream.length]) { parser.push(stream.subarray(start, end)); start = end; }
+  assert.deepEqual(frames, [[0x82, 1, 2], [0x86]]);
+  assert.equal(isVp9Keyframe(Buffer.from([0x82])), true);
+  assert.equal(isVp9Keyframe(Buffer.from([0x86])), false);
+  assert.throws(() => new IvfFrames(() => {}).push(Buffer.from('RIFF0000')), /IVF/);
 });
 
 test('decoder output buffering is bounded', () => {
@@ -160,14 +181,84 @@ test('JPEG frames are recompressed without waiting for the next frame', { skip: 
   assert.ok(outputs[0].jpeg.length < sample.stdout.length);
 });
 
+const vp9 = spawnSync(ffmpeg, ['-hide_banner', '-encoders']).stdout?.toString().includes('libvpx-vp9');
+
+test('JPEG frames produce a JPEG and a VP9 keyframe without waiting for the next frame', { skip: (sample.status !== 0 || !vp9) && 'FFmpeg with lavfi and libvpx-vp9 is unavailable' }, async t => {
+  const jpegs = [];
+  const videos = [];
+  const decoder = new VideoDecoder(3, (jpeg, timestamp) => jpegs.push(timestamp), error => assert.fail(error),
+    { onVideo: (frame, key, timestamp) => videos.push({ frame, key, timestamp }) });
+  t.after(() => decoder.close());
+  await decoder.write(sample.stdout, 1760000000123);
+  const until = Date.now() + 3000;
+  while ((!jpegs.length || !videos.length) && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.deepEqual(jpegs, [1760000000123]);
+  assert.equal(videos.length, 1);
+  assert.equal(videos[0].key, true);
+  assert.equal(videos[0].timestamp, 1760000000123);
+  assert.equal(videos[0].frame[0] >> 6, 2);
+});
+
+function videoPool() {
+  let connection;
+  const pool = new CameraPool({ retryMs: 1, idleMs: 1,
+    createConnection: () => connection = { connect() { this.onReady(); }, startVideo() {}, disconnect() {} },
+    createDecoder: (codec, output, failed, { onVideo }) => ({ write(bytes, timestamp) {
+      if (bytes[0] === 255) output(Buffer.from([255, 216, bytes[1], 255, 217]), timestamp);
+      else onVideo(Buffer.from([bytes[1]]), bytes[0] === 1, timestamp);
+    }, close() {} }) });
+  const viewer = (bufferedAmount = 0) => {
+    const client = { readyState: 1, bufferedAmount, packets: [], send(packet) { this.packets.push(packet); } };
+    client.types = () => client.packets.map(packet => `${packet[0]}:${packet.at(-1) === 217 ? packet.at(-3) : packet.at(-1)}`);
+    return client;
+  };
+  // Test frames: [255, n] is a JPEG output, [1, n] a VP9 keyframe and [0, n] a VP9 delta frame.
+  const frame = bytes => connection.onEncodedFrame(new Uint8Array(bytes), 3, 1760000000000 + bytes[1]);
+  return { pool, viewer, frame };
+}
+
+test('VP9 viewers joining mid-stream receive the frames since the last keyframe', () => {
+  const { pool, viewer, frame } = videoPool();
+  const first = viewer();
+  const jpeg = viewer();
+  pool.subscribe('TEST:1', first, 'vp9');
+  pool.subscribe('TEST:1', jpeg);
+  for (const bytes of [[0, 1], [255, 2], [1, 3], [0, 4], [255, 5], [0, 6]]) frame(bytes);
+  assert.deepEqual(first.types(), ['2:2', '1:3', '0:4', '0:6']);
+  assert.deepEqual(jpeg.packets.map(packet => packet.at(-3)), [2, 5]);
+  assert.equal(jpeg.packets[0].readDoubleBE(0), 1760000000002);
+  const late = viewer();
+  pool.subscribe('TEST:1', late, 'vp9');
+  assert.deepEqual(late.types(), ['1:3', '0:4', '0:6']);
+  assert.equal(late.packets[0].readDoubleBE(1), 1760000000003);
+  assert.equal(pool.stats()[0].videoViewers, 2);
+  assert.ok(pool.sent.vp9 > 0 && pool.sent.jpeg > 0);
+  pool.close();
+});
+
+test('VP9 viewers that fall behind skip to the next keyframe and see JPEG meanwhile', () => {
+  const { pool, viewer, frame } = videoPool();
+  const client = viewer();
+  pool.subscribe('TEST:1', client, 'vp9');
+  frame([1, 1]);
+  client.bufferedAmount = 300 * 1024;
+  frame([0, 2]);
+  client.bufferedAmount = 0;
+  for (const bytes of [[0, 3], [255, 4], [1, 5], [255, 6], [0, 7]]) frame(bytes);
+  assert.deepEqual(client.types(), ['1:1', '2:4', '1:5', '0:7']);
+  assert.equal(pool.stats()[0].dropped, 1);
+  pool.close();
+});
+
 test('JPEG cameras use the recompressing decoder and fall back to passthrough when it fails', async () => {
   let connection;
   const decoders = [];
   const packets = [];
+  let produce = true;
   const pool = new CameraPool({ retryMs: 1, idleMs: 1,
     createConnection: () => connection = { connect() { this.onReady(); }, startVideo() {}, disconnect() {} },
     createDecoder: (codec, output, failed) => {
-      const decoder = { codec, write() { output(Buffer.from([255, 216, 1, 255, 217]), 1760000000123); }, fail: failed, close() {} };
+      const decoder = { codec, write() { if (produce) output(Buffer.from([255, 216, 1, 255, 217]), 1760000000123); }, fail: failed, close() {} };
       decoders.push(decoder);
       return decoder;
     } });
@@ -176,6 +267,13 @@ test('JPEG cameras use the recompressing decoder and fall back to passthrough wh
   assert.equal(decoders.length, 1);
   assert.equal(decoders[0].codec, 3);
   assert.deepEqual([...packets[0].subarray(8)], [255, 216, 1, 255, 217]);
+  // A decoder that produced frames before dying is restarted rather than abandoned.
+  decoders[0].fail(new Error('Killed'));
+  await new Promise(resolve => setTimeout(resolve, 10));
+  decoders.length = 0;
+  produce = false;
+  connection.onEncodedFrame(new Uint8Array([255, 216, 9, 255, 217]), 3, 1760000000234);
+  assert.equal(decoders.length, 1);
   decoders[0].fail(new Error('Invalid JPEG'));
   await new Promise(resolve => setTimeout(resolve, 10));
   connection.onEncodedFrame(new Uint8Array([255, 216, 9, 255, 217]), 3, 1760000000456);
