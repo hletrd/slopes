@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { HlsCache } from './hls.mjs';
+import { MujuTokens } from './muju-token.mjs';
 import { VideoDecoder } from './video-decoder.mjs';
 
 const require = createRequire(import.meta.url);
@@ -122,9 +123,9 @@ export class CameraPool {
 }
 
 export function createRelay({ cameras, allowedHosts, createConnection, allowedOrigins = ['http://ski.atik.kr', 'https://ski.atik.kr'],
-  idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64, fetchImpl }) {
+  idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64, fetchImpl, tokens }) {
   const pool = new CameraPool({ createConnection, idleMs, retryMs, staleMs });
-  const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl });
+  const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens });
   const wsServer = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const perIp = new Map();
   const server = createServer(async (request, response) => {
@@ -224,7 +225,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const config = JSON.parse(await readFile(process.env.RELAY_CONFIG || new URL('config.json', import.meta.url)));
   const params = await decryptSiteInfo(config.siteInfoText);
   const relay = createRelay({ cameras: new Set(config.cameras), allowedHosts: config.allowedHosts,
-    allowedOrigins: config.allowedOrigins, maxClients: config.maxClients, maxPerIp: config.maxPerIp,
+    allowedOrigins: config.allowedOrigins, maxClients: config.maxClients, maxPerIp: config.maxPerIp, tokens: new MujuTokens(),
     createConnection: (key, options) => {
       const [serial, channel] = key.split(':');
       return new WespConnection({ ...params, ...options, serial, channel: Number(channel), WebSocket,

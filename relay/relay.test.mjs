@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { WebSocket } from 'ws';
 import { createRelay, CameraPool } from './server.mjs';
 import { HlsCache, rewritePlaylist } from './hls.mjs';
+import { MujuTokens } from './muju-token.mjs';
 import { relayVideoUrl } from '../stream-routing.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -309,4 +310,39 @@ test('simultaneous camera requests wait for capacity instead of failing', async 
   assert.equal(peak, 2);
   assert.equal(cache.active, 0);
   assert.equal(cache.waiters.length, 0);
+});
+
+const MUJU = 'http://muju.cache.cdn.cloudn.co.kr/mujuresort/_definst_/cam07.stream';
+function mujuTokenPage(e, h, pages) {
+  return async url => {
+    pages.push(String(url));
+    return new Response(`<video src="${MUJU}/playlist.m3u8?e=${e}&amp;h=${h}"></video>`);
+  };
+}
+
+test('Muju stream requests use a fresh official token and share one cache entry', async () => {
+  const pages = [];
+  const upstream = [];
+  const e = String(Math.floor(Date.now() / 1000) + 9 * 3600);
+  const h = 'a'.repeat(32);
+  const cache = new HlsCache({ allowedHosts: new Set(['muju.cache.cdn.cloudn.co.kr']),
+    tokens: new MujuTokens({ fetchImpl: mujuTokenPage(e, h, pages) }),
+    fetchImpl: async url => { upstream.push(url.href); return new Response('#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nmedia_1.ts'); } });
+  await cache.get(`${MUJU}/chunklist.m3u8?e=1745964224&h=${'0'.repeat(32)}`);
+  await cache.get(`${MUJU}/chunklist.m3u8?e=1745964999&h=${'1'.repeat(32)}`);
+  assert.equal(pages.length, 1);
+  assert.match(pages[0], /webcam_popup_jh\.asp\?cam_num=07$/);
+  assert.deepEqual(upstream, [`${MUJU}/chunklist.m3u8?e=${e}&h=${h}`]);
+});
+
+test('Muju tokens fall back to the viewer token when the official page fails', async () => {
+  let pages = 0;
+  const tokens = new MujuTokens({ fetchImpl: async () => { pages++; return new Response('', { status: 503 }); } });
+  const original = new URL(`${MUJU}/playlist.m3u8?e=1&h=${'2'.repeat(32)}`);
+  assert.equal((await tokens.sign(original)).href, original.href);
+  assert.equal((await tokens.sign(original)).href, original.href);
+  assert.equal(pages, 1);
+  const other = new URL('http://cdn.test/live/playlist.m3u8?token=x');
+  assert.equal(await tokens.sign(other), other);
+  assert.equal(tokens.key(other), other.href);
 });

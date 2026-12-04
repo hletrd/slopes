@@ -29,9 +29,9 @@ export function rewritePlaylist(text, base, allowedHosts) {
 export class HlsCache {
   constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 128 * 1024 * 1024,
     maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 16, maxQueued = 64,
-    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000 }) {
+    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, tokens = null }) {
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
-      playlistTtl, masterTtl, segmentTtl, errorTtl });
+      playlistTtl, masterTtl, segmentTtl, errorTtl, tokens });
     this.entries = new Map();
     this.pending = new Map();
     this.bytes = 0;
@@ -46,7 +46,8 @@ export class HlsCache {
     if (!this.allowedHosts.has(url.host) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
       throw new Error('Unlisted stream host');
     }
-    const key = url.href;
+    // Signed sources share one cache entry whatever token the viewer sent.
+    const key = this.tokens ? this.tokens.key(url) : url.href;
     const cached = this.entries.get(key);
     if (cached && cached.expires > Date.now()) {
       this.hits++;
@@ -102,7 +103,7 @@ export class HlsCache {
   }
 
   async load(initialUrl) {
-    let url = initialUrl;
+    let url = this.tokens ? await this.tokens.sign(initialUrl) : initialUrl;
     const signal = AbortSignal.timeout(15000);
     for (let redirects = 0; redirects <= 3; redirects++) {
       if (!this.allowedHosts.has(url.host) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
