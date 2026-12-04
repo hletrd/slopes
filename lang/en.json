@@ -223,8 +223,7 @@
         "1": "Upper Slopes (ThinQ, Gram)",
         "2": "Mid Slopes (WHY NOT? Upper)",
         "3": "Beginner/Intermediate Base (Whisen)",
-        "4": "Intermediate/Advanced Base (WHY NOT?, CNP)",
-        "5": "Hanui (official page)"
+        "4": "Intermediate/Advanced Base (WHY NOT?, CNP)"
       }
     },
     "bearstown": {
@@ -246,7 +245,14 @@
     "elysian": {
       "name": "Elysian Gangchon",
       "webcams": {
-        "0": "Live Stream"
+        "0": "Challenge House Plaza",
+        "1": "Pegasus Slope",
+        "2": "Deer Slope",
+        "3": "Rabbit Slope",
+        "4": "Dragon Slope",
+        "5": "Alp House Plaza",
+        "6": "Ski House Plaza",
+        "7": "Sledding Hill"
       }
     },
     "vivaldi": {
@@ -319,7 +325,9 @@
         "1": "Balwangsan Millennium Yew Forest Trail",
         "2": "Base Overview / Red Slope",
         "3": "Mona Yongpyong Entrance",
-        "4": "Yellow Slope"
+        "4": "Yellow Slope",
+        "5": "Pink Slope",
+        "6": "Mega Green Slope"
       }
     },
     "high1": {

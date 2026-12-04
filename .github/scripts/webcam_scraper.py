@@ -197,122 +197,6 @@ def get_alpensia_youtube_embed_element(url='https://www.alpensia.com/guide/web-c
   return None
 
 
-def _is_live_video_renderer(video_renderer):
-  if not video_renderer:
-    return False
-
-  if video_renderer.get('isLiveNow') or video_renderer.get('isLive'):
-    return True
-
-  for badge in video_renderer.get('badges', []):
-    badge_renderer = badge.get('metadataBadgeRenderer', {})
-    label = badge_renderer.get('label', '').lower()
-    style = badge_renderer.get('style', '')
-    if label in ('live', '실시간') or style == 'BADGE_STYLE_TYPE_LIVE_NOW':
-      return True
-
-  for overlay in video_renderer.get('thumbnailOverlays', []):
-    overlay_renderer = overlay.get('thumbnailOverlayTimeStatusRenderer')
-    if overlay_renderer and overlay_renderer.get('style') == 'LIVE':
-      return True
-
-  return False
-
-
-def _find_live_video_id(contents):
-  fallback_id = None
-
-  for item in contents:
-    video_renderer = (
-      item.get('richItemRenderer', {})
-      .get('content', {})
-      .get('videoRenderer')
-    )
-
-    if not video_renderer:
-      continue
-
-    video_id = video_renderer.get('videoId')
-    if not video_id:
-      continue
-
-    if _is_live_video_renderer(video_renderer):
-      return video_id
-
-    if not fallback_id:
-      fallback_id = video_id
-
-  return fallback_id
-
-
-def get_youtube_live_video_id(channel_url):
-  headers = {
-    'User-Agent': (
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-      'AppleWebKit/537.36 (KHTML, like Gecko) '
-      'Chrome/135.0.0.0 Safari/537.36'
-    )
-  }
-
-  try:
-    response = requests.get(channel_url, headers=headers, timeout=10)
-    response.raise_for_status()
-
-    text = response.text
-    start_token = 'var ytInitialData = '
-    start_index = text.find(start_token)
-    if start_index == -1:
-      print(f"[youtube] ytInitialData not found on {channel_url}")
-      return None
-
-    start_index += len(start_token)
-    end_index = text.find(';</script>', start_index)
-    if end_index == -1:
-      print(f"[youtube] ytInitialData end tag not found on {channel_url}")
-      return None
-
-    json_text = text[start_index:end_index]
-    data = json.loads(json_text)
-
-    tabs = (
-      data.get('contents', {})
-      .get('twoColumnBrowseResultsRenderer', {})
-      .get('tabs', [])
-    )
-
-    def extract_contents(tab_renderer):
-      if not tab_renderer:
-        return []
-      content = tab_renderer.get('content', {})
-      rich_grid = content.get('richGridRenderer')
-      if not rich_grid:
-        return []
-      return rich_grid.get('contents', [])
-
-    for tab in tabs:
-      renderer = tab.get('tabRenderer')
-      if renderer and renderer.get('selected'):
-        contents = extract_contents(renderer)
-        live_video_id = _find_live_video_id(contents)
-        if live_video_id:
-          return live_video_id
-
-    for tab in tabs:
-      renderer = tab.get('tabRenderer')
-      contents = extract_contents(renderer)
-      if not contents:
-        continue
-      live_video_id = _find_live_video_id(contents)
-      if live_video_id:
-        return live_video_id
-
-    print(f"[youtube] No live video found on {channel_url}")
-  except Exception as e:
-    print(f"[youtube] Error fetching live video id from {channel_url}: {e}")
-
-  return None
-
-
 def build_proxied_url(stream_url, proxy_ip=None):
   parsed = urlparse(stream_url)
 
@@ -410,27 +294,6 @@ def process_link(item, resort_id):
 
       return result
 
-    if resort_id == 'elysian' and 'youtube.com/@11-lf8zw' in link:
-      live_video_id = get_youtube_live_video_id(link)
-      if live_video_id:
-        live_video_url = f"https://www.youtube.com/watch?v={live_video_id}"
-        if video != live_video_url:
-          item['video'] = live_video_url
-          print(f"[elysian] Updated video link to {live_video_url}")
-          result["modified"] = True
-
-        if item.get('video_type') != 'youtube':
-          item['video_type'] = 'youtube'
-          result["modified"] = True
-
-        if item.get('name') != '실시간 영상':
-          item['name'] = '실시간 영상'
-          result["modified"] = True
-      else:
-        print("[elysian] Unable to locate live YouTube video")
-
-      return result
-
     if resort_id == 'edenvalley' and 'rtsp.me/embed' in link:
       proxy_ip = '130.162.144.168'
       proxied_url = get_rtsp_me_stream_url(link, proxy_ip=proxy_ip)
@@ -517,6 +380,10 @@ def process_resort(resort, max_workers):
 
   if resort_id == 'phoenix':
     return update_phoenix_links(links)
+
+  # Elysian's webcam API refuses automated clients; its catalog tokens are valid until 2027-10-30.
+  if resort_id == 'elysian':
+    return False
 
   with ThreadPoolExecutor(max_workers=max_workers) as executor:
     futures = [

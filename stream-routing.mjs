@@ -3,6 +3,7 @@ const EXTERNAL_HOSTS = new Set([
   'konjiam.live.cdn.cloudn.co.kr', 'muju.cache.cdn.cloudn.co.kr',
   'cctv-oak9.ktcdn.co.kr', 'live.wellihillipark.com', 'live.yongpyong.co.kr',
   'ant.livecity.co.kr', 'sn.rtsp.me',
+  ...Array.from({ length: 8 }, (_, index) => `webcam0${index + 1}.elysian.co.kr`),
 ]);
 
 export function isDirectStream(url) {

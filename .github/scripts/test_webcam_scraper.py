@@ -87,6 +87,12 @@ class SourceRefreshTests(unittest.TestCase):
             self.assertTrue(scraper.update_youtube_link(camera))
         self.assertEqual((camera['video'], camera['video_type']), ('https://www.youtube.com/watch?v=summit00001', 'youtube'))
 
+    def test_elysian_is_not_scraped(self):
+        resort = {'id': 'elysian', 'links': [{'name': 'cam', 'link': 'https://resort.test/', 'video': 'https://cdn.test/a.m3u8'}]}
+        with patch.object(scraper.requests, 'get') as request:
+            self.assertFalse(scraper.process_resort(resort, 1))
+        request.assert_not_called()
+
     def test_unknown_live_status_keeps_the_camera_unchanged(self):
         camera = {'youtube_page': 'https://resort.test/live', 'link': 'https://resort.test/live',
                   'video': 'https://www.youtube.com/watch?v=previous001', 'video_type': 'youtube'}

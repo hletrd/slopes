@@ -69,12 +69,6 @@
         "link": "https://m.konjiamresort.co.kr/ski/skiLveCam.dev",
         "name": "중상급 베이스 (와이낫, CNP)",
         "video": "http://konjiam.live.cdn.cloudn.co.kr/konjiam/cam04.stream/playlist.m3u8"
-      },
-      {
-        "name": "하늬",
-        "link": "https://www.konjiamresort.co.kr/popup/haNelPopup.dev",
-        "video": "https://www.konjiamresort.co.kr/popup/haNelPopup.dev",
-        "video_type": "link"
       }
     ],
     "name": "곤지암리조트"
@@ -187,12 +181,44 @@
     "id": "elysian",
     "links": [
       {
-        "link": "https://www.youtube.com/@11-lf8zw/streams",
-        "name": "실시간 영상",
-        "video": "https://www.youtube.com/@11-lf8zw/streams",
-        "video_type": "link",
-        "youtube_channel": "https://www.youtube.com/@11-lf8zw",
-        "youtube_title": ""
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "챌린지하우스 광장",
+        "video": "https://webcam01.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "페가수스 슬로프",
+        "video": "https://webcam02.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "디어 슬로프",
+        "video": "https://webcam03.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "래빗 슬로프",
+        "video": "https://webcam04.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "드래곤 슬로프",
+        "video": "https://webcam05.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "알프하우스 광장",
+        "video": "https://webcam06.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "스키하우스 광장",
+        "video": "https://webcam07.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "눈썰매장",
+        "video": "https://webcam08.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
       }
     ],
     "name": "엘리시안 강촌",
@@ -538,7 +564,7 @@
       {
         "link": "https://www.alpensia.com/guide/web-cam.do",
         "name": "알펜시아 리조트 라이브캠",
-        "video": "https://www.youtube.com/embed/482p_sVR2sA",
+        "video": "https://www.youtube.com/watch?v=kE62d_yM-t8",
         "video_type": "youtube",
         "youtube_channel": "https://www.youtube.com/channel/UCrmFQpznvkrLQSjJG1wGdGg",
         "youtube_title": "알펜시아 실시간"
@@ -623,6 +649,16 @@
         "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
         "name": "옐로우 슬로프",
         "video": "https://live.yongpyong.co.kr/cam11/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "핑크 슬로프",
+        "video": "https://live.yongpyong.co.kr/cam10/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "메가그린 슬로프",
+        "video": "https://live.yongpyong.co.kr/cam04/index.m3u8"
       }
     ],
     "name": "모나 용평",
@@ -812,22 +848,22 @@
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=4",
         "name": "글로리2 상단",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam4.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam20.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=5",
         "name": "글로리3 상단",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam5.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam21.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=6",
         "name": "드림2 상단",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam6.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam22.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=7",
         "name": "글로리3",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam7.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam23.m3u8"
       }
     ],
     "name": "오투리조트",
