@@ -125,3 +125,17 @@ server {
   }
 }
 ```
+
+## 4. Scheduled jobs
+
+GitHub's scheduled workflows fired only once or twice a day, so the catalog refresh runs from cron on the web server. `ops/cron/scraper.sh` resets a dedicated clone to `origin/master`, runs the scraper with a virtual environment, validates `links.json` and replaces `links.json`, `sitemap.xml` and `videos+ld.json` in `/var/www/ski` atomically. The `웹캠 링크 업데이트` workflow remains for manual runs.
+
+```bash
+base=/home/ubuntu/slopes-cron
+git clone https://github.com/hletrd/slopes.git $base/repo
+python3 -m venv $base/venv
+$base/venv/bin/pip install -r $base/repo/.github/scripts/requirements.txt
+mkdir -p $base/logs
+crontab -e
+# 23 * * * * flock -n /tmp/slopes-scraper.lock sh -c 'mv -f /home/ubuntu/slopes-cron/logs/scraper.log /home/ubuntu/slopes-cron/logs/scraper.log.1 2>/dev/null; /home/ubuntu/slopes-cron/repo/ops/cron/scraper.sh > /home/ubuntu/slopes-cron/logs/scraper.log 2>&1'
+```
