@@ -21,7 +21,7 @@ export class CameraPool {
     if (!camera) {
       camera = { key, clients: new Set(), connection: null, idle: null, retry: null, watchdog: null,
         packet: null, lastFrame: 0, failures: 0, frames: 0, bytes: 0, dropped: 0, attempts: 0,
-        decoder: null, codec: null, error: null, preferEncoded: false };
+        decoder: null, codec: null, error: null, preferEncoded: false, passthroughJpeg: false };
       this.cameras.set(key, camera);
     }
     clearTimeout(camera.idle);
@@ -89,8 +89,10 @@ export class CameraPool {
     connection.onEncodedFrame = (bytes, codec, timestamp) => {
       if (closed || camera.connection !== connection) return;
       if (codec !== camera.codec) { camera.decoder?.close(); camera.decoder = null; camera.codec = codec; }
-      if (codec === 3) { deliverFrame(Buffer.from(bytes), timestamp); return; }
-      if (!camera.decoder) camera.decoder = this.createDecoder(codec, deliverFrame, retry, { frameRate: connection.videoFrameRate });
+      if (codec === 3 && camera.passthroughJpeg) { deliverFrame(Buffer.from(bytes), timestamp); return; }
+      // JPEG is recompressed to cut viewer bandwidth; if FFmpeg rejects it, later connections pass it through unchanged.
+      const failed = error => { if (codec === 3) camera.passthroughJpeg = true; retry(error); };
+      if (!camera.decoder) camera.decoder = this.createDecoder(codec, deliverFrame, failed, { frameRate: connection.videoFrameRate });
       return camera.decoder.write(bytes, timestamp);
     };
     armWatchdog();

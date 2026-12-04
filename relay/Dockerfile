@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
     && mkdir /src && tar -xJf /tmp/ffmpeg.tar.xz --strip-components=1 -C /src \
     && cd /src && ./configure --disable-autodetect --disable-everything --disable-doc --disable-debug --enable-small \
        --enable-ffmpeg --disable-ffplay --disable-ffprobe --disable-network --enable-protocol=pipe \
-       --enable-parser=h264,hevc --enable-demuxer=h264,hevc --enable-decoder=h264,hevc \
+       --enable-parser=h264,hevc --enable-demuxer=h264,hevc,mpjpeg --enable-decoder=h264,hevc,mjpeg \
        --enable-encoder=mjpeg --enable-muxer=image2pipe --enable-filter=buffer,buffersink,fps,scale,format \
        --enable-swscale --disable-x86asm \
     && make -j2 ffmpeg && cp ffmpeg /ffmpeg

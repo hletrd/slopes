@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { JpegFrames } from './video-decoder.mjs';
+import { spawnSync } from 'node:child_process';
+import { JpegFrames, VideoDecoder } from './video-decoder.mjs';
 import { CameraPool } from './server.mjs';
 const { WespConnection } = createRequire(import.meta.url)('../vivaldi.js');
 
@@ -140,4 +141,46 @@ test('continuous video uses transport backpressure without capture ACKs', async 
   assert.equal(acknowledgements, 0);
   assert.equal(pauses, 1);
   assert.equal(resumes, 1);
+});
+
+const ffmpeg = process.env.FFMPEG_BIN || 'ffmpeg';
+const sample = spawnSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=160x90', '-frames:v', '1',
+  '-q:v', '2', '-f', 'image2pipe', 'pipe:1'], { maxBuffer: 1024 * 1024 });
+
+test('JPEG frames are recompressed without waiting for the next frame', { skip: sample.status !== 0 && 'FFmpeg with lavfi is unavailable' }, async t => {
+  const outputs = [];
+  const decoder = new VideoDecoder(3, (jpeg, timestamp) => outputs.push({ jpeg, timestamp }), error => assert.fail(error));
+  t.after(() => decoder.close());
+  await decoder.write(sample.stdout, 1760000000123);
+  const until = Date.now() + 2000;
+  while (!outputs.length && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(outputs.length, 1);
+  assert.equal(outputs[0].timestamp, 1760000000123);
+  assert.deepEqual([...outputs[0].jpeg.subarray(0, 2)], [255, 216]);
+  assert.ok(outputs[0].jpeg.length < sample.stdout.length);
+});
+
+test('JPEG cameras use the recompressing decoder and fall back to passthrough when it fails', async () => {
+  let connection;
+  const decoders = [];
+  const packets = [];
+  const pool = new CameraPool({ retryMs: 1, idleMs: 1,
+    createConnection: () => connection = { connect() { this.onReady(); }, startVideo() {}, disconnect() {} },
+    createDecoder: (codec, output, failed) => {
+      const decoder = { codec, write() { output(Buffer.from([255, 216, 1, 255, 217]), 1760000000123); }, fail: failed, close() {} };
+      decoders.push(decoder);
+      return decoder;
+    } });
+  const leave = pool.subscribe('TEST:1', { readyState: 1, bufferedAmount: 0, send: packet => packets.push(packet) });
+  connection.onEncodedFrame(new Uint8Array([255, 216, 9, 255, 217]), 3, 1760000000123);
+  assert.equal(decoders.length, 1);
+  assert.equal(decoders[0].codec, 3);
+  assert.deepEqual([...packets[0].subarray(8)], [255, 216, 1, 255, 217]);
+  decoders[0].fail(new Error('Invalid JPEG'));
+  await new Promise(resolve => setTimeout(resolve, 10));
+  connection.onEncodedFrame(new Uint8Array([255, 216, 9, 255, 217]), 3, 1760000000456);
+  assert.equal(decoders.length, 1);
+  assert.deepEqual([...packets.at(-1).subarray(8)], [255, 216, 9, 255, 217]);
+  leave();
+  pool.close();
 });

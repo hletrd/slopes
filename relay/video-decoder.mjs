@@ -18,7 +18,7 @@ export class JpegFrames {
 }
 
 export class VideoDecoder {
-  constructor(codec, onFrame, onError, { frameRate = 15 } = {}) {
+  constructor(codec, onFrame, onError, { frameRate = 15, maxWidth = 960, quality = 11 } = {}) {
     this.codec = codec;
     this.closed = false;
     this.timestamp = 0;
@@ -27,15 +27,18 @@ export class VideoDecoder {
     this.timer = null;
     this.stderr = '';
     this.writeTail = Promise.resolve();
-    const format = { 6: 'h264', 7: 'hevc' }[codec];
+    // JPEG input is framed as multipart with Content-Length so FFmpeg emits each frame without waiting for the next.
+    const format = { 3: 'mpjpeg', 6: 'h264', 7: 'hevc' }[codec];
     if (!format) throw new Error('Unsupported camera encoding');
+    this.multipart = codec === 3;
     this.process = spawn(process.env.FFMPEG_BIN || 'ffmpeg', [
       '-hide_banner', '-loglevel', 'error', '-nostdin', '-max_alloc', '67108864',
       '-threads', '1', '-filter_threads', '1', '-fflags', '+genpts', '-flags', 'low_delay',
-      '-probesize', '8192', '-analyzeduration', '100000', '-f', format, '-framerate', String(frameRate),
+      '-probesize', '8192', '-analyzeduration', '100000', '-f', format,
+      ...(this.multipart ? [] : ['-framerate', String(frameRate)]),
       '-max_pixels', '8294400', '-i', 'pipe:0', '-an',
-      '-vf', "scale=w='min(1280,iw)':h=-2", '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-fps_mode', 'passthrough',
-      '-q:v', '5', '-threads', '1', '-f', 'image2pipe', 'pipe:1',
+      '-vf', `scale=w='min(${maxWidth},iw)':h=-2`, '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-fps_mode', 'passthrough',
+      '-q:v', String(quality), '-threads', '1', '-flush_packets', '1', '-f', 'image2pipe', 'pipe:1',
     ], { stdio: ['pipe', 'pipe', 'pipe'] });
     const fail = error => { if (!this.closed) { this.close(); onError(error); } };
     const parser = new JpegFrames(jpeg => {
@@ -79,7 +82,10 @@ export class VideoDecoder {
       stream.once('drain', drained);
       stream.once('error', failed);
       stream.once('close', closed);
-      if (stream.write(bytes)) done();
+      const data = this.multipart ? Buffer.concat([
+        Buffer.from(`--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.length}\r\n\r\n`), bytes, Buffer.from('\r\n'),
+      ]) : bytes;
+      if (stream.write(data)) done();
     });
   }
 
