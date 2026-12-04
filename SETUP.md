@@ -145,3 +145,9 @@ crontab -e
 ```bash
 # 17 10 * * * flock -n /tmp/slopes-audit.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/audit.sh > /home/ubuntu/slopes-cron/logs/audit.log 2>&1'
 ```
+
+`ops/cron/weather.sh` refreshes `weather.json`, `weather.grid.json` and `preview.png` every five minutes in its own directory, starting from the published files so temporary source outages keep the previous data. It reads the weather API keys from `$base/secrets/`, which the manual `날씨 API 키 서버 저장` workflow writes from the repository secrets (run it again after rotating a key). The `날씨 업데이트` workflow remains for manual runs.
+
+```bash
+# */5 * * * * flock -n /tmp/slopes-weather.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/weather.sh > /home/ubuntu/slopes-cron/logs/weather.log 2>&1'
+```
