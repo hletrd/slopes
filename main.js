@@ -77,9 +77,11 @@ document.addEventListener('DOMContentLoaded', async function () {
       const settingsData = localStorage.getItem('webcamSettings');
       if (settingsData) {
         const parsed = JSON.parse(settingsData);
-        if (typeof parsed.autoplay === 'undefined') {
-          parsed.autoplay = !isMobile;
+        // Mobile autoplay defaulted to off before version 2, and any setting change saved that default.
+        if (typeof parsed.autoplay === 'undefined' || (parsed.settingsVersion !== 2 && isMobile)) {
+          parsed.autoplay = true;
         }
+        parsed.settingsVersion = 2;
         if (typeof parsed.darkMode === 'undefined') {
           parsed.darkMode = true;
         }
@@ -90,7 +92,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     return {
-      autoplay: !isMobile, // Default: enabled on desktop, disabled on mobile
+      autoplay: true,
+      settingsVersion: 2,
       darkMode: true,
       quadViewOpen: false
     };

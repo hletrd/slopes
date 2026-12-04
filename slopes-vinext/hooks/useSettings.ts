@@ -5,11 +5,14 @@ import type { AppSettings } from "@/lib/types";
 
 const STORAGE_KEY = "webcamSettings";
 
+// Shared with main.js, which reads and writes the same key.
+const SETTINGS_VERSION = 2;
+
 function getDefaultSettings(): AppSettings {
-  const isMobile = typeof window !== "undefined" && window.innerWidth <= 768;
   return {
-    autoplay: !isMobile,
+    autoplay: true,
     darkMode: true,
+    settingsVersion: SETTINGS_VERSION,
   };
 }
 
@@ -30,7 +33,10 @@ function loadSettings(): AppSettings {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     if (!isValidSettings(parsed)) return defaults;
-    return { ...defaults, ...parsed };
+    // Mobile autoplay defaulted to off before version 2, and any setting change saved that default.
+    const isMobile = window.innerWidth <= 768;
+    if (parsed.settingsVersion !== SETTINGS_VERSION && isMobile) parsed.autoplay = true;
+    return { ...defaults, ...parsed, settingsVersion: SETTINGS_VERSION };
   } catch {
     return defaults;
   }

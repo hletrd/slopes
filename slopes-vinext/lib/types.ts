@@ -65,6 +65,7 @@ export interface FavoriteItem {
 export interface AppSettings {
   autoplay: boolean;
   darkMode: boolean;
+  settingsVersion?: number;
 }
 
 export type SupportedLanguage = "ko" | "en";
