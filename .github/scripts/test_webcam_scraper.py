@@ -76,6 +76,17 @@ class SourceRefreshTests(unittest.TestCase):
         status.assert_called_once_with('ended000001')
         self.assertEqual((camera['video'], camera['video_type']), ('https://resort.test/live', 'link'))
 
+    def test_ended_page_stream_uses_the_live_stream_on_the_camera_channel(self):
+        camera = {'youtube_page': 'https://resort.test/live', 'link': 'https://resort.test/live',
+                  'youtube_channel': 'https://youtube.com/channel/example', 'youtube_title': '山頂',
+                  'video': 'https://www.youtube.com/watch?v=previous001', 'video_type': 'youtube'}
+        response = Mock(text='<iframe src="https://www.youtube.com/embed/ended000001"></iframe>')
+        with patch.object(scraper.requests, 'get', return_value=response), \
+             patch.object(scraper, 'youtube_live_status', return_value='was_live'), \
+             patch.object(scraper, 'youtube_live_entries', return_value=[{'id': 'summit00001', 'title': '山頂 LIVE'}]):
+            self.assertTrue(scraper.update_youtube_link(camera))
+        self.assertEqual((camera['video'], camera['video_type']), ('https://www.youtube.com/watch?v=summit00001', 'youtube'))
+
     def test_unknown_live_status_keeps_the_camera_unchanged(self):
         camera = {'youtube_page': 'https://resort.test/live', 'link': 'https://resort.test/live',
                   'video': 'https://www.youtube.com/watch?v=previous001', 'video_type': 'youtube'}

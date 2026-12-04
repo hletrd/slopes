@@ -48,53 +48,63 @@ def youtube_live_status(video_id):
     return None
 
 
+def youtube_channel_live_id(item):
+  entries = youtube_live_entries(item['youtube_channel'])
+  title = ''.join(item.get('youtube_title', '').casefold().split())
+  entry = next((entry for entry in entries if title in ''.join(entry.get('title', '').casefold().split())), None)
+  return entry['id'] if entry else None
+
+
+def official_page_video_id(item):
+  response = requests.get(item['youtube_page'], timeout=15,
+                          allow_redirects=not item.get('youtube_redirect', False),
+                          stream=item.get('youtube_redirect', False))
+  response.raise_for_status()
+  if item.get('youtube_redirect'):
+    match = re.search(r'youtube(?:-nocookie)?\.com/embed/([\w-]{11})', response.headers.get('Location', ''))
+    response.close()
+    return match.group(1) if match else None
+  if item.get('youtube_player'):
+    match = re.search(re.escape(item['youtube_player']) + r'''['"]\s*,[\s\S]{0,150}?videoId:\s*['"]([\w-]{11})['"]''', response.text)
+    return match.group(1) if match else None
+  soup = BeautifulSoup(response.text, 'html.parser')
+  videos = []
+  for iframe in soup.find_all(['iframe', 'a']):
+    match = re.search(r'youtube(?:-nocookie)?\.com/embed/([\w-]{11})', iframe.get('src') or iframe.get('data-src') or iframe.get('data-url') or '')
+    if match:
+      videos.append(match.group(1))
+  slot = item.get('youtube_slot', 0)
+  return videos[slot] if slot < len(videos) else None
+
+
 def update_youtube_link(item):
   if item.get('youtube_page'):
     try:
-      response = requests.get(item['youtube_page'], timeout=15,
-                              allow_redirects=not item.get('youtube_redirect', False),
-                              stream=item.get('youtube_redirect', False))
-      response.raise_for_status()
-      if item.get('youtube_redirect'):
-        match = re.search(r'youtube(?:-nocookie)?\.com/embed/([\w-]{11})', response.headers.get('Location', ''))
-        video_id = match.group(1) if match else None
-        response.close()
-      elif item.get('youtube_player'):
-        match = re.search(re.escape(item['youtube_player']) + r'''['"]\s*,[\s\S]{0,150}?videoId:\s*['"]([\w-]{11})['"]''', response.text)
-        video_id = match.group(1) if match else None
-      else:
-        soup = BeautifulSoup(response.text, 'html.parser')
-        videos = []
-        for iframe in soup.find_all(['iframe', 'a']):
-          match = re.search(r'youtube(?:-nocookie)?\.com/embed/([\w-]{11})', iframe.get('src') or iframe.get('data-src') or iframe.get('data-url') or '')
-          if match:
-            videos.append(match.group(1))
-        slot = item.get('youtube_slot', 0)
-        video_id = videos[slot] if slot < len(videos) else None
-      if not video_id:
-        return False
-      if video_id == item.get('youtube_unavailable_id'):
-        return False
+      page_id = official_page_video_id(item)
     except requests.RequestException as error:
       print(f"[youtube] Unable to refresh official page: {error}")
       return False
-    # Official pages keep embedding streams after they end; those cameras fall back to the official page.
-    status = youtube_live_status(video_id)
-    if status is None:
-      return False
-    if status != 'is_live':
-      if not item.get('link'):
+    usable = page_id and page_id != item.get('youtube_unavailable_id')
+    ended = False
+    if usable:
+      status = youtube_live_status(page_id)
+      if status is None:
+        return False
+      ended = status != 'is_live'
+    video_id = page_id if usable and not ended else None
+    # Official pages keep embedding streams after they end; the camera's channel may carry its replacement.
+    if not video_id and item.get('youtube_channel'):
+      video_id = youtube_channel_live_id(item)
+    if not video_id:
+      if not ended or not item.get('link'):
         return False
       changed = item.get('video') != item['link'] or item.get('video_type') != 'link'
       item.update(video=item['link'], video_type='link')
       return changed
   else:
-    entries = youtube_live_entries(item['youtube_channel'])
-    title = ''.join(item.get('youtube_title', '').casefold().split())
-    entry = next((entry for entry in entries if title in ''.join(entry.get('title', '').casefold().split())), None)
-    if not entry:
+    video_id = youtube_channel_live_id(item)
+    if not video_id:
       return False
-    video_id = entry['id']
   video = f"https://www.youtube.com/watch?v={video_id}"
   video_type = 'link' if item.get('youtube_embed') is False else 'youtube'
   changed = item.get('video') != video or item.get('video_type') != video_type
