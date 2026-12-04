@@ -848,6 +848,20 @@ document.addEventListener('DOMContentLoaded', async function () {
     return weatherDataDiv;
   }
 
+  // Main-page weather cards open the resort's official homepage when links.json lists one.
+  function createWeatherCardWrapper(resort) {
+    const wrapper = document.createElement(resort.homepage ? 'a' : 'div');
+    wrapper.className = 'weather-info-wrapper';
+    if (resort.homepage) {
+      wrapper.classList.add('weather-info-link');
+      wrapper.href = resort.homepage;
+      wrapper.target = '_blank';
+      wrapper.rel = 'noopener noreferrer';
+      wrapper.title = t('weather.openHomepage', { name: getResortName(resort) });
+    }
+    return wrapper;
+  }
+
   function updateAllResortsWeather() {
     if (!weatherData || weatherData.length === 0) return;
     if (!data || data.length === 0) return;
@@ -871,8 +885,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       const baseAreaWeather = weatherData.find(w => w.resort === resortName && w.name === '스키하우스');
 
       if (baseAreaWeather && baseAreaWeather.data && baseAreaWeather.data.length > 0) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'weather-info-wrapper';
+        const wrapper = createWeatherCardWrapper(resort);
 
         const weatherInfo = document.createElement('div');
         weatherInfo.className = 'weather-info';
@@ -922,8 +935,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
       baseAreaWeathers.forEach(baseAreaWeather => {
         if (baseAreaWeather && baseAreaWeather.data && baseAreaWeather.data.length > 0) {
-          const wrapper = document.createElement('div');
-          wrapper.className = 'weather-info-wrapper';
+          const wrapper = createWeatherCardWrapper(resort);
 
           const weatherInfo = document.createElement('div');
           weatherInfo.className = 'weather-info';
