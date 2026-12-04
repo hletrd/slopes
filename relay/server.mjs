@@ -11,6 +11,8 @@ const require = createRequire(import.meta.url);
 // VP9 viewers may queue a join burst; beyond this backlog they skip to the next keyframe instead of falling behind.
 const VIDEO_BACKLOG = 256 * 1024;
 const MAX_GOP = 64;
+const OFFLINE_AFTER = 5 * 60 * 1000;
+const OFFLINE_TTL = 60 * 60 * 1000;
 const { WespConnection, decryptSiteInfo } = require('../vivaldi.js');
 
 export class CameraPool {
@@ -19,6 +21,24 @@ export class CameraPool {
     Object.assign(this, { createConnection, createDecoder, idleMs, retryMs, staleMs });
     this.cameras = new Map();
     this.sent = { jpeg: 0, vp9: 0 };
+    // Each camera's last frame and failure, kept after its viewers leave so the site can list dark channels.
+    this.history = new Map();
+  }
+
+  remember(key) {
+    let entry = this.history.get(key);
+    if (!entry) {
+      entry = { lastFrame: 0, failedAt: 0, error: null };
+      this.history.set(key, entry);
+    }
+    return entry;
+  }
+
+  // A camera is offline when its latest attempt failed and it has sent nothing for OFFLINE_AFTER. Entries expire after
+  // OFFLINE_TTL so a recovered camera returns to its place once someone watches it again.
+  offline(now = Date.now()) {
+    return [...this.history].filter(([, entry]) => entry.failedAt > entry.lastFrame
+      && now - entry.lastFrame > OFFLINE_AFTER && now - entry.failedAt < OFFLINE_TTL).map(([key]) => key);
   }
 
   // JPEG viewers get [timestamp][JPEG]. VP9 viewers get [type][timestamp][data], where type 0 is a VP9 delta frame,
@@ -92,6 +112,7 @@ export class CameraPool {
       camera.decoder?.close();
       camera.decoder = null;
       camera.error = String(error || 'source_stalled').slice(0, 300);
+      Object.assign(this.remember(camera.key), { failedAt: Date.now(), error: camera.error });
       camera.connection = null;
       camera.packet = null;
       this.resetVideo(camera);
@@ -117,6 +138,7 @@ export class CameraPool {
       camera.packet = packet;
       camera.bridge = bridge;
       camera.lastFrame = Date.now();
+      this.remember(camera.key).lastFrame = camera.lastFrame;
       camera.failures = 0;
       camera.error = null;
       camera.frames++;
@@ -204,8 +226,16 @@ export function createRelay({ cameras, allowedHosts, createConnection, allowedOr
     if (url.pathname === '/healthz') {
       response.setHeader('Content-Type', 'application/json');
       response.end(JSON.stringify({ cameras: pool.stats(), clients: wsServer.clients.size, sent: pool.sent,
+        history: [...pool.history].map(([key, entry]) => ({ key, ...entry })),
         hls: { entries: hls.entries.size, bytes: hls.bytes, pending: hls.pending.size,
           active: hls.active, queued: hls.waiters.length, hits: hls.hits, misses: hls.misses } }));
+      return;
+    }
+    if (url.pathname === '/relay/vivaldi/status' && ['GET', 'HEAD'].includes(request.method)) {
+      response.setHeader('Content-Type', 'application/json');
+      response.setHeader('Cache-Control', 'public, max-age=60');
+      response.setHeader('Vary', 'Origin');
+      response.end(JSON.stringify({ offline: pool.offline() }));
       return;
     }
     const match = /^\/relay\/hls\/(https?)\/([^/]+)(\/.*)$/.exec(url.pathname);

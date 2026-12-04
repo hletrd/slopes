@@ -99,6 +99,31 @@ test('upstream errors retry once for all viewers; stopping cancels retries', asy
   assert.equal(upstreams.connections.length, 2);
 });
 
+test('cameras that fail without frames are listed offline after their viewers leave', async t => {
+  const upstreams = fakeUpstreams();
+  const relay = createRelay({ cameras: new Set(['DEAD:1', 'LIVE:2']), allowedHosts: [], ...upstreams, retryMs: 5, idleMs: 5 });
+  relay.server.listen(0, '127.0.0.1');
+  await once(relay.server, 'listening');
+  t.after(() => relay.close());
+  const viewer = { readyState: 1, bufferedAmount: 0, send() {} };
+  const leaveDead = relay.pool.subscribe('DEAD:1', viewer);
+  const leaveLive = relay.pool.subscribe('LIVE:2', viewer);
+  upstreams.connections[0].onError('disconnected');
+  upstreams.connections[1].onFrame(new Blob([new Uint8Array([255, 216, 255, 217])]), 1);
+  await waitFor(() => relay.pool.history.get('LIVE:2')?.lastFrame);
+  upstreams.connections[1].onError('source_stalled');
+  leaveDead();
+  leaveLive();
+  await waitFor(() => relay.pool.cameras.size === 0);
+  // A camera that sent frames recently is not offline after one failure; one that never did is, until the entry expires.
+  assert.deepEqual(relay.pool.offline(), ['DEAD:1']);
+  assert.deepEqual(relay.pool.offline(Date.now() + 6 * 60 * 1000), ['DEAD:1', 'LIVE:2']);
+  assert.deepEqual(relay.pool.offline(Date.now() + 61 * 60 * 1000), []);
+  const response = await fetch(`http://127.0.0.1:${relay.server.address().port}/relay/vivaldi/status`);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+  assert.deepEqual(await response.json(), { offline: ['DEAD:1'] });
+});
+
 test('unknown cameras and foreign origins never start upstream connections', async t => {
   const upstreams = fakeUpstreams();
   const relay = createRelay({ cameras: new Set(['TEST:1']), allowedHosts: [], ...upstreams });
