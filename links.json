@@ -1187,27 +1187,27 @@
       },
       {
         "name": "아라이 리조트 오케나시산 정상",
-        "video": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "video_type": "link",
-        "link": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "youtube_channel": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A",
-        "youtube_title": "大毛無"
+        "video": "https://www.youtube.com/watch?v=ZVyRpGjjjqc",
+        "video_type": "youtube",
+        "link": "https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide",
+        "youtube_channel": "https://www.youtube.com/channel/UC8z1LCWf07xGrHGq4VkpRLg",
+        "youtube_title": "アライマウンテンリゾートのライブ配信"
       },
       {
         "name": "아라이 리조트 비프리, 앙코르 상단",
-        "video": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "video_type": "link",
-        "link": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "youtube_channel": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A",
-        "youtube_title": "BE FREE"
+        "video": "https://www.youtube.com/watch?v=6ivJGHPaIm4",
+        "video_type": "youtube",
+        "link": "https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide",
+        "youtube_channel": "https://www.youtube.com/channel/UCqcg0_8a_yherpvD6OxtFCQ",
+        "youtube_title": "アライマウンテンリゾートのライブ配信"
       },
       {
         "name": "아라이 리조트 젠다나 스테이션",
-        "video": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "video_type": "link",
-        "link": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "youtube_channel": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A",
-        "youtube_title": "膳棚"
+        "video": "https://www.youtube.com/watch?v=MmdN7hRxa08",
+        "video_type": "youtube",
+        "link": "https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide",
+        "youtube_channel": "https://www.youtube.com/channel/UCyO2zfDacnMXwm3G6ra-Ipw",
+        "youtube_title": "アライマウンテンリゾートのライブ配信"
       },
       {
         "name": "아라이 리조트 롯폰기 스테이션",
@@ -1282,10 +1282,13 @@
         "youtube_title": "【ライブ配信】丸沼高原バイオレットコース　標高1500m"
       },
       {
-        "name": "마루누마코겐 옐로우 곤돌라 1400m",
-        "video": "https://www.marunuma.jp/winter/live/",
+        "name": "마루누마코겐 중앙 주차장 1400m",
+        "video": "https://www.youtube.com/watch?v=WW9g88awoso",
         "video_type": "link",
-        "link": "https://www.marunuma.jp/winter/live/"
+        "link": "https://www.marunuma.jp/winter/live/",
+        "youtube_channel": "https://www.youtube.com/channel/UCLZXAwYuAUcrkPOZjYQNhZQ",
+        "youtube_title": "【ライブ配信】丸沼高原　中央駐車場",
+        "youtube_embed": false
       },
       {
         "name": "마루누마코겐 옐로우 코스 1400m",
@@ -1316,10 +1319,14 @@
         "youtube_slot": 2
       },
       {
-        "name": "탐바라 전경",
-        "video": "https://www.tambara.co.jp/winter/",
-        "video_type": "link",
-        "link": "https://www.tambara.co.jp/winter/"
+        "name": "탐바라 센터 코스",
+        "video": "https://www.youtube.com/watch?v=uZrwoAn86aA",
+        "video_type": "youtube",
+        "link": "https://www.tambara.co.jp/winter/livecamera/",
+        "youtube_channel": "https://www.youtube.com/channel/UC2Po3dlr82XNBlO1yXtZQ0Q",
+        "youtube_title": "【LIVE】センターコース",
+        "youtube_page": "https://www.tambara.co.jp/winter/livecamera/",
+        "youtube_slot": 0
       },
       {
         "name": "쿠사츠 온센 텐구야마 베이스",
@@ -1429,6 +1436,22 @@
         "youtube_page": "https://www.932-onsen.com/common/live/",
         "youtube_slot": 3,
         "youtube_unavailable_id": "WB4jllqVRCc"
+      },
+      {
+        "name": "마루누마코겐 산록",
+        "video": "https://www.youtube.com/watch?v=3hgMep15-6M",
+        "video_type": "youtube",
+        "link": "https://www.marunuma.jp/winter/live/",
+        "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
+        "youtube_title": "【ライブ配信】丸沼高原　山麓"
+      },
+      {
+        "name": "마루누마코겐 플라토 레스토랑",
+        "video": "https://www.youtube.com/watch?v=FzD8t6ObXOI",
+        "video_type": "youtube",
+        "link": "https://www.marunuma.jp/winter/live/",
+        "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
+        "youtube_title": "【ライブ配信】丸沼高原　レストラン プラトー"
       }
     ],
     "name": "간토"
@@ -1454,9 +1477,9 @@
       },
       {
         "name": "자오온센 파라다이스 슬로프",
-        "video": "https://zaochuoropeway.co.jp/",
+        "video": "https://zaomountainresort.com/live-camera-ski/",
         "video_type": "link",
-        "link": "https://zaochuoropeway.co.jp/"
+        "link": "https://zaomountainresort.com/live-camera-ski/"
       },
       {
         "name": "자오온센 요코쿠라 슬로프",
