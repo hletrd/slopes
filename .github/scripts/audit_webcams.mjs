@@ -57,6 +57,30 @@ async function hls(row) {
   throw Error('Excessive playlist nesting');
 }
 
+// Watches a Vivaldi camera through the relay, as a viewer would, until two frames arrive or VIVALDI_WAIT passes.
+const VIVALDI_WAIT = 15000;
+function vivaldi(row, serial, channel) {
+  const url = new URL(`/relay/vivaldi/${serial}/${channel}`, option('--vivaldi-relay'));
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return new Promise(resolve => {
+    let frames = 0;
+    let done = false;
+    const socket = new WebSocket(url, { headers: { Origin: origin } });
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      socket.close();
+      Object.assign(row, frames ? { status: 'live_vivaldi', frames }
+        : { status: 'unavailable', error: row.error || `No frame in ${VIVALDI_WAIT / 1000} s` });
+      resolve();
+    };
+    const timer = setTimeout(finish, VIVALDI_WAIT);
+    socket.onmessage = () => { if (++frames === 2) finish(); };
+    socket.onerror = () => { if (!done) row.error = 'Relay connection failed'; finish(); };
+  });
+}
+
 async function check(row) {
   row.checkedAt = new Date().toISOString();
   const camera = row.camera;
@@ -64,7 +88,9 @@ async function check(row) {
     if (camera.video_type === 'vivaldi') {
       const [channel, serial] = camera.video.split(':');
       const result = sockets.find(r => r.key === `${serial}:${channel}`);
-      Object.assign(row, result || { status: 'not_checked', reason: 'No socket metadata supplied' });
+      if (result) Object.assign(row, result);
+      else if (option('--vivaldi-relay')) await vivaldi(row, serial, channel);
+      else Object.assign(row, { status: 'not_checked', reason: 'No socket metadata supplied' });
       row.delivery = 'shared_wesp';
     } else if (camera.video_type === 'youtube' || camera.video_type === 'link' && /youtube\.com\/watch/.test(camera.video)) {
       const id = /(?:v=|embed\/|live\/)([\w-]{11})/.exec(camera.video)?.[1];
@@ -90,7 +116,14 @@ async function check(row) {
       row.status = 'official_page_only';
       row.delivery = 'external_link';
     } else await hls(row);
-  } catch (error) { row.status = 'unavailable'; row.error = error.message.split('\n')[0].slice(0, 250); }
+  } catch (error) {
+    row.error = (error.stderr || error.message).split('\n').find(line => line.includes('ERROR')) || error.message.split('\n')[0];
+    row.error = row.error.slice(0, 250);
+    // YouTube answers servers with bot checks; only a confirmed removal or ended stream counts as unavailable.
+    const youtube = row.youtubeId || /youtube\.com/.test(camera.video || '');
+    row.status = youtube && !/video is unavailable|recording is not available|private video|has been removed|is offline/i.test(row.error)
+      ? 'unverified' : 'unavailable';
+  }
   delete row.camera;
 }
 

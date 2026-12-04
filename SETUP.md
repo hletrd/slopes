@@ -139,3 +139,9 @@ mkdir -p $base/logs
 crontab -e
 # 23 * * * * flock -n /tmp/slopes-scraper.lock sh -c 'mv -f /home/ubuntu/slopes-cron/logs/scraper.log /home/ubuntu/slopes-cron/logs/scraper.log.1 2>/dev/null; /home/ubuntu/slopes-cron/repo/ops/cron/scraper.sh > /home/ubuntu/slopes-cron/logs/scraper.log 2>&1'
 ```
+
+`ops/cron/audit.sh` runs `.github/scripts/audit_webcams.mjs` against the published catalog every morning. HLS feeds must deliver an advancing playlist, Vivaldi cameras two frames through the relay within 15 seconds, and YouTube streams a live status; YouTube answers the server with bot checks, so those count as unverified rather than failed. `ops/cron/audit-issue.mjs` keeps one GitHub issue listing the failures through the site's GitHub App, comments when the set changes and closes the issue when every camera passes. It uses Node from `$base/node` and `yt-dlp` from the virtual environment.
+
+```bash
+# 17 10 * * * flock -n /tmp/slopes-audit.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/audit.sh > /home/ubuntu/slopes-cron/logs/audit.log 2>&1'
+```
