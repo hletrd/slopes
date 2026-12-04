@@ -66,6 +66,7 @@ export interface AppSettings {
   autoplay: boolean;
   darkMode: boolean;
   settingsVersion?: number;
+  autoplayOnDataSaver?: boolean;
 }
 
 export type SupportedLanguage = "ko" | "en";

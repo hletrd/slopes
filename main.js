@@ -99,6 +99,15 @@ document.addEventListener('DOMContentLoaded', async function () {
     };
   }
 
+  // Data saver turns autoplay off unless the user switched it on while data saver was active.
+  function dataSaverOn() {
+    return Boolean(navigator.connection && navigator.connection.saveData);
+  }
+
+  function autoplayEnabled() {
+    return settings.autoplay && (!dataSaverOn() || settings.autoplayOnDataSaver === true);
+  }
+
   function saveSettings() {
     try {
       localStorage.setItem('webcamSettings', JSON.stringify(settings));
@@ -149,13 +158,14 @@ document.addEventListener('DOMContentLoaded', async function () {
   const themeToggle = document.getElementById('themeToggle');
 
   applyTheme();
-  autoplayToggle.checked = settings.autoplay;
+  autoplayToggle.checked = autoplayEnabled();
   if (themeToggle) {
     themeToggle.checked = settings.darkMode !== false;
   }
 
   autoplayToggle.addEventListener('change', function () {
     settings.autoplay = this.checked;
+    if (dataSaverOn()) settings.autoplayOnDataSaver = this.checked;
     saveSettings();
   });
 
@@ -1822,7 +1832,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         const channel = vivaldiParams[0];
         const serial = vivaldiParams[1];
 
-        const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : settings.autoplay;
+        const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : autoplayEnabled();
         vivaldiContainer.innerHTML = `<iframe src="vivaldi.html?channel=${channel}&serial=${serial}&autoplay=${shouldAutoplay}" allowfullscreen></iframe>`;
         container.appendChild(vivaldiContainer);
 
@@ -1929,7 +1939,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
       const youtubeId = getYoutubeId(videoUrl);
       if (youtubeId) {
-        const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : settings.autoplay;
+        const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : autoplayEnabled();
         const autoplayParam = shouldAutoplay ? '1' : '0';
         youtubeContainer.innerHTML = `<iframe src="https://www.youtube.com/embed/${youtubeId}?autoplay=${autoplayParam}&mute=1" allowfullscreen></iframe>`;
         container.appendChild(youtubeContainer);
@@ -1985,7 +1995,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         id="webcam-player-${id}"
         class="video-js vjs-theme-forest vjs-big-play-centered"
         controls
-        ${settings.autoplay ? 'autoplay' : ''}
+        ${autoplayEnabled() ? 'autoplay' : ''}
         muted
         playsinline
         preload="auto"
@@ -1999,7 +2009,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     `;
 
     try {
-      const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : settings.autoplay;
+      const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : autoplayEnabled();
       const player = videojs(`webcam-player-${id}`, {
         autoplay: shouldAutoplay,
         muted: true,
@@ -3061,7 +3071,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   });
 
   function manageVideoPlayback() {
-    if (!settings.autoplay || document.hidden) return;
+    if (!autoplayEnabled() || document.hidden) return;
 
     // Filter out disposed players or those not in the DOM
     activePlayers = activePlayers.filter(player => {

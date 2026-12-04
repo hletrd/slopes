@@ -978,6 +978,13 @@ export function App({
   buildInfo: HomeContentProps["buildInfo"];
 }) {
   const { settings, updateSettings } = useSettings();
+  // Data saver turns autoplay off unless the user switched it on while data saver was active.
+  // Read after mount so the prerendered markup matches the first client render.
+  const [dataSaver, setDataSaver] = useState(false);
+  useEffect(() => {
+    setDataSaver((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true);
+  }, []);
+  const autoplay = settings.autoplay && (!dataSaver || settings.autoplayOnDataSaver === true);
   const { favorites, isFavorite, toggleFavorite, reorderFavorites } = useFavorites();
   const { quadSelections, updateQuadSelection, isOpen: quadOpen, open: openQuad, close: closeQuad } = useQuadView();
   const { t, language, setLanguage, getResortName: getResortNameI18n, getWebcamName: getWebcamNameI18n } = useI18n();
@@ -1210,10 +1217,10 @@ export function App({
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        autoplay={settings.autoplay}
+        autoplay={autoplay}
         darkMode={settings.darkMode}
         language={language}
-        onAutoplayChange={(v) => updateSettings({ autoplay: v })}
+        onAutoplayChange={(v) => updateSettings(dataSaver ? { autoplay: v, autoplayOnDataSaver: v } : { autoplay: v })}
         onDarkModeChange={(v) => updateSettings({ darkMode: v })}
         onLanguageChange={(v) => setLanguage(v as "ko" | "en")}
       />
@@ -1235,7 +1242,7 @@ export function App({
         onClose={handleQuadClose}
         onAddToHome={handleAddToHome}
         darkMode={settings.darkMode}
-        autoplay={settings.autoplay}
+        autoplay={autoplay}
       />
 
       {/* Sidebar backdrop */}
@@ -1288,7 +1295,7 @@ export function App({
               }
             }}
             onReorderFavorites={reorderFavorites}
-            autoplay={settings.autoplay}
+            autoplay={autoplay}
             buildInfo={buildInfo}
             active={showHome}
           />
@@ -1316,7 +1323,7 @@ export function App({
                   <VideoPlayer
                     webcam={wc}
                     playerId={`${activeResort.id}-${activeWebcamIndex}`}
-                    autoplay={settings.autoplay}
+                    autoplay={autoplay}
                     resortId={activeResort.id}
                     webcamIndex={activeWebcamIndex}
                     resortName={resName}
@@ -1362,7 +1369,7 @@ export function App({
                         <VideoPlayer
                           webcam={wc}
                           playerId={`${activeResort.id}-grid-${idx}`}
-                          autoplay={settings.autoplay}
+                          autoplay={autoplay}
                           resortId={activeResort.id}
                           webcamIndex={idx}
                           resortName={resName}
