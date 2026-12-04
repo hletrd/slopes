@@ -93,15 +93,14 @@ class SourceRefreshTests(unittest.TestCase):
             self.assertFalse(scraper.process_resort(resort, 1))
         request.assert_not_called()
 
-    def test_unknown_live_status_keeps_the_camera_unchanged(self):
+    def test_inconclusive_live_check_trusts_the_official_page(self):
         camera = {'youtube_page': 'https://resort.test/live', 'link': 'https://resort.test/live',
-                  'video': 'https://www.youtube.com/watch?v=previous001', 'video_type': 'youtube'}
-        before = copy.deepcopy(camera)
+                  'video': 'https://resort.test/live', 'video_type': 'link'}
         response = Mock(text='<iframe src="https://www.youtube.com/embed/current0001"></iframe>')
         with patch.object(scraper.requests, 'get', return_value=response), \
              patch.object(scraper, 'youtube_live_status', return_value=None):
-            self.assertFalse(scraper.update_youtube_link(camera))
-        self.assertEqual(camera, before)
+            self.assertTrue(scraper.update_youtube_link(camera))
+        self.assertEqual((camera['video'], camera['video_type']), ('https://www.youtube.com/watch?v=current0001', 'youtube'))
 
     def test_removed_videos_are_reported_unavailable_but_bot_checks_are_not(self):
         client = Mock()

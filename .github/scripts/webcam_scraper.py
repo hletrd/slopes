@@ -88,9 +88,8 @@ def update_youtube_link(item):
     ended = False
     if usable:
       status = youtube_live_status(page_id)
-      if status is None:
-        return False
-      ended = status != 'is_live'
+      # YouTube often answers automated checks with a bot challenge; an inconclusive check trusts the page.
+      ended = status is not None and status != 'is_live'
     video_id = page_id if usable and not ended else None
     # Official pages keep embedding streams after they end; the camera's channel may carry its replacement.
     if not video_id and item.get('youtube_channel'):
