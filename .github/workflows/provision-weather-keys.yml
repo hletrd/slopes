@@ -1,0 +1,25 @@
+name: 날씨 API 키 서버 저장
+
+# One-off: copies the weather API keys to the web server for ops/cron/weather.sh. The self-hosted runner runs on that
+# server, so the keys never leave it. Files are readable only by the runner's user.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  provision:
+    runs-on: self-hosted
+    steps:
+      - name: Store weather API keys
+        env:
+          KMA_API_KEY: ${{ secrets.KMA_API_KEY }}
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+        run: |
+          umask 077
+          dir=/home/ubuntu/slopes-cron/secrets
+          mkdir -p "$dir"
+          printf '%s' "$KMA_API_KEY" > "$dir/kma_api_key"
+          printf '%s' "$OPENWEATHER_API_KEY" > "$dir/openweather_api_key"
+          test -s "$dir/kma_api_key"
+          test -s "$dir/openweather_api_key"
