@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slopes-cam-v10';
+const CACHE_NAME = 'slopes-cam-v11';
 const urlsToCache = [
   './',
   './index.html',
