@@ -33,6 +33,21 @@ def youtube_live_entries(channel):
   return future.result()
 
 
+def youtube_live_status(video_id):
+  """Returns YouTube's live status, 'unavailable' for removed or ended streams, or None when it cannot tell."""
+  try:
+    with YoutubeDL({'skip_download': True, 'quiet': True, 'no_warnings': True, 'socket_timeout': 10,
+                    'retries': 1, 'extractor_retries': 1, 'noplaylist': True}) as client:
+      info = client.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False, process=False)
+    return info.get('live_status')
+  except Exception as error:
+    # Bot checks and network errors must not take a camera offline.
+    if re.search(r'video is unavailable|recording is not available|private video|has been removed', str(error), re.I):
+      return 'unavailable'
+    print(f"[youtube] Unable to check {video_id}: {error}")
+    return None
+
+
 def update_youtube_link(item):
   if item.get('youtube_page'):
     try:
@@ -63,6 +78,16 @@ def update_youtube_link(item):
     except requests.RequestException as error:
       print(f"[youtube] Unable to refresh official page: {error}")
       return False
+    # Official pages keep embedding streams after they end; those cameras fall back to the official page.
+    status = youtube_live_status(video_id)
+    if status is None:
+      return False
+    if status != 'is_live':
+      if not item.get('link'):
+        return False
+      changed = item.get('video') != item['link'] or item.get('video_type') != 'link'
+      item.update(video=item['link'], video_type='link')
+      return changed
   else:
     entries = youtube_live_entries(item['youtube_channel'])
     title = ''.join(item.get('youtube_title', '').casefold().split())

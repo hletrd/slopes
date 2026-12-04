@@ -36,7 +36,8 @@ class SourceRefreshTests(unittest.TestCase):
     def test_unlisted_player_ids_refresh_from_the_correct_official_player(self):
         camera = {'youtube_page': 'https://resort.test/live', 'youtube_player': 'livecam01', 'video': 'old'}
         response = Mock(text="new YT.Player('livecam02', {videoId: 'wrong000001'}); new YT.Player('livecam01', {videoId: 'correct0001'});")
-        with patch.object(scraper.requests, 'get', return_value=response):
+        with patch.object(scraper.requests, 'get', return_value=response), \
+             patch.object(scraper, 'youtube_live_status', return_value='is_live'):
             self.assertTrue(scraper.update_youtube_link(camera))
         self.assertEqual(camera['video'], 'https://www.youtube.com/watch?v=correct0001')
 
@@ -57,12 +58,46 @@ class SourceRefreshTests(unittest.TestCase):
     def test_public_widget_redirect_refreshes_without_downloading_video(self):
         camera = {'youtube_page': 'https://widget.test/embed/camera', 'youtube_redirect': True}
         response = Mock(headers={'Location': 'https://www.youtube.com/embed/current0001?autoplay=1'})
-        with patch.object(scraper.requests, 'get', return_value=response) as request:
+        with patch.object(scraper.requests, 'get', return_value=response) as request, \
+             patch.object(scraper, 'youtube_live_status', return_value='is_live'):
             self.assertTrue(scraper.update_youtube_link(camera))
         self.assertEqual(camera['video'], 'https://www.youtube.com/watch?v=current0001')
         self.assertFalse(request.call_args.kwargs['allow_redirects'])
         self.assertTrue(request.call_args.kwargs['stream'])
         response.close.assert_called_once()
+
+    def test_ended_stream_on_an_official_page_falls_back_to_the_page(self):
+        camera = {'youtube_page': 'https://resort.test/live', 'link': 'https://resort.test/live',
+                  'video': 'https://www.youtube.com/watch?v=previous001', 'video_type': 'youtube'}
+        response = Mock(text='<iframe src="https://www.youtube.com/embed/ended000001"></iframe>')
+        with patch.object(scraper.requests, 'get', return_value=response), \
+             patch.object(scraper, 'youtube_live_status', return_value='unavailable') as status:
+            self.assertTrue(scraper.update_youtube_link(camera))
+        status.assert_called_once_with('ended000001')
+        self.assertEqual((camera['video'], camera['video_type']), ('https://resort.test/live', 'link'))
+
+    def test_unknown_live_status_keeps_the_camera_unchanged(self):
+        camera = {'youtube_page': 'https://resort.test/live', 'link': 'https://resort.test/live',
+                  'video': 'https://www.youtube.com/watch?v=previous001', 'video_type': 'youtube'}
+        before = copy.deepcopy(camera)
+        response = Mock(text='<iframe src="https://www.youtube.com/embed/current0001"></iframe>')
+        with patch.object(scraper.requests, 'get', return_value=response), \
+             patch.object(scraper, 'youtube_live_status', return_value=None):
+            self.assertFalse(scraper.update_youtube_link(camera))
+        self.assertEqual(camera, before)
+
+    def test_removed_videos_are_reported_unavailable_but_bot_checks_are_not(self):
+        client = Mock()
+        client.__enter__ = Mock(return_value=client)
+        client.__exit__ = Mock(return_value=False)
+        with patch.object(scraper, 'YoutubeDL', return_value=client):
+            client.extract_info.side_effect = Exception('ERROR: [youtube] x: This live stream recording is not available.')
+            self.assertEqual(scraper.youtube_live_status('x'), 'unavailable')
+            client.extract_info.side_effect = Exception("ERROR: [youtube] x: Sign in to confirm you're not a bot")
+            self.assertIsNone(scraper.youtube_live_status('x'))
+            client.extract_info.side_effect = None
+            client.extract_info.return_value = {'live_status': 'is_live'}
+            self.assertEqual(scraper.youtube_live_status('x'), 'is_live')
 
 
 if __name__ == '__main__':
