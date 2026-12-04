@@ -13,6 +13,7 @@ const VIDEO_BACKLOG = 256 * 1024;
 const MAX_GOP = 64;
 const OFFLINE_AFTER = 5 * 60 * 1000;
 const OFFLINE_TTL = 60 * 60 * 1000;
+const IMAGE_TTL = 5000;
 const { WespConnection, decryptSiteInfo } = require('../vivaldi.js');
 
 export class CameraPool {
@@ -207,10 +208,16 @@ export class CameraPool {
   }
 }
 
-export function createRelay({ cameras, allowedHosts, createConnection, allowedOrigins = ['http://ski.atik.kr', 'https://ski.atik.kr'],
-  idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64, fetchImpl, tokens }) {
+export function createRelay({ cameras, allowedHosts, imageUrls = [], createConnection,
+  allowedOrigins = ['http://ski.atik.kr', 'https://ski.atik.kr'], idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64,
+  fetchImpl, tokens }) {
   const pool = new CameraPool({ createConnection, idleMs, retryMs, staleMs });
   const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens });
+  // Still cameras are small devices on plain HTTP; one fetch every IMAGE_TTL serves every viewer. Only the exact
+  // picture URLs from the catalog are fetched, so viewers cannot reach other camera endpoints or bypass the cache.
+  const imageAllowed = new Set(imageUrls);
+  const images = new HlsCache({ allowedHosts: new Set(imageUrls.map(value => value.split('/')[0])), fetchImpl,
+    playlistTtl: IMAGE_TTL, errorTtl: IMAGE_TTL, maxObjectBytes: 4 * 1024 * 1024, maxPending: 4, maxQueued: 16 });
   const wsServer = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const perIp = new Map();
   const server = createServer(async (request, response) => {
@@ -236,6 +243,20 @@ export function createRelay({ cameras, allowedHosts, createConnection, allowedOr
       response.setHeader('Cache-Control', 'public, max-age=60');
       response.setHeader('Vary', 'Origin');
       response.end(JSON.stringify({ offline: pool.offline() }));
+      return;
+    }
+    const still = /^\/relay\/image\/http\/([^/]+)(\/.*)$/.exec(url.pathname);
+    if (still && ['GET', 'HEAD'].includes(request.method)) {
+      if (!imageAllowed.has(`${still[1]}${still[2]}${url.search}`)) { response.writeHead(403).end(); return; }
+      try {
+        const entry = await images.get(`http://${still[1]}${still[2]}${url.search}`);
+        if (!/^image\/(?:jpeg|png|webp)$/i.test(entry.type)) throw new Error('Not an image');
+        response.setHeader('Content-Type', entry.type);
+        response.setHeader('Content-Length', entry.body.length);
+        response.end(request.method === 'HEAD' ? undefined : entry.body);
+      } catch (_) {
+        if (!response.headersSent) response.writeHead(502).end();
+      }
       return;
     }
     const match = /^\/relay\/hls\/(https?)\/([^/]+)(\/.*)$/.exec(url.pathname);
@@ -317,7 +338,7 @@ export function createRelay({ cameras, allowedHosts, createConnection, allowedOr
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = JSON.parse(await readFile(process.env.RELAY_CONFIG || new URL('config.json', import.meta.url)));
   const params = await decryptSiteInfo(config.siteInfoText);
-  const relay = createRelay({ cameras: new Set(config.cameras), allowedHosts: config.allowedHosts,
+  const relay = createRelay({ cameras: new Set(config.cameras), allowedHosts: config.allowedHosts, imageUrls: config.imageUrls,
     allowedOrigins: config.allowedOrigins, maxClients: config.maxClients, maxPerIp: config.maxPerIp, tokens: new MujuTokens(),
     createConnection: (key, options) => {
       const [serial, channel] = key.split(':');

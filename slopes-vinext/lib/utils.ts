@@ -77,4 +77,4 @@ export function getResortWebcams(resort: Resort): WebcamLink[] {
   return resort.links ?? resort.webcams ?? [];
 }
 
-export { relayVideoUrl } from '../../stream-routing.mjs';
+export { relayImageUrl, relayVideoUrl } from '../../stream-routing.mjs';

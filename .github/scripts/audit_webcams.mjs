@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { relayVideoUrl } from '../../stream-routing.mjs';
+import { relayImageUrl, relayVideoUrl } from '../../stream-routing.mjs';
 
 const args = process.argv.slice(2);
 const option = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
@@ -106,6 +106,13 @@ async function check(row) {
       const embedded = metadata.embed ?? metadata.playable_in_embed;
       row.status = metadata.status === 'live' ? embedded === false ? 'external_only' : 'live_youtube' : metadata.status;
       row.delivery = 'official_youtube';
+    } else if (camera.video_type === 'image') {
+      const response = await request(new URL(relayImageUrl(camera.video, 'ski.atik.kr'), origin).href, { cache: 'no-store' });
+      const type = response.headers.get('content-type') || '';
+      await response.body?.cancel();
+      row.status = response.ok && type.startsWith('image/') ? 'live_image' : 'unavailable';
+      if (row.status === 'unavailable') row.error = `image HTTP ${response.status}`;
+      row.delivery = 'relay_image';
     } else if (camera.video_type === 'iframe') {
       const response = await request(camera.video);
       await response.body?.cancel();

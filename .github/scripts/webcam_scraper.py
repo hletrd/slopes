@@ -271,6 +271,10 @@ def process_link(item, resort_id):
   video = item.get('video')
   result = {"modified": False, "item": item}
 
+  # Still cameras have fixed picture URLs; their official pages never list a stream to follow.
+  if item.get('video_type') == 'image':
+    return result
+
   if item.get('youtube_channel') or item.get('youtube_page'):
     result['modified'] = update_youtube_link(item)
     return result

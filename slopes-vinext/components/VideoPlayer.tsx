@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import { getYoutubeId, sanitizeForFilename, formatTimestamp, downloadImage, relayVideoUrl } from "@/lib/utils";
+import { getYoutubeId, sanitizeForFilename, formatTimestamp, downloadImage, relayImageUrl, relayVideoUrl } from "@/lib/utils";
 import type { WebcamLink } from "@/lib/types";
 
 declare const videojs: any;
@@ -41,8 +41,8 @@ export function VideoPlayer({
   const [bookmarkVariant, setBookmarkVariant] = useState<BookmarkVariant>(null);
   const { t } = useI18n();
 
-  const videoUrl = relayVideoUrl(webcam.video || webcam.link || "");
   const videoType = webcam.video_type;
+  const videoUrl = videoType === "image" ? relayImageUrl(webcam.video || "") : relayVideoUrl(webcam.video || webcam.link || "");
 
   const showToast = useCallback((message: string, type: string = "success") => {
     const container = containerRef.current;
@@ -192,6 +192,41 @@ export function VideoPlayer({
         }
       }
       return;
+    }
+
+    if (videoType === "image") {
+      // Still cameras publish a JPEG instead of a stream; the relay refreshes it every few seconds for all viewers.
+      const image = document.createElement("img");
+      image.alt = webcamName || "";
+      image.style.cssText = "display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000";
+      playerHost.appendChild(image);
+      let objectUrl: string | null = null;
+      let cancelled = false;
+      const refresh = () => {
+        if (cancelled || document.hidden) return;
+        fetch(videoUrl, { cache: "no-store" })
+          .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(`HTTP ${response.status}`))))
+          .then((blob) => {
+            if (cancelled) return;
+            const next = URL.createObjectURL(blob);
+            image.src = next;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = next;
+          })
+          .catch(() => {});
+      };
+      refresh();
+      const timer = window.setInterval(refresh, 10000);
+      setControlsReady(true);
+      if (onBookmark && resortId !== undefined && webcamIndex !== undefined) {
+        setBookmarkVariant("link");
+      }
+      return () => {
+        cancelled = true;
+        disposedRef.current = true;
+        window.clearInterval(timer);
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+      };
     }
 
     if (videoType === "link") {

@@ -23,7 +23,7 @@ function showGlobalToast(message, type = 'info', duration = 3000) {
 }
 
 document.addEventListener('DOMContentLoaded', async function () {
-  const [{ relayVideoUrl }, { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations }] = await Promise.all([
+  const [{ relayVideoUrl, relayImageUrl }, { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations }] = await Promise.all([
     import('./stream-routing.mjs'), import('./weather-data.mjs')
   ]);
   await i18n.init();
@@ -1805,7 +1805,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
 
   function createVideoPlayer(videoUrl, container, id, videoType, autoplayOverride = null) {
-    videoUrl = relayVideoUrl(videoUrl);
+    videoUrl = videoType === 'image' ? relayImageUrl(videoUrl) : relayVideoUrl(videoUrl);
     container.innerHTML = '';
 
     const idParts = id.split('-');
@@ -1959,6 +1959,48 @@ document.addEventListener('DOMContentLoaded', async function () {
           }
         };
       }
+    }
+
+    if (videoType === 'image') {
+      // Still cameras publish a JPEG instead of a stream; the relay refreshes it every few seconds for all viewers.
+      const image = document.createElement('img');
+      image.alt = webcamName;
+      image.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000';
+      container.appendChild(image);
+      let objectUrl = null;
+      let timer = null;
+      const stop = () => {
+        clearInterval(timer);
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      };
+      const refresh = () => {
+        if (!image.isConnected) { stop(); return; }
+        if (document.hidden) return;
+        fetch(videoUrl, { cache: 'no-store' })
+          .then(response => response.ok ? response.blob() : Promise.reject(new Error(`HTTP ${response.status}`)))
+          .then(blob => {
+            if (!image.isConnected) return;
+            const next = URL.createObjectURL(blob);
+            image.src = next;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = next;
+          })
+          .catch(() => {});
+      };
+      refresh();
+      timer = setInterval(refresh, STILL_CAMERA_INTERVAL);
+
+      if (resortId && !isNaN(webcamIndex)) {
+        addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.LINK);
+      }
+
+      return {
+        dispose: function () {
+          stop();
+          container.innerHTML = '';
+        }
+      };
     }
 
     if (videoType === 'link') {
@@ -2144,6 +2186,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         });
     }
   }
+
+  const STILL_CAMERA_INTERVAL = 10000;
 
   const BookmarkButtonType = {
     ERROR: 1,

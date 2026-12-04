@@ -8,7 +8,7 @@ export interface WebcamLink {
   link?: string;
   name: string;
   video?: string;
-  video_type?: "youtube" | "vivaldi" | "iframe" | "link";
+  video_type?: "youtube" | "vivaldi" | "iframe" | "link" | "image";
 }
 
 export interface Resort {

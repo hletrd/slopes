@@ -218,6 +218,33 @@ test('HTTP byte ranges reuse cached upstream data', async t => {
   assert.equal(requests, 1);
 });
 
+test('still camera pictures are shared for a few seconds and only listed hosts serve images', async t => {
+  const requests = [];
+  const relay = createRelay({ cameras: new Set(), allowedHosts: [], createConnection() {},
+    imageUrls: ['cam.test:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720', 'page.test/index.html'],
+    fetchImpl: async url => {
+      requests.push(String(url));
+      return url.host === 'page.test' ? new Response('<html>', { headers: { 'content-type': 'text/html' } })
+        : new Response(new Uint8Array([255, 216, 255, 217]), { headers: { 'content-type': 'image/jpeg' } });
+    } });
+  relay.server.listen(0, '127.0.0.1');
+  await once(relay.server, 'listening');
+  t.after(() => relay.close());
+  const base = `http://127.0.0.1:${relay.server.address().port}/relay/image/http`;
+  const a = await fetch(`${base}/cam.test:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720`);
+  assert.equal(a.status, 200);
+  assert.equal(a.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual([...new Uint8Array(await a.arrayBuffer())], [255, 216, 255, 217]);
+  await (await fetch(`${base}/cam.test:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720`)).arrayBuffer();
+  assert.deepEqual(requests, ['http://cam.test:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720']);
+  assert.equal((await fetch(`${base}/other.test/image.jpg`)).status, 403);
+  // Other endpoints and query strings on a listed camera are refused before any upstream request.
+  assert.equal((await fetch(`${base}/cam.test:8088/-wvhttp-01-/control.cgi`)).status, 403);
+  assert.equal((await fetch(`${base}/cam.test:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720&x=1`)).status, 403);
+  assert.equal((await fetch(`${base}/page.test/index.html`)).status, 502);
+  assert.equal(requests.length, 2);
+});
+
 test('WESP stream updates do not repeat login initialization or restart live video', () => {
   const connection = new WespConnection({ host: 'unused', port: 1 });
   let metadataRequests = 0;

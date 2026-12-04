@@ -18,3 +18,11 @@ export function relayVideoUrl(value, hostname = globalThis.location?.hostname ||
   const base = hostname === 'hletrd.github.io' ? 'https://ski.atik.kr' : '';
   return `${base}/relay/hls/${source.protocol.slice(0, -1)}/${source.host}${source.pathname}${source.search}`;
 }
+
+// Still cameras serve JPEG over plain HTTP; the relay fetches them once for all viewers.
+export function relayImageUrl(value, hostname = globalThis.location?.hostname || '') {
+  const source = new URL(value);
+  if (source.protocol !== 'http:') return source.href;
+  const base = hostname === 'hletrd.github.io' ? 'https://ski.atik.kr' : '';
+  return `${base}/relay/image/http/${source.host}${source.pathname}${source.search}`;
+}
