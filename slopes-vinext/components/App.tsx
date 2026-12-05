@@ -112,14 +112,15 @@ function useFocusTrap(open: boolean) {
 
 interface MobileNavProps {
   onToggleSidebar: () => void;
+  sidebarOpen: boolean;
 }
 
-function MobileNav({ onToggleSidebar }: MobileNavProps) {
+function MobileNav({ onToggleSidebar, sidebarOpen }: MobileNavProps) {
   const { t } = useI18n();
   return (
     <div className="mobile-nav">
       <div className="mobile-nav-inner">
-        <button className="toggle-menu btn" onClick={onToggleSidebar} aria-label={t("nav.selectFromMenu") || "Toggle menu"}>
+        <button className="toggle-menu btn" onClick={onToggleSidebar} aria-label={t("nav.menu") || "Menu"} title={t("nav.menu") || "Menu"} aria-expanded={sidebarOpen}>
           &#9776;
         </button>
         <div className="mobile-title">
@@ -997,6 +998,36 @@ export function App({
   const [activeWebcamIndex, setActiveWebcamIndex] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [resortsLoading, setResortsLoading] = useState(true);
+
+  useEffect(() => {
+    document.body.classList.toggle("sidebar-open", sidebarOpen);
+    if (!sidebarOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sidebarOpen]);
+
+  // Rotating or resizing across the breakpoint should not play the drawer animation.
+  useEffect(() => {
+    // iOS fires resize when its toolbar collapses on scroll; only a width change can cross the breakpoint.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastWidth = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      document.body.classList.add("resizing");
+      clearTimeout(timer);
+      timer = setTimeout(() => document.body.classList.remove("resizing"), 200);
+      if (window.innerWidth > 768) setSidebarOpen(false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      clearTimeout(timer);
+    };
+  }, []);
   const [resortsError, setResortsError] = useState(false);
 
   // Modal states
@@ -1199,7 +1230,7 @@ export function App({
         Skip to content
       </a>
 
-      <MobileNav onToggleSidebar={handleToggleSidebar} />
+      <MobileNav onToggleSidebar={handleToggleSidebar} sidebarOpen={sidebarOpen} />
 
       <InfoButton onClick={() => setInfoOpen(true)} />
 

@@ -24,7 +24,6 @@ h2 {
   height: 100%;
   background-color: #1a1a1a;
   overflow-y: auto;
-  transition: 0.3s;
   padding-top: 72px;
   padding-bottom: 50px;
   z-index: 90;
@@ -35,7 +34,6 @@ h2 {
   margin-left: 250px;
   padding: 15px;
   padding-bottom: 50px;
-  transition: 0.3s;
   overflow-x: hidden;
 }
 
@@ -1927,12 +1925,18 @@ body.light-mode .location-name.clickable:hover {
     display: block;
   }
 
+  /* The drawer slides with transform so its menu keeps a fixed width instead of reflowing while it opens. */
   .sidebar {
-    width: 0;
-    padding-top: 16px;
-    top: 44px;
-    box-shadow: 5px 0 15px rgba(0, 0, 0, 0.2);
-    padding-bottom: 100px;
+    top: 60px;
+    bottom: 0;
+    height: auto;
+    padding-top: 4px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 96;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.28s;
   }
 
   .main-content {
@@ -1943,7 +1947,14 @@ body.light-mode .location-name.clickable:hover {
   }
 
   .sidebar.active {
-    width: 250px;
+    transform: none;
+    visibility: visible;
+    box-shadow: 5px 0 15px rgba(0, 0, 0, 0.3);
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
+  }
+
+  body.sidebar-open {
+    overflow: hidden;
   }
 
   .toggle-menu {
@@ -1954,8 +1965,24 @@ body.light-mode .location-name.clickable:hover {
     display: none;
   }
 
-  .sidebar-backdrop.active {
+  .sidebar-backdrop {
     display: block;
+    z-index: 95;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+  }
+
+  .sidebar-backdrop.active {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.28s ease, visibility 0s;
+  }
+
+  /* Rotating or resizing across the breakpoint should not play the drawer animation. */
+  body.resizing .sidebar,
+  body.resizing .sidebar-backdrop {
+    transition: none;
   }
 
   .menu-item-container:hover .submenu {
@@ -2476,4 +2503,13 @@ body.light-mode .location-name.clickable:hover {
 .submit-button:disabled {
   background-color: #555;
   cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar.active,
+  .sidebar-backdrop,
+  .sidebar-backdrop.active {
+    transition: none;
+  }
 }

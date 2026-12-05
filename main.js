@@ -2609,28 +2609,41 @@ document.addEventListener('DOMContentLoaded', async function () {
     return (match && match[2].length === 11) ? match[2] : null;
   }
 
+  function setSidebar(open) {
+    sidebar.classList.toggle('active', open);
+    sidebarBackdrop.classList.toggle('active', open);
+    document.body.classList.toggle('sidebar-open', open);
+    toggleMenu.setAttribute('aria-expanded', String(open));
+  }
+
   function toggleSidebar() {
-    sidebar.classList.toggle('active');
-    sidebarBackdrop.classList.toggle('active');
+    setSidebar(!sidebar.classList.contains('active'));
   }
 
   function closeSidebar() {
-    if (window.innerWidth <= 768) {
-      sidebar.classList.remove('active');
-      sidebarBackdrop.classList.remove('active');
-    }
+    if (window.innerWidth <= 768) setSidebar(false);
   }
 
+  toggleMenu.setAttribute('aria-expanded', 'false');
   toggleMenu.addEventListener('click', toggleSidebar);
 
   sidebarBackdrop.addEventListener('click', closeSidebar);
 
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && sidebar.classList.contains('active')) setSidebar(false);
+  });
+
+  // iOS fires resize when its toolbar collapses on scroll; only a width change can cross the breakpoint.
+  let resizeTimer = null;
+  let lastWidth = window.innerWidth;
   window.addEventListener('resize', function () {
     isMobile = window.innerWidth <= 768;
-    if (window.innerWidth > 768) {
-      sidebar.classList.remove('active');
-      sidebarBackdrop.classList.remove('active');
-    }
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
+    document.body.classList.add('resizing');
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => document.body.classList.remove('resizing'), 200);
+    if (window.innerWidth > 768 && sidebar.classList.contains('active')) setSidebar(false);
   });
 
   window.addEventListener('hashchange', handleHashChange);

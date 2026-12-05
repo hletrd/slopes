@@ -85,6 +85,8 @@ const i18n = (function () {
     document.querySelectorAll('[data-i18n-title]').forEach(element => {
       const key = element.getAttribute('data-i18n-title');
       element.title = get(key);
+      // An aria-label outranks the title as the accessible name, so it must follow the language too.
+      if (element.hasAttribute('aria-label')) element.setAttribute('aria-label', get(key));
     });
 
     if (!window.location.hash) {
