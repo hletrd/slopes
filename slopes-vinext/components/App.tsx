@@ -957,19 +957,6 @@ const Footer = React.memo(function Footer() {
   );
 });
 
-// SW Update Toast
-function UpdateToast({ onApply }: { onApply: () => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="alert alert-info position-fixed bottom-0 start-50 translate-middle-x mb-3 d-flex align-items-center gap-2" style={{ zIndex: 10000 }}>
-      <span>{t("messages.updateAvailable") || "Update available"}</span>
-      <button className="btn btn-sm btn-primary" onClick={onApply}>
-        {t("buttons.retry") || "Apply"}
-      </button>
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Main App component
 // ---------------------------------------------------------------------------
@@ -990,7 +977,7 @@ export function App({
   const { favorites, isFavorite, toggleFavorite, reorderFavorites } = useFavorites();
   const { quadSelections, updateQuadSelection, isOpen: quadOpen, open: openQuad, close: closeQuad } = useQuadView();
   const { t, language, setLanguage, getResortName: getResortNameI18n, getWebcamName: getWebcamNameI18n } = useI18n();
-  const { updateAvailable, applyUpdate } = useServiceWorker();
+  useServiceWorker();
   const { canInstall, promptInstall, isStandalone } = usePWAInstall();
 
   const [resorts, setResorts] = useState<Resort[]>([]);
@@ -1065,13 +1052,16 @@ export function App({
     setResortsError(false);
     void (async () => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}links.json?v=${Date.now()}`);
-        if (res.ok) {
-          const data = (await res.json()) as Resort[];
-          setResorts(data);
-        } else {
-          setResortsError(true);
-        }
+        // The server refreshes /links.json hourly; the copy bundled under the base path covers hosts without it
+        // (GitHub Pages, local dev), including ones that answer the root path with an HTML page.
+        const load = async (url: string) => {
+          const res = await fetch(`${url}?v=${Date.now()}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data: unknown = await res.json();
+          if (!Array.isArray(data)) throw new Error("not a catalog");
+          return data as Resort[];
+        };
+        setResorts(await load("/links.json").catch(() => load(`${import.meta.env.BASE_URL}links.json`)));
       } catch {
         setResortsError(true);
       } finally {
@@ -1265,7 +1255,6 @@ export function App({
       />
 
       {/* SW Update Toast */}
-      {updateAvailable && <UpdateToast onApply={applyUpdate} />}
 
       {/* Modals */}
       <InfoModal open={infoOpen} onClose={() => setInfoOpen(false)} />

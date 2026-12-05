@@ -5,8 +5,8 @@
   "private": true,
   "description": "Slopes cam - Live Ski Resort Webcams",
   "scripts": {
-    "dev": "vinext dev",
-    "build": "vinext build",
+    "dev": "node scripts/sync-shared.mjs && vinext dev",
+    "build": "node scripts/sync-shared.mjs && vinext build",
     "start": "vinext start",
     "preview": "vite preview"
   },

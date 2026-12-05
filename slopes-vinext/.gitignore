@@ -4,3 +4,12 @@ dist
 .vite
 *.local
 .DS_Store
+
+# Copied from the repository root by scripts/sync-shared.mjs before dev and build.
+/public/main.css
+/public/links.json
+/public/vivaldi.html
+/public/vivaldi.js
+/public/vivaldi-player.js
+/public/lang/ko.json
+/public/lang/en.json
