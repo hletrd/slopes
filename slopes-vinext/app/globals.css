@@ -1990,6 +1990,21 @@ body.light-mode .location-name.clickable:hover {
 }
 
 @media (max-width: 576px) {
+  /* Icon-only overlay buttons cover less of a phone-width video; the label text stays for screen readers. */
+  .capture-button,
+  .pip-button,
+  .bookmark-button {
+    font-size: 0;
+    gap: 0;
+    padding: 6px 7px;
+  }
+
+  .capture-button i,
+  .pip-button i,
+  .bookmark-button i {
+    font-size: 14px;
+  }
+
   .inline-title {
     display: block;
     margin-bottom: 12px;
