@@ -1028,6 +1028,17 @@ export function App({
       clearTimeout(timer);
     };
   }, []);
+
+  // The floating buttons sit above the footer, which wraps to two lines on phones.
+  useEffect(() => {
+    const footer = document.querySelector<HTMLElement>(".footer");
+    if (!footer || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--footer-height", `${footer.offsetHeight}px`);
+    });
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
   const [resortsError, setResortsError] = useState(false);
 
   // Modal states

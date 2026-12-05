@@ -2633,6 +2633,13 @@ document.addEventListener('DOMContentLoaded', async function () {
     if (event.key === 'Escape' && sidebar.classList.contains('active')) setSidebar(false);
   });
 
+  const footer = document.querySelector('.footer');
+  if (footer && 'ResizeObserver' in window) {
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--footer-height', `${footer.offsetHeight}px`);
+    }).observe(footer);
+  }
+
   // iOS fires resize when its toolbar collapses on scroll; only a width change can cross the breakpoint.
   let resizeTimer = null;
   let lastWidth = window.innerWidth;
