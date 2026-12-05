@@ -24,7 +24,6 @@ h2 {
   height: 100%;
   background-color: #1a1a1a;
   overflow-y: auto;
-  transition: 0.3s;
   padding-top: 72px;
   padding-bottom: 50px;
   z-index: 90;
@@ -34,8 +33,7 @@ h2 {
 .main-content {
   margin-left: 250px;
   padding: 15px;
-  padding-bottom: 50px;
-  transition: 0.3s;
+  padding-bottom: calc(var(--footer-height, 40px) + 76px);
   overflow-x: hidden;
 }
 
@@ -123,19 +121,6 @@ h2 {
   margin-bottom: 16px;
   position: relative;
   max-width: 100%;
-}
-
-.video-player-host {
-  width: 100%;
-  position: relative;
-}
-
-.video-player-host:empty::before {
-  content: "";
-  display: block;
-  width: 100%;
-  padding-top: 56.25%;
-  background-color: #000;
 }
 
 .video-js {
@@ -441,7 +426,7 @@ body.light-mode .toggle-menu {
   background-color: #2a2a2a;
   border-radius: 5px;
   overflow: hidden;
-  margin-bottom: 0px;
+  margin-bottom: 0p;
   width: 100%;
   max-width: 100%;
 }
@@ -744,16 +729,6 @@ body.light-mode .mobile-title a {
   font-weight: 800;
 }
 
-.floating-button-group {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  display: flex;
-  gap: 12px;
-  z-index: 120;
-  align-items: center;
-}
-
 .floating-button-group button {
   position: relative;
   bottom: auto;
@@ -922,6 +897,21 @@ body.light-mode .mobile-title a {
   width: 100%;
   padding: 0 6px;
   margin-bottom: 6px;
+}
+
+.weather-info-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.weather-info-link .weather-info {
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.weather-info-link:hover .weather-info,
+.weather-info-link:focus-visible .weather-info {
+  background-color: rgba(255, 255, 255, 0.14);
 }
 
 .location-name {
@@ -1550,11 +1540,11 @@ body.light-mode .language-select option {
   border-radius: 50%;
 }
 
-input:checked + .toggle-slider {
+input:checked+.toggle-slider {
   background-color: #2196f3;
 }
 
-input:checked + .toggle-slider:before {
+input:checked+.toggle-slider:before {
   transform: translateX(26px);
 }
 
@@ -1654,6 +1644,12 @@ body.light-mode .weather-info {
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
 }
 
+body.light-mode .weather-info-link:hover .weather-info,
+body.light-mode .weather-info-link:focus-visible .weather-info {
+  background-color: #f3f6fb;
+  border-color: #c9d3e3;
+}
+
 body.light-mode .weather-data {
   color: #1f2a44;
 }
@@ -1741,7 +1737,7 @@ body.light-mode .disclaimer {
   color: #0f172a;
 }
 
-body.light-mode input:checked + .toggle-slider {
+body.light-mode input:checked+.toggle-slider {
   background-color: #2196f3;
 }
 
@@ -1919,23 +1915,36 @@ body.light-mode .location-name.clickable:hover {
     display: block;
   }
 
+  /* The drawer slides with transform so its menu keeps a fixed width instead of reflowing while it opens. */
   .sidebar {
-    width: 0;
-    padding-top: 16px;
-    top: 44px;
-    box-shadow: 5px 0 15px rgba(0, 0, 0, 0.2);
-    padding-bottom: 100px;
+    top: 60px;
+    bottom: 0;
+    height: auto;
+    padding-top: 4px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 96;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.28s;
   }
 
   .main-content {
     margin-left: 0;
     margin-top: 60px;
     padding: 0;
-    padding-bottom: 40px;
+    padding-bottom: calc(var(--footer-height, 48px) + 76px);
   }
 
   .sidebar.active {
-    width: 250px;
+    transform: none;
+    visibility: visible;
+    box-shadow: 5px 0 15px rgba(0, 0, 0, 0.3);
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
+  }
+
+  body.sidebar-open {
+    overflow: hidden;
   }
 
   .toggle-menu {
@@ -1946,8 +1955,24 @@ body.light-mode .location-name.clickable:hover {
     display: none;
   }
 
-  .sidebar-backdrop.active {
+  .sidebar-backdrop {
     display: block;
+    z-index: 95;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+  }
+
+  .sidebar-backdrop.active {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.28s ease, visibility 0s;
+  }
+
+  /* Rotating or resizing across the breakpoint should not play the drawer animation. */
+  body.resizing .sidebar,
+  body.resizing .sidebar-backdrop {
+    transition: none;
   }
 
   .menu-item-container:hover .submenu {
@@ -1986,8 +2011,19 @@ body.light-mode .location-name.clickable:hover {
 }
 
 @media (max-width: 576px) {
-  .main-content {
-    padding-bottom: 44px;
+  /* Icon-only overlay buttons cover less of a phone-width video; the label text stays for screen readers. */
+  .capture-button,
+  .pip-button,
+  .bookmark-button {
+    font-size: 0;
+    gap: 0;
+    padding: 6px 7px;
+  }
+
+  .capture-button i,
+  .pip-button i,
+  .bookmark-button i {
+    font-size: 14px;
   }
 
   .inline-title {
@@ -2036,9 +2072,10 @@ body.light-mode .location-name.clickable:hover {
   }
 }
 
+/* main.js keeps --footer-height in sync with the footer, which wraps to two lines on phones. */
 .floating-button-group {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(var(--footer-height, 40px) + 12px);
   right: 20px;
   display: flex;
   gap: 12px;
@@ -2257,7 +2294,7 @@ body.light-mode .location-name.clickable:hover {
   opacity: 0.7;
 }
 
-/* Light Mode - Custom Dropdown */
+/* Light Mode */
 .quad-page.light-mode .dropdown-trigger {
   background-color: #fff;
   color: #333;
@@ -2325,6 +2362,7 @@ body.light-mode .location-name.clickable:hover {
 /* Bug Report Modal Styles */
 .bug-report-button {
   background-color: #dc3545;
+  /* Bootstrap danger color for bugs */
   color: white;
   border-radius: 50%;
   width: 50px;
@@ -2467,4 +2505,211 @@ body.light-mode .location-name.clickable:hover {
 .submit-button:disabled {
   background-color: #555;
   cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar.active,
+  .sidebar-backdrop,
+  .sidebar-backdrop.active {
+    transition: none;
+  }
+}
+
+/* Slope and lift status from the resorts' official pages */
+.slope-status {
+  margin: 0 0 16px;
+  background-color: #2a2a2a;
+  border-radius: 5px;
+  font-weight: 450;
+}
+
+.slope-status-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 15px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.slope-status-summary::-webkit-details-marker {
+  display: none;
+}
+
+.slope-status-summary::after {
+  content: "\F282";
+  font-family: bootstrap-icons;
+  margin-left: auto;
+  color: #888;
+  transition: transform 0.2s ease;
+}
+
+.slope-status[open] .slope-status-summary::after {
+  transform: rotate(180deg);
+}
+
+.slope-status-count {
+  font-weight: 650;
+}
+
+.slope-status-count strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #888;
+}
+
+.slope-status-count strong.has-open {
+  color: #34c759;
+}
+
+.slope-status-meta {
+  color: #999;
+  font-size: 0.9rem;
+}
+
+.slope-status-stale {
+  color: #ff9f43;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.slope-status-body {
+  padding: 0 15px 14px;
+}
+
+.slope-status-heading {
+  margin: 4px 0 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #aaa;
+}
+
+.slope-status-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.slope-status-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  font-size: 0.92rem;
+}
+
+.slope-status-list li.is-closed {
+  color: #8a8a8a;
+}
+
+.slope-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background-color: #555;
+}
+
+.is-open > .slope-status-dot {
+  background-color: #34c759;
+  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.2);
+}
+
+.slope-status-name {
+  font-weight: 600;
+}
+
+.slope-level {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.5;
+  color: #fff;
+  background-color: #666;
+}
+
+.slope-level-beginner { background-color: #2e9d4f; }
+.slope-level-novice { background-color: #1f8f8a; }
+.slope-level-intermediate { background-color: #2f6fd6; }
+.slope-level-advanced { background-color: #111; box-shadow: inset 0 0 0 1px #777; }
+.slope-level-expert { background-color: #c62f3a; }
+.slope-level-park { background-color: #d9822b; }
+
+.is-closed > .slope-level {
+  opacity: 0.55;
+}
+
+.slope-status-sessions {
+  color: #34c759;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.slope-status-note {
+  color: #999;
+  font-size: 0.78rem;
+}
+
+.slope-status-notice {
+  margin: 0 0 10px;
+  color: #bbb;
+  font-size: 0.85rem;
+  white-space: pre-line;
+}
+
+.slope-status-source {
+  font-size: 0.85rem;
+  color: #6ea8fe;
+}
+
+body.light-mode .slope-status {
+  background-color: #ffffff;
+  border: 1px solid #e1e6ef;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+}
+
+body.light-mode .slope-status-list li.is-closed,
+body.light-mode .slope-status-meta,
+body.light-mode .slope-status-note {
+  color: #6b7280;
+}
+
+body.light-mode .slope-status-heading {
+  color: #4b5563;
+}
+
+body.light-mode .slope-status-count strong.has-open,
+body.light-mode .slope-status-sessions {
+  color: #15803d;
+}
+
+body.light-mode .slope-status-notice {
+  color: #374151;
+}
+
+body.light-mode .slope-status-source {
+  color: #1b6abf;
+}
+
+body.light-mode .slope-status-stale {
+  color: #b45309;
+}
+
+@media (max-width: 768px) {
+  .slope-status {
+    border-radius: 0;
+  }
+
+  .slope-status-list {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px 10px;
+  }
 }

@@ -48,6 +48,7 @@
     "browserOnly": "Bookmarks are saved only in this browser."
   },
   "weather": {
+    "openHomepage": "Open the {name} website",
     "allResortsTitle": "Weather at All Resorts",
     "kmaData": "Based on KMA data",
     "resortData": "Based on resort data",
@@ -239,8 +240,7 @@
         "1": "Upper Slopes (ThinQ, Gram)",
         "2": "Mid Slopes (WHY NOT? Upper)",
         "3": "Beginner/Intermediate Base (Whisen)",
-        "4": "Intermediate/Advanced Base (WHY NOT?, CNP)",
-        "5": "Hanui (official page)"
+        "4": "Intermediate/Advanced Base (WHY NOT?, CNP)"
       }
     },
     "bearstown": {
@@ -262,7 +262,14 @@
     "elysian": {
       "name": "Elysian Gangchon",
       "webcams": {
-        "0": "Live Stream"
+        "0": "Challenge House Plaza",
+        "1": "Pegasus Slope",
+        "2": "Deer Slope",
+        "3": "Rabbit Slope",
+        "4": "Dragon Slope",
+        "5": "Alp House Plaza",
+        "6": "Ski House Plaza",
+        "7": "Sledding Hill"
       }
     },
     "vivaldi": {
@@ -283,7 +290,8 @@
         "12": "Hip Hop",
         "13": "Ski World Summit",
         "14": "Snowy Land 1",
-        "15": "Snowy Land 2"
+        "15": "Snowy Land 2",
+        "16": "Snowy Land 3"
       }
     },
     "oakvalley": {
@@ -335,7 +343,9 @@
         "1": "Balwangsan Millennium Yew Forest Trail",
         "2": "Base Overview / Red Slope",
         "3": "Mona Yongpyong Entrance",
-        "4": "Yellow Slope"
+        "4": "Yellow Slope",
+        "5": "Pink Slope",
+        "6": "Mega Green Slope"
       }
     },
     "high1": {
@@ -442,18 +452,24 @@
         "15": "Naspa New Otani Base",
         "16": "Hakuba Happo Kurobishi 1678 m",
         "17": "Yachiho First / Anika Area",
-        "18": "Yachiho Ski Area (official page)"
+        "18": "Yachiho Ski Area (official page)",
+        "19": "Hakuba 47",
+        "20": "Hakuba Iwatake",
+        "21": "Hakuba Sanosaka",
+        "22": "Shiga Kogen Ichinose Tannenomori Okojo",
+        "23": "Shiga Kogen Ichinose Family",
+        "24": "Shiga Kogen Ichinose Family Front"
       }
     },
     "kanto": {
       "name": "Kanto",
       "webcams": {
         "0": "Marunuma Kogen Violet Course 1500m",
-        "1": "Marunuma Kogen Yellow Gondola 1400m",
+        "1": "Marunuma Kogen Central Parking 1400m",
         "2": "Marunuma Kogen Yellow Course 1400m",
         "3": "Oze Iwakura Romance / Champion A",
         "4": "Oze Iwakura International Women's / Rigen / Expert",
-        "5": "Tambara Overview",
+        "5": "Tambara Center Course",
         "6": "Kusatsu Onsen Tengu-yama Base",
         "7": "Marunuma Sky Terrace 2000 m",
         "8": "Marunuma Entrance",
@@ -465,7 +481,9 @@
         "14": "Oze Iwakura Nishiyama / Horn Restaurant",
         "15": "Kusatsu Onsen Tenguyama Summit",
         "16": "Kusatsu Onsen Route 292 Entrance",
-        "17": "Kusatsu Onsen Route 292 (official page)"
+        "17": "Kusatsu Onsen Route 292 (official page)",
+        "18": "Marunuma Kogen Base",
+        "19": "Marunuma Kogen Plateau Restaurant"
       }
     },
     "tohoku": {

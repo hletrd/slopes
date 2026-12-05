@@ -42,6 +42,7 @@
       }
     ],
     "fetch": false,
+    "homepage": "https://www.konjiamresort.co.kr/",
     "id": "konjiam",
     "links": [
       {
@@ -68,15 +69,10 @@
         "link": "https://m.konjiamresort.co.kr/ski/skiLveCam.dev",
         "name": "중상급 베이스 (와이낫, CNP)",
         "video": "http://konjiam.live.cdn.cloudn.co.kr/konjiam/cam04.stream/playlist.m3u8"
-      },
-      {
-        "name": "하늬",
-        "link": "https://www.konjiamresort.co.kr/popup/haNelPopup.dev",
-        "video": "https://www.konjiamresort.co.kr/popup/haNelPopup.dev",
-        "video_type": "link"
       }
     ],
-    "name": "곤지암리조트"
+    "name": "곤지암리조트",
+    "status": "https://www.konjiamresort.co.kr/ski/slopeOpenClose.dev"
   },
   {
     "coordinates": [
@@ -99,6 +95,7 @@
       }
     ],
     "hide_preview": true,
+    "homepage": "https://www.pineresort.com/",
     "id": "pine",
     "name": "양지파인리조트"
   },
@@ -126,6 +123,7 @@
       }
     ],
     "fetch": false,
+    "homepage": "https://www.jisanresort.co.kr/w/ski/",
     "id": "jisan",
     "links": [
       {
@@ -180,19 +178,52 @@
         "name": "레퍼드 상단"
       }
     ],
+    "homepage": "https://www.elysian.co.kr/about-gangchon/ski",
     "id": "elysian",
     "links": [
       {
-        "link": "https://www.youtube.com/@11-lf8zw/streams",
-        "name": "실시간 영상",
-        "video": "https://www.youtube.com/@11-lf8zw/streams",
-        "video_type": "link",
-        "youtube_channel": "https://www.youtube.com/@11-lf8zw",
-        "youtube_title": ""
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "챌린지하우스 광장",
+        "video": "https://webcam01.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "페가수스 슬로프",
+        "video": "https://webcam02.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "디어 슬로프",
+        "video": "https://webcam03.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "래빗 슬로프",
+        "video": "https://webcam04.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "드래곤 슬로프",
+        "video": "https://webcam05.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "알프하우스 광장",
+        "video": "https://webcam06.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "스키하우스 광장",
+        "video": "https://webcam07.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
+      },
+      {
+        "link": "https://www.elysian.co.kr/about-gangchon/ski",
+        "name": "눈썰매장",
+        "video": "https://webcam08.elysian.co.kr/main.stream/playlist.m3u8?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXRoIjoiL21haW4uc3RyZWFtIiwiZXhwIjoxODI0ODcyNDAwfQ.ZQxQ30C3ZxdlaA88LHJTN1dhdMhxxjPUAEI1ymZnB1g"
       }
     ],
     "name": "엘리시안 강촌",
-    "status": "https://www.elysian.co.kr/gangchon/ski/ski_slope.asp"
+    "status": "https://www.elysian.co.kr/about-gangchon/ski"
   },
   {
     "coordinates": [
@@ -218,6 +249,7 @@
       }
     ],
     "fetch": false,
+    "homepage": "https://www.sonohotelsresorts.com/",
     "id": "vivaldi",
     "links": [
       {
@@ -315,6 +347,12 @@
         "name": "스노위랜드2",
         "video": "12:TD0314A17496",
         "video_type": "vivaldi"
+      },
+      {
+        "link": "https://mice.sonohotelsresorts.com/daemyung.vp.utill.09_02_02_01.ds/dmparse.dm?areaType=S",
+        "name": "스노위랜드3",
+        "video": "2:TD0314A17496",
+        "video_type": "vivaldi"
       }
     ],
     "name": "비발디파크",
@@ -344,6 +382,7 @@
       }
     ],
     "fetch": false,
+    "homepage": "https://oakvalley.co.kr/",
     "id": "oakvalley",
     "links": [
       {
@@ -372,7 +411,8 @@
         "video": "https://cctv-oak9.ktcdn.co.kr/cctv/ch5.stream/playlist.m3u8"
       }
     ],
-    "name": "오크밸리"
+    "name": "오크밸리",
+    "status": "https://oakvalley.co.kr/ski/introduction/slope"
   },
   {
     "coordinates": [
@@ -393,6 +433,7 @@
       }
     ],
     "fetch": false,
+    "homepage": "https://www.wellihillipark.com/",
     "id": "wellihilli",
     "links": [
       {
@@ -453,6 +494,7 @@
       }
     ],
     "fetch": true,
+    "homepage": "https://phoenixhnr.co.kr/",
     "id": "phoenix",
     "links": [
       {
@@ -524,12 +566,13 @@
         "name": "알파 상단"
       }
     ],
+    "homepage": "https://www.alpensia.com/",
     "id": "alpensia",
     "links": [
       {
         "link": "https://www.alpensia.com/guide/web-cam.do",
         "name": "알펜시아 리조트 라이브캠",
-        "video": "https://www.youtube.com/embed/482p_sVR2sA",
+        "video": "https://www.youtube.com/watch?v=kE62d_yM-t8",
         "video_type": "youtube",
         "youtube_channel": "https://www.youtube.com/channel/UCrmFQpznvkrLQSjJG1wGdGg",
         "youtube_title": "알펜시아 실시간"
@@ -587,6 +630,7 @@
       }
     ],
     "fetch": true,
+    "homepage": "https://www.yongpyong.co.kr/",
     "id": "mona",
     "links": [
       {
@@ -613,6 +657,16 @@
         "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
         "name": "옐로우 슬로프",
         "video": "https://live.yongpyong.co.kr/cam11/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "핑크 슬로프",
+        "video": "https://live.yongpyong.co.kr/cam10/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "메가그린 슬로프",
+        "video": "https://live.yongpyong.co.kr/cam04/index.m3u8"
       }
     ],
     "name": "모나 용평",
@@ -651,6 +705,7 @@
         "name": "밸리탑"
       }
     ],
+    "homepage": "https://www.high1.com/",
     "id": "high1",
     "links": [
       {
@@ -775,6 +830,7 @@
         "name": "드림 상단"
       }
     ],
+    "homepage": "https://www.o2resort.com/",
     "id": "o2resort",
     "links": [
       {
@@ -800,22 +856,22 @@
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=4",
         "name": "글로리2 상단",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam4.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam20.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=5",
         "name": "글로리3 상단",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam5.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam21.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=6",
         "name": "드림2 상단",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam6.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam22.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=7",
         "name": "글로리3",
-        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam7.m3u8"
+        "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam23.m3u8"
       }
     ],
     "name": "오투리조트",
@@ -871,6 +927,7 @@
         "name": "스피츠하단 상단"
       }
     ],
+    "homepage": "https://www.mdysresort.com/",
     "id": "muju",
     "links": [
       {
@@ -950,6 +1007,7 @@
         "name": "에덴리프트 상단"
       }
     ],
+    "homepage": "https://www.edenvalley.co.kr/",
     "id": "edenvalley",
     "links": [
       {
@@ -1103,9 +1161,9 @@
       },
       {
         "name": "시가코겐 야마노에키 베이스",
-        "video": "https://www.shigakogen.gr.jp/live/index.html",
-        "video_type": "link",
-        "link": "https://www.shigakogen.gr.jp/live/index.html"
+        "video": "http://219.111.32.218:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720",
+        "video_type": "image",
+        "link": "https://www.shigakogen.gr.jp/live/live_camera_tateyama.php"
       },
       {
         "name": "하쿠바 하포네 우사기다이라",
@@ -1173,27 +1231,27 @@
       },
       {
         "name": "아라이 리조트 오케나시산 정상",
-        "video": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "video_type": "link",
-        "link": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "youtube_channel": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A",
-        "youtube_title": "大毛無"
+        "video": "https://www.youtube.com/watch?v=ZVyRpGjjjqc",
+        "video_type": "youtube",
+        "link": "https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide",
+        "youtube_channel": "https://www.youtube.com/channel/UC8z1LCWf07xGrHGq4VkpRLg",
+        "youtube_title": "アライマウンテンリゾートのライブ配信"
       },
       {
         "name": "아라이 리조트 비프리, 앙코르 상단",
-        "video": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "video_type": "link",
-        "link": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "youtube_channel": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A",
-        "youtube_title": "BE FREE"
+        "video": "https://www.youtube.com/watch?v=6ivJGHPaIm4",
+        "video_type": "youtube",
+        "link": "https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide",
+        "youtube_channel": "https://www.youtube.com/channel/UCqcg0_8a_yherpvD6OxtFCQ",
+        "youtube_title": "アライマウンテンリゾートのライブ配信"
       },
       {
         "name": "아라이 리조트 젠다나 스테이션",
-        "video": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "video_type": "link",
-        "link": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A/streams",
-        "youtube_channel": "https://www.youtube.com/channel/UCykbn5kKdajksZb7C0UyY7A",
-        "youtube_title": "膳棚"
+        "video": "https://www.youtube.com/watch?v=MmdN7hRxa08",
+        "video_type": "youtube",
+        "link": "https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide",
+        "youtube_channel": "https://www.youtube.com/channel/UCyO2zfDacnMXwm3G6ra-Ipw",
+        "youtube_title": "アライマウンテンリゾートのライブ配信"
       },
       {
         "name": "아라이 리조트 롯폰기 스테이션",
@@ -1248,10 +1306,49 @@
         "name": "야치호코겐 스키장 전경 (공식 페이지)",
         "link": "https://yachiho-kogen.com/ski/manage25-26/index5_1-4-2.shtml",
         "video": "https://yachiho-kogen.com/ski/manage25-26/index5_1-4-2.shtml",
-        "video_type": "link",
-        "youtube_page": "https://yachiho-kogen.com/ski/manage25-26/index5_1-4-2.shtml",
-        "youtube_slot": 0,
-        "youtube_unavailable_id": "hL5XR_O7Wak"
+        "video_type": "link"
+      },
+      {
+        "name": "하쿠바 47",
+        "video": "https://www.youtube.com/watch?v=nzJj0EZxMqg",
+        "video_type": "youtube",
+        "link": "https://hakuba47.co.jp/ja/",
+        "youtube_channel": "https://www.youtube.com/channel/UCPldIceiQxfDX-nHAQOem7w",
+        "youtube_title": "Hakuba47 ライブカメラ"
+      },
+      {
+        "name": "하쿠바 이와타케",
+        "video": "https://www.youtube.com/watch?v=e3EliJKC6z8",
+        "video_type": "youtube",
+        "link": "https://iwatake-mountain-resort.com/",
+        "youtube_channel": "https://www.youtube.com/channel/UCPldIceiQxfDX-nHAQOem7w",
+        "youtube_title": "白馬岩岳マウンテンリゾート ライブカメラ"
+      },
+      {
+        "name": "하쿠바 사노사카",
+        "video": "https://www.youtube.com/watch?v=XuxdWTzEn8s",
+        "video_type": "youtube",
+        "link": "https://sanosaka.jp/",
+        "youtube_channel": "https://www.youtube.com/channel/UCPldIceiQxfDX-nHAQOem7w",
+        "youtube_title": "白馬さのさか ライブカメラ"
+      },
+      {
+        "name": "시가코겐 이치노세 탄네노모리 오코조",
+        "video": "http://219.111.32.223/-wvhttp-01-/image.cgi?v=jpg:960x540",
+        "video_type": "image",
+        "link": "https://www.shigakogen.gr.jp/live/live_camera_ichinose.php"
+      },
+      {
+        "name": "시가코겐 이치노세 패밀리",
+        "video": "http://219.111.32.220/-wvhttp-01-/image.cgi?v=jpg:1280x720",
+        "video_type": "image",
+        "link": "https://www.shigakogen.gr.jp/live/live_camera_ichinose_ski.php"
+      },
+      {
+        "name": "시가코겐 이치노세 패밀리 정면",
+        "video": "http://ichinosecamera.aa0.netvolante.jp/-wvhttp-01-/image.cgi?v=jpg:960x540",
+        "video_type": "image",
+        "link": "https://www.shigakogen.gr.jp/live/live_camera_resort.php"
       }
     ],
     "name": "주부"
@@ -1268,10 +1365,13 @@
         "youtube_title": "【ライブ配信】丸沼高原バイオレットコース　標高1500m"
       },
       {
-        "name": "마루누마코겐 옐로우 곤돌라 1400m",
-        "video": "https://www.marunuma.jp/winter/live/",
+        "name": "마루누마코겐 중앙 주차장 1400m",
+        "video": "https://www.youtube.com/watch?v=WW9g88awoso",
         "video_type": "link",
-        "link": "https://www.marunuma.jp/winter/live/"
+        "link": "https://www.marunuma.jp/winter/live/",
+        "youtube_channel": "https://www.youtube.com/channel/UCLZXAwYuAUcrkPOZjYQNhZQ",
+        "youtube_title": "【ライブ配信】丸沼高原　中央駐車場",
+        "youtube_embed": false
       },
       {
         "name": "마루누마코겐 옐로우 코스 1400m",
@@ -1302,10 +1402,14 @@
         "youtube_slot": 2
       },
       {
-        "name": "탐바라 전경",
-        "video": "https://www.tambara.co.jp/winter/",
-        "video_type": "link",
-        "link": "https://www.tambara.co.jp/winter/"
+        "name": "탐바라 센터 코스",
+        "video": "https://www.youtube.com/watch?v=uZrwoAn86aA",
+        "video_type": "youtube",
+        "link": "https://www.tambara.co.jp/winter/livecamera/",
+        "youtube_channel": "https://www.youtube.com/channel/UC2Po3dlr82XNBlO1yXtZQ0Q",
+        "youtube_title": "【LIVE】センターコース",
+        "youtube_page": "https://www.tambara.co.jp/winter/livecamera/",
+        "youtube_slot": 0
       },
       {
         "name": "쿠사츠 온센 텐구야마 베이스",
@@ -1415,6 +1519,22 @@
         "youtube_page": "https://www.932-onsen.com/common/live/",
         "youtube_slot": 3,
         "youtube_unavailable_id": "WB4jllqVRCc"
+      },
+      {
+        "name": "마루누마코겐 산록",
+        "video": "https://www.youtube.com/watch?v=3hgMep15-6M",
+        "video_type": "youtube",
+        "link": "https://www.marunuma.jp/winter/live/",
+        "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
+        "youtube_title": "【ライブ配信】丸沼高原　山麓"
+      },
+      {
+        "name": "마루누마코겐 플라토 레스토랑",
+        "video": "https://www.youtube.com/watch?v=FzD8t6ObXOI",
+        "video_type": "youtube",
+        "link": "https://www.marunuma.jp/winter/live/",
+        "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
+        "youtube_title": "【ライブ配信】丸沼高原　レストラン プラトー"
       }
     ],
     "name": "간토"
@@ -1440,9 +1560,9 @@
       },
       {
         "name": "자오온센 파라다이스 슬로프",
-        "video": "https://zaochuoropeway.co.jp/",
+        "video": "https://zaomountainresort.com/live-camera-ski/",
         "video_type": "link",
-        "link": "https://zaochuoropeway.co.jp/"
+        "link": "https://zaomountainresort.com/live-camera-ski/"
       },
       {
         "name": "자오온센 요코쿠라 슬로프",
