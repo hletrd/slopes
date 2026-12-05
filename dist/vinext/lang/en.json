@@ -161,6 +161,20 @@
       "late": "Late night"
     }
   },
+  "slopeMap": {
+    "title": "Slope map",
+    "subtitle": "3D · OpenStreetMap",
+    "loading": "Loading map…",
+    "failed": "Couldn't load the map.",
+    "easy": "Easy",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "expert": "Expert",
+    "open": "Open",
+    "closed": "Closed",
+    "unnamed": "Unnamed run",
+    "fullscreen": "Full screen"
+  },
   "weatherLocations": {
     "스키하우스": "Ski House",
     "정상": "Summit",

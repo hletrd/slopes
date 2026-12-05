@@ -161,6 +161,20 @@
       "late": "심야"
     }
   },
+  "slopeMap": {
+    "title": "슬로프 맵",
+    "subtitle": "3D · OpenStreetMap",
+    "loading": "지도를 불러오는 중…",
+    "failed": "지도를 불러오지 못했습니다.",
+    "easy": "초급",
+    "intermediate": "중급",
+    "advanced": "상급",
+    "expert": "최상급",
+    "open": "운영 중",
+    "closed": "미운영",
+    "unnamed": "이름 없는 코스",
+    "fullscreen": "전체 화면"
+  },
   "weatherLocations": {
     "스키하우스": "스키하우스",
     "정상": "정상",
