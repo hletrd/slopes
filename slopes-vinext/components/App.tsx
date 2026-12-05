@@ -8,9 +8,10 @@ import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { useI18n } from "@/lib/i18n";
 import { getResortWebcams } from "@/lib/utils";
-import type { Resort, WeatherLocation } from "@/lib/types";
+import type { Resort, SlopeStatusData, WeatherLocation } from "@/lib/types";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { WeatherDisplay, AllResortsWeather } from "@/components/WeatherDisplay";
+import { SlopeStatus } from "@/components/SlopeStatus";
 import { ForecastView } from "@/components/ForecastView";
 
 declare const grecaptcha: any;
@@ -994,6 +995,7 @@ export function App({
 
   const [resorts, setResorts] = useState<Resort[]>([]);
   const [weatherData, setWeatherData] = useState<WeatherLocation[]>([]);
+  const [slopeStatus, setSlopeStatus] = useState<SlopeStatusData | null>(null);
   const [activeResortId, setActiveResortId] = useState<string | null>(null);
   const [activeWebcamIndex, setActiveWebcamIndex] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -1092,13 +1094,24 @@ export function App({
         }
       } catch { /* Keep the last observations during temporary network failures. */ }
     };
-    void loadWeather();
-    const timer = setInterval(loadWeather, 5 * 60 * 1000);
-    document.addEventListener('visibilitychange', loadWeather);
+    const loadSlopeStatus = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(`/slope-status.json?v=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as SlopeStatusData;
+          if (!cancelled && data && typeof data.resorts === 'object') setSlopeStatus(data);
+        }
+      } catch { /* Keep the last status during temporary network failures. */ }
+    };
+    const refresh = () => { void loadWeather(); void loadSlopeStatus(); };
+    refresh();
+    const timer = setInterval(refresh, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       cancelled = true;
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', loadWeather);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, [fetchResorts]);
 
@@ -1393,6 +1406,7 @@ export function App({
                 <h2 className="inline-title">
                   {getResortNameI18n(activeResort.id, activeResort.name)}
                 </h2>
+                <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
                 <div className="videos-grid">
                   {getResortWebcams(activeResort).map((wc, idx) => {
                     const videoUrl = wc.video || wc.link || "";

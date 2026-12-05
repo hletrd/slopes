@@ -151,3 +151,9 @@ crontab -e
 ```bash
 # */5 * * * * flock -n /tmp/slopes-weather.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/weather.sh > /home/ubuntu/slopes-cron/logs/weather.log 2>&1'
 ```
+
+`ops/cron/slope-status.sh` refreshes `slope-status.json` every ten minutes with `.github/scripts/slope_status.py`, which reads slope and lift status from each resort's official page or API (12 Korean resorts; Eden Valley publishes none). A resort whose site fails keeps its previous entry with `ok: false`, and the page shows it as stale. Alpensia publishes only season date ranges, so its entry is marked `scheduled`. The parsers are tested against trimmed captures in `.github/scripts/fixtures/slope_status/`; when a resort redesigns its page, update the parser and replace its fixture. nginx serves the file from `/var/www/ski` like `weather.json`, so `slope-status\.json` must be in the data-file `location` pattern.
+
+```bash
+# */10 * * * * flock -n /tmp/slopes-status.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/slope-status.sh > /home/ubuntu/slopes-cron/logs/slope-status.log 2>&1'
+```

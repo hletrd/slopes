@@ -145,6 +145,22 @@
     "captureSuccess": "Capture complete!",
     "captureOnlyWhilePlaying": "You can only capture while the video is playing."
   },
+  "slopeStatus": {
+    "slopesOpen": "/{total} slopes open",
+    "liftsOpen": "Lifts {open}/{total}",
+    "asOf": "as of {time}",
+    "scheduled": "per season schedule",
+    "stale": "latest update failed",
+    "slopes": "Slopes",
+    "lifts": "Lifts",
+    "official": "Official status page",
+    "sessions": {
+      "dawn": "Dawn",
+      "day": "Day",
+      "night": "Night",
+      "late": "Late night"
+    }
+  },
   "weatherLocations": {
     "스키하우스": "Ski House",
     "정상": "Summit",

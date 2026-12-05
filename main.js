@@ -1333,6 +1333,120 @@ document.addEventListener('DOMContentLoaded', async function () {
     return offlineVivaldi.has(`${serial}:${channel}`);
   }
 
+  // Slope and lift status scraped from the resorts' official pages every ten minutes (slope-status.json).
+  // Names come from third-party pages, so everything is set with textContent.
+  let slopeStatus = null;
+  const SLOPE_SESSIONS = ['dawn', 'day', 'night', 'late'];
+  const SLOPE_STATUS_MAX_AGE = 3 * 60 * 60 * 1000;
+  const LEVEL_CLASSES = [
+    [/익스트림|파크|park/i, 'park'], [/최상/, 'expert'], [/중상/, 'advanced'], [/상급/, 'advanced'],
+    [/초중|초\/중/, 'novice'], [/중급/, 'intermediate'], [/초/, 'beginner'],
+  ];
+
+  function levelClass(level) {
+    const match = LEVEL_CLASSES.find(([pattern]) => pattern.test(level || ''));
+    return match ? match[1] : 'other';
+  }
+
+  function formatStatusTime(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const parts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(date).reduce((all, part) => ({ ...all, [part.type]: part.value }), {});
+    const today = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date());
+    const sameDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(date) === today;
+    return sameDay ? `${parts.hour}:${parts.minute}` : `${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`;
+  }
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function statusList(entries, kind) {
+    const list = element('ul', `slope-status-list slope-status-${kind}`);
+    entries.map((entry, index) => ({ entry, index }))
+      .sort((a, b) => (b.entry.open - a.entry.open) || (a.index - b.index))
+      .forEach(({ entry }) => {
+        const row = element('li', entry.open ? 'is-open' : 'is-closed');
+        row.appendChild(element('span', 'slope-status-dot'));
+        const name = element('span', 'slope-status-name', entry.group && !entry.name.includes(entry.group) ? `${entry.group} ${entry.name}` : entry.name);
+        row.appendChild(name);
+        if (entry.level) row.appendChild(element('span', `slope-level slope-level-${levelClass(entry.level)}`, entry.level));
+        const sessions = SLOPE_SESSIONS.filter(key => entry.sessions && entry.sessions[key]);
+        if (sessions.length) row.appendChild(element('span', 'slope-status-sessions', sessions.map(key => t(`slopeStatus.sessions.${key}`)).join(' · ')));
+        if (entry.note) row.appendChild(element('span', 'slope-status-note', entry.note));
+        list.appendChild(row);
+      });
+    return list;
+  }
+
+  function renderSlopeStatus(resortId) {
+    const section = document.getElementById(`${resortId}-main`);
+    if (!section) return;
+    section.querySelector('.slope-status')?.remove();
+    const entry = slopeStatus?.resorts?.[resortId];
+    const resort = data.find(r => r.id === resortId);
+    if (!entry || !Array.isArray(entry.slopes) || !entry.slopes.length) return;
+    // A site that keeps failing would otherwise go on showing its last open slopes overnight.
+    if (entry.ok === false && !(Date.now() - new Date(entry.updatedAt).getTime() < SLOPE_STATUS_MAX_AGE)) return;
+
+    const slopes = entry.slopes;
+    const lifts = Array.isArray(entry.lifts) ? entry.lifts : [];
+    const openSlopes = slopes.filter(slope => slope.open).length;
+    const details = element('details', 'slope-status');
+    try { details.open = localStorage.getItem('slopeStatusOpen') === '1'; } catch (_) {}
+    details.addEventListener('toggle', () => { try { localStorage.setItem('slopeStatusOpen', details.open ? '1' : '0'); } catch (_) {} });
+
+    const summary = element('summary', 'slope-status-summary');
+    const count = element('span', 'slope-status-count');
+    count.appendChild(element('strong', openSlopes ? 'has-open' : '', String(openSlopes)));
+    count.appendChild(document.createTextNode(t('slopeStatus.slopesOpen', { total: slopes.length })));
+    summary.appendChild(count);
+    if (lifts.length) summary.appendChild(element('span', 'slope-status-meta', t('slopeStatus.liftsOpen', { open: lifts.filter(lift => lift.open).length, total: lifts.length })));
+    const time = formatStatusTime(entry.updatedAt);
+    const meta = entry.scheduled ? t('slopeStatus.scheduled') : time ? t('slopeStatus.asOf', { time }) : '';
+    if (meta) summary.appendChild(element('span', 'slope-status-meta', meta));
+    if (entry.ok === false) summary.appendChild(element('span', 'slope-status-stale', t('slopeStatus.stale')));
+    details.appendChild(summary);
+
+    const body = element('div', 'slope-status-body');
+    body.appendChild(element('h4', 'slope-status-heading', t('slopeStatus.slopes')));
+    body.appendChild(statusList(slopes, 'slopes'));
+    if (lifts.length) {
+      body.appendChild(element('h4', 'slope-status-heading', t('slopeStatus.lifts')));
+      body.appendChild(statusList(lifts, 'lifts'));
+    }
+    if (entry.note) body.appendChild(element('p', 'slope-status-notice', entry.note));
+    if (resort?.status) {
+      const link = element('a', 'slope-status-source', t('slopeStatus.official'));
+      link.href = resort.status;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      body.appendChild(link);
+    }
+    details.appendChild(body);
+
+    const title = section.querySelector('h2');
+    if (title) title.after(details);
+    else section.prepend(details);
+  }
+
+  async function refreshSlopeStatus() {
+    if (document.hidden && slopeStatus) return;
+    try {
+      const response = await fetch(`slope-status.json?v=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) return;
+      const next = await response.json();
+      if (!next || typeof next.resorts !== 'object') return;
+      slopeStatus = next;
+      const resortId = location.hash.slice(1).split('/')[0];
+      if (resortId) renderSlopeStatus(resortId);
+    } catch (error) { console.warn('Slope status refresh failed:', error); }
+  }
+
   function loadAllWebcams(resortId) {
     const resort = data.find(r => r.id === resortId);
     if (!resort) return;
@@ -1357,6 +1471,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     videosGrid.innerHTML = '';
+    renderSlopeStatus(resortId);
 
     // Offline cameras keep their index, so links and favorites still point at them.
     const order = webcams.map((webcam, index) => index)
@@ -2761,6 +2876,9 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
   setInterval(refreshWeather, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', refreshWeather);
+  refreshSlopeStatus();
+  setInterval(refreshSlopeStatus, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', refreshSlopeStatus);
 
   function loadForecastCharts() {
     fetch('weather.grid.json?v=' + new Date().getTime(), { cache: 'no-store' })

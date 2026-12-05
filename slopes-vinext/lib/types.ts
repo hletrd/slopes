@@ -74,3 +74,28 @@ export type SupportedLanguage = "ko" | "en";
 export interface TranslationData {
   [key: string]: string | TranslationData;
 }
+
+export interface SlopeStatusItem {
+  name: string;
+  open: boolean;
+  sessions?: Partial<Record<"dawn" | "day" | "night" | "late", boolean>>;
+  level?: string;
+  note?: string;
+  group?: string;
+}
+
+export interface ResortSlopeStatus {
+  ok: boolean;
+  checkedAt?: string;
+  updatedAt?: string;
+  error?: string;
+  scheduled?: boolean;
+  note?: string;
+  slopes?: SlopeStatusItem[];
+  lifts?: SlopeStatusItem[];
+}
+
+export interface SlopeStatusData {
+  updatedAt: string;
+  resorts: Record<string, ResortSlopeStatus>;
+}
