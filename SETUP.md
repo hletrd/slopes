@@ -157,3 +157,13 @@ crontab -e
 ```bash
 # */10 * * * * flock -n /tmp/slopes-status.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/slope-status.sh > /home/ubuntu/slopes-cron/logs/slope-status.log 2>&1'
 ```
+
+### Slope maps
+
+Each resort page can open a slope map: OpenStreetMap runs and lifts drawn as SVG over shaded relief (2D) or draped on the elevation model (3D, Three.js loaded only when the map opens). `.github/scripts/build_slope_maps.py` builds the data by hand and the output in `maps/` is committed: `<id>.json` holds runs and lifts in heightmap pixels, `<id>.png` the Terrarium-encoded elevation crop from AWS Terrain Tiles (SRTM, about 30 m in Korea), and `index.json` lists the resorts with a map. Rebuild after OSM edits, and use `--only <id>` for one resort; tiles are cached in `.cache/terrarium/`.
+
+```bash
+uv run --no-project --with requests --with pillow python .github/scripts/build_slope_maps.py
+```
+
+Runs are coloured by the live status when an official slope name matches an OSM run name (spacing, brackets and roman numerals are ignored, and names of four or more characters may differ by one letter). `maps/aliases.json` maps official names to OSM names for the rest, for example `{"mona": {"골드밸리": "골드계곡"}}`. Attribution: © OpenStreetMap contributors (ODbL); SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey.

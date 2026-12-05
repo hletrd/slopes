@@ -48,7 +48,7 @@ const filesToCopy = {
   json: ['manifest.json'],
   resources: ['preview.png', 'favicon.ico'],
   xml: ['sitemap.xml', 'robots.txt'],
-  modules: ['stream-routing.mjs', 'weather-data.mjs']
+  modules: ['stream-routing.mjs', 'weather-data.mjs', 'slope-map.mjs']
 };
 
 const screenshots = [
@@ -245,6 +245,20 @@ async function copyLangFiles() {
   }
 }
 
+// Slope map data built by build_slope_maps.py: geometry JSON and Terrarium elevation PNGs.
+async function copyMaps() {
+  const sourceDir = path.join(ROOT_DIR, 'maps');
+  const destDir = path.join(DIST_DIR, 'maps');
+  if (!fs.existsSync(sourceDir)) return;
+  await mkdir(destDir, { recursive: true });
+  for (const file of fs.readdirSync(sourceDir)) {
+    const sourcePath = path.join(sourceDir, file);
+    if (fs.statSync(sourcePath).isDirectory()) continue;
+    if (file.endsWith('.json')) await minifyJsonFile(sourcePath, path.join(destDir, file));
+    else if (file.endsWith('.png')) await copyFile(sourcePath, path.join(destDir, file));
+  }
+}
+
 async function minifyJsonFile(sourcePath, destPath) {
   try {
     const content = await readFile(sourcePath, 'utf8');
@@ -280,6 +294,9 @@ async function main() {
 
   console.log('\nCopying lang files:');
   await copyLangFiles();
+
+  console.log('\nCopying slope maps:');
+  await copyMaps();
 
   console.log('\nDeployment preparation completed!');
 }

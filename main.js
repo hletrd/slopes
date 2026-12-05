@@ -1008,6 +1008,8 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
 
   function disposeAllPlayers() {
+    // Leaving the resort page also releases the map's WebGL context; the card remounts it on return.
+    closeSlopeMap();
     if (activePlayers && activePlayers.length > 0) {
       activePlayers.forEach(player => {
         if (player && typeof player.dispose === 'function') {
@@ -1434,6 +1436,97 @@ document.addEventListener('DOMContentLoaded', async function () {
     else section.prepend(details);
   }
 
+  // Slope maps (slope-map.mjs, data in maps/) load only when a visitor opens the card. Each mount gets its own
+  // element and AbortController, so closing the card or leaving the page tears it down even mid-load.
+  let slopeMapIndex = null;
+  let slopeMap = null;
+
+  function loadSlopeMapIndex() {
+    if (!slopeMapIndex) {
+      slopeMapIndex = Promise.all([
+        fetch('maps/index.json').then(response => (response.ok ? response.json() : {})),
+        fetch('maps/aliases.json').then(response => (response.ok ? response.json() : {})).catch(() => ({})),
+      ]).then(([index, aliases]) => ({ index, aliases })).catch(() => ({ index: {}, aliases: {} }));
+    }
+    return slopeMapIndex;
+  }
+
+  function closeSlopeMap() {
+    if (!slopeMap) return;
+    slopeMap.controller.abort();
+    slopeMap.element.remove();
+    slopeMap = null;
+  }
+
+  function withSlopeMap(action) {
+    slopeMap?.view.then(view => view && action(view)).catch(() => {});
+  }
+
+  async function renderSlopeMapCard(resortId) {
+    const section = document.getElementById(`${resortId}-main`);
+    if (!section) return;
+    const { index, aliases } = await loadSlopeMapIndex();
+    section.querySelector('.slope-map-card')?.remove();
+    // A late call for a resort the visitor already left must not close the map they are looking at now.
+    if (location.hash.slice(1).split('/')[0] !== resortId) return;
+    closeSlopeMap();
+    if (!index[resortId]) return;
+
+    const card = element('details', 'slope-map-card');
+    const summary = element('summary', 'slope-map-summary');
+    summary.appendChild(element('span', 'slope-map-title', t('slopeMap.title')));
+    summary.appendChild(element('span', 'slope-status-meta', t('slopeMap.subtitle')));
+    card.appendChild(summary);
+    const holder = element('div', 'slope-map');
+    card.appendChild(holder);
+
+    const open = () => {
+      if (slopeMap) return;
+      const mount = element('div', 'slope-map-mount');
+      mount.appendChild(element('div', 'slope-map-message', t('slopeMap.loading')));
+      holder.replaceChildren(mount);
+      const controller = new AbortController();
+      const entry = { controller, element: mount, view: null };
+      slopeMap = entry;
+      entry.view = import('./slope-map.mjs')
+        .then(({ mountSlopeMap }) => mountSlopeMap(mount, {
+          id: resortId,
+          status: slopeStatus?.resorts?.[resortId],
+          aliases: aliases[resortId] || {},
+          language: i18n.getLanguage(),
+          dark: !document.body.classList.contains('light-mode'),
+          signal: controller.signal,
+          text: {
+            easy: t('slopeMap.easy'), intermediate: t('slopeMap.intermediate'), advanced: t('slopeMap.advanced'),
+            expert: t('slopeMap.expert'), open: t('slopeMap.open'), closed: t('slopeMap.closed'),
+            unnamed: t('slopeMap.unnamed'), fullscreen: t('slopeMap.fullscreen'),
+          },
+        }))
+        .catch(error => {
+          console.warn('Slope map failed:', error);
+          if (!controller.signal.aborted) mount.replaceChildren(element('div', 'slope-map-message', t('slopeMap.failed')));
+          // Only this mount's own failure may release the slot; a newer mount keeps it.
+          if (slopeMap === entry) slopeMap = null;
+          return null;
+        });
+    };
+    card.addEventListener('toggle', () => {
+      try { localStorage.setItem('slopeMapOpen', card.open ? '1' : '0'); } catch (_) {}
+      if (card.open) open();
+      else closeSlopeMap();
+    });
+
+    const anchor = section.querySelector('.slope-status') || section.querySelector('h2');
+    if (anchor) anchor.after(card);
+    else section.prepend(card);
+    try { if (localStorage.getItem('slopeMapOpen') === '1') card.open = true; } catch (_) {}
+  }
+
+  // The map follows the site's theme.
+  new MutationObserver(() => {
+    withSlopeMap(view => view.setDark(!document.body.classList.contains('light-mode')));
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
   async function refreshSlopeStatus() {
     if (document.hidden && slopeStatus) return;
     try {
@@ -1443,7 +1536,14 @@ document.addEventListener('DOMContentLoaded', async function () {
       if (!next || typeof next.resorts !== 'object') return;
       slopeStatus = next;
       const resortId = location.hash.slice(1).split('/')[0];
-      if (resortId) renderSlopeStatus(resortId);
+      if (resortId) {
+        renderSlopeStatus(resortId);
+        // The status panel was re-inserted under the title, so the map card moves back below it.
+        const card = document.querySelector(`#${resortId}-main .slope-map-card`);
+        const panel = document.querySelector(`#${resortId}-main .slope-status`);
+        if (card && panel) panel.after(card);
+        withSlopeMap(view => view.update(next.resorts?.[resortId]));
+      }
     } catch (error) { console.warn('Slope status refresh failed:', error); }
   }
 
@@ -1472,6 +1572,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     videosGrid.innerHTML = '';
     renderSlopeStatus(resortId);
+    renderSlopeMapCard(resortId);
 
     // Offline cameras keep their index, so links and favorites still point at them.
     const order = webcams.map((webcam, index) => index)

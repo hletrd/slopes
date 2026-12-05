@@ -1,0 +1,115 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n";
+import type { ResortSlopeStatus } from "@/lib/types";
+
+// Mirrors renderSlopeMapCard in main.js and reuses the site's own viewer (/slope-map.mjs) and data (/maps/).
+interface MapView {
+  update(status?: ResortSlopeStatus): Promise<void>;
+  setDark(dark: boolean): Promise<void>;
+  destroy(): void;
+}
+interface MapIndex {
+  index: Record<string, unknown>;
+  aliases: Record<string, Record<string, unknown>>;
+}
+
+const OPEN_KEY = "slopeMapOpen";
+let indexPromise: Promise<MapIndex> | null = null;
+
+function loadIndex(): Promise<MapIndex> {
+  indexPromise ??= Promise.all([
+    fetch("/maps/index.json").then((response) => (response.ok ? response.json() : {})),
+    fetch("/maps/aliases.json").then((response) => (response.ok ? response.json() : {})).catch(() => ({})),
+  ]).then(([index, aliases]) => ({ index, aliases })).catch(() => ({ index: {}, aliases: {} }));
+  return indexPromise;
+}
+
+export function SlopeMap({ resortId, status, darkMode }: { resortId: string; status?: ResortSlopeStatus; darkMode: boolean }) {
+  const { t, language } = useI18n();
+  const [maps, setMaps] = useState<MapIndex | null>(null);
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const holder = useRef<HTMLDivElement>(null);
+  const view = useRef<MapView | null>(null);
+  const latest = useRef({ status, darkMode });
+  latest.current = { status, darkMode };
+
+  useEffect(() => {
+    void loadIndex().then(setMaps);
+    try { setOpen(localStorage.getItem(OPEN_KEY) === "1"); } catch { /* Storage can be unavailable. */ }
+  }, []);
+
+  const available = Boolean(maps?.index[resortId]);
+  useEffect(() => {
+    if (!open || !available || !holder.current) return;
+    // The viewer owns a child element React never renders into, so neither side removes the other's nodes.
+    const mount = document.createElement("div");
+    mount.className = "slope-map-mount";
+    holder.current.appendChild(mount);
+    const controller = new AbortController();
+    setFailed(false);
+    setLoading(true);
+    const viewer = "/slope-map.mjs";
+    import(/* @vite-ignore */ viewer)
+      .then(({ mountSlopeMap }) => mountSlopeMap(mount, {
+        id: resortId,
+        status: latest.current.status,
+        aliases: maps?.aliases[resortId] ?? {},
+        language,
+        dark: latest.current.darkMode,
+        base: "/",
+        signal: controller.signal,
+        text: {
+          easy: t("slopeMap.easy"), intermediate: t("slopeMap.intermediate"), advanced: t("slopeMap.advanced"),
+          expert: t("slopeMap.expert"), open: t("slopeMap.open"), closed: t("slopeMap.closed"),
+          unnamed: t("slopeMap.unnamed"), fullscreen: t("slopeMap.fullscreen"),
+        },
+      }))
+      .then((mounted: MapView | null) => {
+        if (controller.signal.aborted) return;
+        view.current = mounted;
+        setLoading(false);
+        // Status or theme may have changed while the map loaded; both calls do nothing when they did not.
+        void mounted?.update(latest.current.status);
+        void mounted?.setDark(latest.current.darkMode);
+      })
+      .catch((error: unknown) => {
+        console.warn("Slope map failed:", error);
+        if (!controller.signal.aborted) { setFailed(true); setLoading(false); }
+      });
+    return () => {
+      controller.abort();
+      view.current = null;
+      mount.remove();
+    };
+    // The viewer is rebuilt only for a new resort or language; status and theme update it in place.
+  }, [open, available, resortId, language]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { void view.current?.update(status); }, [status]);
+  useEffect(() => { void view.current?.setDark(darkMode); }, [darkMode]);
+
+  if (!available) return null;
+  return (
+    <details
+      className="slope-map-card"
+      open={open}
+      onToggle={(event) => {
+        const next = (event.currentTarget as HTMLDetailsElement).open;
+        setOpen(next);
+        try { localStorage.setItem(OPEN_KEY, next ? "1" : "0"); } catch { /* Storage can be unavailable. */ }
+      }}
+    >
+      <summary className="slope-map-summary">
+        <span className="slope-map-title">{t("slopeMap.title")}</span>
+        <span className="slope-status-meta">{t("slopeMap.subtitle")}</span>
+      </summary>
+      <div className="slope-map">
+        {open && (failed || loading) && <div className="slope-map-message">{failed ? t("slopeMap.failed") : t("slopeMap.loading")}</div>}
+        <div ref={holder} />
+      </div>
+    </details>
+  );
+}

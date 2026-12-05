@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizeName, matchRuns, buildSvg } from '../../slope-map.mjs';
+
+const meta = {
+  width: 100, height: 80, metersPerPixel: 15,
+  runs: [
+    { id: 1, name: '레드', name_en: 'Red', difficulty: 'advanced', points: [[10, 10], [20, 40]] },
+    { id: 2, name: '뉴레드', difficulty: 'advanced', points: [[30, 10], [35, 40]] },
+    { id: 3, name: '뉴엘로우', difficulty: 'novice', points: [[50, 10], [55, 40]] },
+    { id: 4, name: '제우스 3-1', difficulty: 'easy', points: [[60, 10], [65, 40]] },
+    { id: 5, name: 'Red to Gold', difficulty: 'intermediate', points: [[70, 10], [75, 40]] },
+    { id: 6, difficulty: 'easy', points: [[80, 10], [85, 40]] },
+    { id: 7, name: '<script>', difficulty: 'easy', points: [[90, 10], [95, 40]] },
+  ],
+  lifts: [{ id: 9, name: '레드', type: 'chair_lift', points: [[5, 70], [25, 20]] }],
+};
+
+test('names normalize across spacing, brackets and roman numerals', () => {
+  assert.equal(normalizeName('제우스 (Zeus) Ⅲ-1'), normalizeName('제우스 3-1'));
+  assert.equal(normalizeName('Rainbow IV'), 'rainbow4');
+  assert.equal(normalizeName('레인보우 파라다이스'), normalizeName('레인보우파라다이스'));
+  assert.equal(normalizeName('도도(강습전용)'), '도도');
+});
+
+test('official slopes match runs exactly, by one-letter spelling slips, and by alias', () => {
+  const status = { slopes: [
+    { name: '레드', open: true }, { name: '뉴레드', open: false }, { name: '뉴옐로우', open: true },
+    { name: '제우스 (Zeus) Ⅲ-1', open: true }, { name: '레드골드브릿지', open: false },
+  ] };
+  const matches = matchRuns(meta, status, { 레드골드브릿지: 'Red to Gold' });
+  assert.deepEqual(matches.map(match => match?.name ?? null), ['레드', '뉴레드', '뉴옐로우', '제우스 (Zeus) Ⅲ-1', '레드골드브릿지', null, null]);
+});
+
+test('sections that share one run merge, open when any section is', () => {
+  const matches = matchRuns(meta, { slopes: [{ name: '레드 상단', open: false }, { name: '레드 하단', open: true }] },
+    { '레드 상단': '레드', '레드 하단': '레드' });
+  assert.equal(matches[0].name, '레드 상단 / 레드 하단');
+  assert.equal(matches[0].open, true);
+  assert.equal(matches[0].label, '레드');
+});
+
+test('short names never match by spelling slip', () => {
+  const matches = matchRuns(meta, { slopes: [{ name: '레드1', open: true }] });
+  assert.equal(matches[0], null);
+});
+
+test('the SVG escapes run names and shows closed runs dashed', () => {
+  const svg = buildSvg(meta, matchRuns(meta, { slopes: [{ name: '뉴레드', open: false }] }));
+  assert.ok(svg.includes('&lt;script&gt;'));
+  assert.ok(!svg.includes('<script>'));
+  assert.equal((svg.match(/stroke-dasharray/g) || []).length, 1 + meta.lifts.length);
+});
+
+test('labels rotate for a camera that is not north-up', () => {
+  const svg = buildSvg(meta, [], { labelAngle: 180 });
+  assert.match(svg, /transform="rotate\(180\.0 /);
+  assert.ok(!buildSvg(meta, []).includes('transform='));
+});

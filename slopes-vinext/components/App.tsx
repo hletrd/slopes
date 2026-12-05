@@ -12,6 +12,7 @@ import type { Resort, SlopeStatusData, WeatherLocation } from "@/lib/types";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { WeatherDisplay, AllResortsWeather } from "@/components/WeatherDisplay";
 import { SlopeStatus } from "@/components/SlopeStatus";
+import { SlopeMap } from "@/components/SlopeMap";
 import { ForecastView } from "@/components/ForecastView";
 
 declare const grecaptcha: any;
@@ -1410,6 +1411,7 @@ export function App({
                   {getResortNameI18n(activeResort.id, activeResort.name)}
                 </h2>
                 <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
+                <SlopeMap resortId={activeResort.id} status={slopeStatus?.resorts[activeResort.id]} darkMode={settings.darkMode} />
                 <div className="videos-grid">
                   {getResortWebcams(activeResort).map((wc, idx) => {
                     const videoUrl = wc.video || wc.link || "";
