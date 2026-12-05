@@ -1177,10 +1177,24 @@ export function App({
       const detail = (event as CustomEvent<AppRoute>).detail;
       applyRoute(detail);
     };
+    // vinext's router refetches the page's RSC payload on every popstate, hash-only changes included. This app
+    // routes by hash alone, and on the static deployment that fetch fails; its fallback (location.href = the same
+    // URL) fires popstate again, which looped at dozens of requests a second. Its popstate listener looks the
+    // navigator up on window each time, so a wrapper turns same-document navigations into no-ops.
+    const vinextWindow = window as Window & { __VINEXT_RSC_NAVIGATE__?: (href: string, ...rest: unknown[]) => Promise<unknown> };
+    const navigate = vinextWindow.__VINEXT_RSC_NAVIGATE__;
+    if (typeof navigate === "function") {
+      vinextWindow.__VINEXT_RSC_NAVIGATE__ = function (this: unknown, href: string, ...rest: unknown[]) {
+        const target = new URL(href, window.location.href);
+        if (target.pathname === window.location.pathname && target.search === window.location.search) return Promise.resolve();
+        return navigate.call(this, href, ...rest);
+      };
+    }
     window.addEventListener("hashchange", onRouteChange);
     window.addEventListener("popstate", onRouteChange);
     window.addEventListener("vinext:navigate", onInternalNavigate as EventListener);
     return () => {
+      if (navigate) vinextWindow.__VINEXT_RSC_NAVIGATE__ = navigate;
       window.removeEventListener("hashchange", onRouteChange);
       window.removeEventListener("popstate", onRouteChange);
       window.removeEventListener("vinext:navigate", onInternalNavigate as EventListener);
