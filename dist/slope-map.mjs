@@ -488,8 +488,11 @@ export async function mountSlopeMap(container, options) {
   const credit = document.createElement('div');
   credit.className = 'slope-map-credit';
   credit.textContent = meta.attribution;
-  viewport.append(stage, toolbar, tooltip, infoCard, legend);
-  container.replaceChildren(viewport, credit);
+  const footer = document.createElement('div');
+  footer.className = 'slope-map-footer';
+  footer.append(legend, credit);
+  viewport.append(stage, toolbar, tooltip, infoCard, footer);
+  container.replaceChildren(viewport);
 
   const can3d = webglAvailable();
   let mode = can3d ? '3d' : '2d';
