@@ -173,6 +173,9 @@ def build(resort_id, name, resorts, elements, cache, way_overrides=None):
         elif tags.get('aerialway') in LIFT_TYPES:
             lifts.append({'id': element['id'], 'coords': coords, 'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
                           'name_en': override.get('name_en') or tags.get('name:en'), 'type': tags['aerialway']})
+    if any(run['name'] for run in runs):
+        # Drop unnamed snowfield outline polygons (area=yes without name/difficulty) that sit under named runs.
+        runs = [run for run in runs if not (run['area'] and not run['name'] and not run['difficulty'])]
     if not runs:
         return None
 

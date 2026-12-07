@@ -243,36 +243,45 @@ function pointToPolylineDistance(x, y, points) {
 }
 
 export function nearestFeature(meta, x, y, maxRunDistance, maxLiftDistance = maxRunDistance * 0.65) {
-  let best = null;
-  let bestDistance = Infinity;
-  // Check line runs first by exact distance.
+  let bestNamed = null;
+  let bestNamedDist = Infinity;
+  let bestUnnamed = null;
+  let bestUnnamedDist = Infinity;
+  // Check line runs first; named runs take priority over unnamed short connectors within hit range.
   meta.runs.forEach((run, index) => {
     if (run.area) return;
     const d = pointToPolylineDistance(x, y, run.points);
-    if (d < maxRunDistance && d < bestDistance) { bestDistance = d; best = { kind: 'run', index }; }
-  });
-  // Lifts win only when pointer is closer to the lift cable than to a run (or no run hit).
-  meta.lifts.forEach((lift, index) => {
-    const d = pointToPolylineDistance(x, y, lift.points);
-    if (d < maxLiftDistance && d < bestDistance * 0.85) { bestDistance = d; best = { kind: 'lift', index }; }
-  });
-  if (best) return best;
-  // Area polygons: pick the smallest containing polygon, or fall back to nearest polygon edge.
-  let bestArea = Infinity;
-  meta.runs.forEach((run, index) => {
-    if (!run.area || run.points.length < 3) return;
-    if (pointInPolygon(x, y, run.points)) {
-      const area = polygonArea(run.points);
-      if (area < bestArea) { bestArea = area; best = { kind: 'run', index }; }
+    if (d >= maxRunDistance) return;
+    if (run.name || run.name_en) {
+      if (d < bestNamedDist) { bestNamedDist = d; bestNamed = { kind: 'run', index }; }
+    } else if (d < bestUnnamedDist) {
+      bestUnnamedDist = d;
+      bestUnnamed = { kind: 'run', index };
     }
   });
-  if (best) return best;
+  // Lifts win only when pointer is closer to the lift cable than to a named run (or no named run hit).
+  meta.lifts.forEach((lift, index) => {
+    const d = pointToPolylineDistance(x, y, lift.points);
+    if (d < maxLiftDistance && d < bestNamedDist * 0.85) { bestNamedDist = d; bestNamed = { kind: 'lift', index }; }
+  });
+  if (bestNamed) return bestNamed;
+  // Area polygons: pick the smallest containing named polygon first, then fall back to unnamed connectors.
+  let bestArea = Infinity;
+  meta.runs.forEach((run, index) => {
+    if (!run.area || run.points.length < 3 || !(run.name || run.name_en)) return;
+    if (pointInPolygon(x, y, run.points)) {
+      const area = polygonArea(run.points);
+      if (area < bestArea) { bestArea = area; bestNamed = { kind: 'run', index }; }
+    }
+  });
+  if (bestNamed) return bestNamed;
+  if (bestUnnamed) return bestUnnamed;
   meta.runs.forEach((run, index) => {
     if (!run.area || run.points.length < 3) return;
     const d = pointToPolylineDistance(x, y, run.points);
-    if (d < maxRunDistance && d < bestDistance) { bestDistance = d; best = { kind: 'run', index }; }
+    if (d < maxRunDistance && d < bestNamedDist) { bestNamedDist = d; bestNamed = { kind: 'run', index }; }
   });
-  return best;
+  return bestNamed;
 }
 
 // --- SVG ------------------------------------------------------------------------------------------------
@@ -508,7 +517,7 @@ export async function mountSlopeMap(container, options) {
     }
     const run = meta.runs[hit.index];
     const match = matches[hit.index];
-    const name = (match?.merged ? match.name : osmNames ? runLabel(run, language, match) : match?.name) || text.unnamed || '이름 없는 코스';
+    const name = (match?.merged ? match.name : osmNames ? runLabel(run, language, match) : match?.name) || text.unnamed || '연결 코스';
     const diff = resolveDifficulty(run, match);
     const badge = language === 'en' ? (difficultyLabel(diff) || match?.level || '') : (match?.level || difficultyLabel(diff));
     const color = diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;

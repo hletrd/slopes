@@ -5,7 +5,12 @@
     "찰리": "Charlie",
     "델타": "Delta",
     "에코": ["Echo", "Eco"],
-    "폭스트롯": "Foxtrot"
+    "폭스트롯": "Foxtrot",
+    "_ways": {
+      "477491141": { "name": "알파", "name_en": "Alpha" },
+      "477491142": { "name": "브라보", "name_en": "Bravo" },
+      "477491143": { "name": "에코", "name_en": "Eco" }
+    }
   },
   "elysian": {
     "팬더": ["Panda", "Penda"],
@@ -104,6 +109,12 @@
     "호크": ["호크1", "호크2"],
     "_lifts": {
       "곤돌라": "Phoenix Pyeongchang Gondola"
+    },
+    "_ways": {
+      "535362939": { "name": "이글", "name_en": "Eagle" },
+      "535362940": { "name": "콘돌", "name_en": "Condor" },
+      "535362941": { "name": "스패로우", "name_en": "Sparrow" },
+      "535363648": { "name": "호크", "name_en": "Hawk" }
     }
   },
   "vivaldi": {
@@ -117,9 +128,23 @@
     "펑키": "Funky",
     "테크노Ⅰ": "Techno",
     "테크노Ⅱ": "Techno",
-    "락": "Rock"
+    "락": "Rock",
+    "_ways": {
+      "1427700383": { "name": "곤돌라", "name_en": "Gondola" },
+      "1427700386": { "name": "락", "name_en": "Rock" },
+      "1427700387": { "name": "테크노", "name_en": "Techno" },
+      "1427700388": { "name": "힙합 1", "name_en": "Hip-hop 1" },
+      "1427700389": { "name": "힙합 2", "name_en": "Hip-hop 2" },
+      "1427700390": { "name": "발라드 1", "name_en": "Ballad 1" },
+      "1427700391": { "name": "발라드 2", "name_en": "Ballad 2" },
+      "1427700392": { "name": "재즈", "name_en": "Jazz" },
+      "1427700393": { "name": "스노위랜드 곤돌라", "name_en": "Snowyland Gondola" }
+    }
   },
   "wellihilli": {
-    "D+": "델타플러스 D+"
+    "D+": "델타플러스 D+",
+    "_ways": {
+      "1036272167": { "name": "델타 무빙워크", "name_en": "Delta Moving Walk" }
+    }
   }
 }

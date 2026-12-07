@@ -80,6 +80,17 @@ test('matchLifts matches official lifts and nearestFeature detects both runs, ar
   };
   assert.deepEqual(nearestFeature(areaMeta, 20, 20, 4), { kind: 'run', index: 0 });
   assert.ok(buildSvg(areaMeta, [{ name: 'D1', open: true, level: '초급' }]).includes('>D1<'));
+  // Named runs take priority over unnamed connectors within hit range.
+  const connMeta = {
+    width: 50, height: 50, metersPerPixel: 10,
+    runs: [
+      { id: 1, points: [[10, 10], [10, 30]] },
+      { id: 2, name: '레드', points: [[13, 10], [13, 30]] },
+    ],
+    lifts: [],
+  };
+  assert.deepEqual(nearestFeature(connMeta, 11, 20, 6), { kind: 'run', index: 1 });
+  assert.deepEqual(nearestFeature(connMeta, 10, 20, 2), { kind: 'run', index: 0 });
 });
 
 test('featureMetrics computes length, elevation range, drop, and grade', () => {
