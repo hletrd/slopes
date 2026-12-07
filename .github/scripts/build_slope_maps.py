@@ -18,6 +18,7 @@ import collections
 import json
 import math
 import pathlib
+import re
 import sys
 import time
 import xml.etree.ElementTree as ElementTree
@@ -42,6 +43,7 @@ HEIGHT_STEP = 16        # Heights are rounded to 16/256 m, which halves the PNG 
 SEARCH_M = 3500         # How far from a resort's points to look for runs.
 LIFT_TYPES = {'cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter',
               'rope_tow', 'magic_carpet', 'zip_line'}
+LEVELS = {'초급': 'easy', '초중급': 'easy', '중급': 'intermediate', '상급': 'advanced', '최상급': 'expert'}
 DIFFICULTIES = {'novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme'}
 # Regions in links.json that hold several Japanese resorts have no single point to map.
 SKIP = {'hokkaido', 'chubu', 'kanto', 'tohoku', 'kansai'}
@@ -146,13 +148,17 @@ def collect(resort_id, sources, osm_dir=None):
         feature = {'id': element['id'], 'coords': coords,
                    'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
                    'name_en': override.get('name_en') or tags.get('name:en')}
+        # Wellihilli names carry the level: "에코 E1 (최상급)".
+        level = re.search(r'\s*\((초급|초중급|중급|상급|최상급)\)$', feature['name'] or '')
+        if level:
+            feature['name'] = feature['name'][:level.start()]
         if tags.get('piste:type') == 'downhill':
-            difficulty = override.get('difficulty') or tags.get('piste:difficulty')
+            difficulty = override.get('difficulty') or tags.get('piste:difficulty') or (level and LEVELS[level[1]])
             runs.append({**feature, 'ref': tags.get('piste:ref') or tags.get('ref'),
                          'difficulty': difficulty if difficulty in DIFFICULTIES else None,
                          'area': tags.get('area') == 'yes' and coords[0] == coords[-1]})
         elif tags.get('aerialway') in LIFT_TYPES:
-            lifts.append({**feature, 'type': tags['aerialway']})
+            lifts.append({**feature, 'type': override.get('type') or tags['aerialway']})
     if any(run['name'] for run in runs):
         # Drop unnamed snowfield outline polygons (area=yes without name/difficulty) that sit under named runs.
         runs = [run for run in runs if not (run['area'] and not run['name'] and not run['difficulty'])]

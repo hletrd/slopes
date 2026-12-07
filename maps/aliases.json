@@ -7,9 +7,9 @@
     "에코": ["Echo", "Eco"],
     "폭스트롯": "Foxtrot",
     "_ways": {
-      "477491141": {"name": "알파", "name_en": "Alpha"},
-      "477491142": {"name": "브라보", "name_en": "Bravo"},
-      "477491143": {"name": "에코", "name_en": "Eco"},
+      "477491141": {"name": "1호기", "name_en": "Lift 1"},
+      "477491142": {"name": "2호기", "name_en": "Lift 2"},
+      "477491143": {"name": "3호기", "name_en": "Lift 3"},
       "478695573": {"name": "브라보", "name_en": "Bravo"},
       "478695574": {"name": "알파", "name_en": "Alpha"},
       "478695575": {"name": "찰리", "name_en": "Charlie"},
@@ -113,7 +113,8 @@
       "533192155": {"name": "골드밸리", "name_en": "Gold Valley"},
       "533192156": {"name": "골드밸리", "name_en": "Gold Valley"},
       "533406248": {"name": "뉴옐로우", "name_en": "New Yellow"},
-      "533401531": {"name": "메가그린", "name_en": "Mega Green"}
+      "533401531": {"name": "메가그린", "name_en": "Mega Green"},
+      "1562973111": {"name": "옐로우", "name_en": "Yellow"}
     }
   },
   "muju": {
@@ -179,8 +180,8 @@
       "1427700383": {"name": "곤돌라", "name_en": "Gondola"},
       "1427700386": {"name": "락", "name_en": "Rock"},
       "1427700387": {"name": "테크노", "name_en": "Techno"},
-      "1427700388": {"name": "힙합 1", "name_en": "Hip-hop 1"},
-      "1427700389": {"name": "힙합 2", "name_en": "Hip-hop 2"},
+      "1427700388": {"name": "힙합 2", "name_en": "Hip-hop 2"},
+      "1427700389": {"name": "힙합 1", "name_en": "Hip-hop 1"},
       "1427700390": {"name": "발라드 1", "name_en": "Ballad 1"},
       "1427700391": {"name": "발라드 2", "name_en": "Ballad 2"},
       "1427700392": {"name": "재즈", "name_en": "Jazz"},
@@ -213,7 +214,10 @@
       "295407273": {"name": "비너스", "name_en": "Venus"},
       "295407275": {"name": "주피터", "name_en": "Jupiter"},
       "295407277": {"name": "새턴", "name_en": "Saturn"},
-      "295407278": {"name": "베이직", "name_en": "Basic"}
+      "295407278": {"name": "베이직", "name_en": "Basic"},
+      "295407268": {"name": "에덴", "name_en": "Eden"},
+      "295407274": {"name": "밸리", "name_en": "Valley"},
+      "295407272": {"name": "아담", "name_en": "Adam"}
     }
   },
   "masikryong": {
@@ -223,9 +227,14 @@
   },
   "o2resort": {
     "_ways": {
-      "791217770": {"name": "토마토", "name_en": "Tomato"},
-      "791217774": {"name": "곤돌라", "name_en": "Gondola"},
+      "791217770": {"name": "키위", "name_en": "Kiwi"},
+      "791217774": {"name": "스위트셔틀", "name_en": "Sweet Shuttle", "type": "gondola"},
       "791217775": {"name": "체리", "name_en": "Cherry"}
+    }
+  },
+  "bearstown": {
+    "_ways": {
+      "229137503": {"name": "익스프레스", "name_en": "Express"}
     }
   }
 }
