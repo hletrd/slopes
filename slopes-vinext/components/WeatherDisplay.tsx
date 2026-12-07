@@ -97,9 +97,10 @@ export function WeatherDisplay({ weatherData, resortName, showSource = true }: W
 interface AllResortsWeatherProps {
   weatherData: WeatherLocation[];
   resortNames: Array<{ id: string; name: string }>;
+  onSelectResort?: (resortId: string) => void;
 }
 
-export function AllResortsWeather({ weatherData, resortNames }: AllResortsWeatherProps) {
+export function AllResortsWeather({ weatherData, resortNames, onSelectResort }: AllResortsWeatherProps) {
   const { t, getResortName: getResortNameI18n, getWeatherLocationName } = useI18n();
 
   if (!weatherData.length || !resortNames.length) return null;
@@ -151,12 +152,22 @@ export function AllResortsWeather({ weatherData, resortNames }: AllResortsWeathe
           </h3>
           <div className="weather-container">
             {kmaEntries.map((entry) => (
-              <div key={`kma-${entry.resortId}`} className="weather-info-wrapper">
+              <a
+                key={`kma-${entry.resortId}`}
+                href={`#${entry.resortId}`}
+                className="weather-info-wrapper weather-info-link"
+                onClick={(e) => {
+                  if (onSelectResort && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onSelectResort(entry.resortId);
+                  }
+                }}
+              >
                 <div className="weather-info">
                   <span className="location-name">{entry.displayName}<WeatherTime time={entry.timestamp} /></span>
                   <WeatherDataRow data={entry.data} />
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </>
@@ -171,12 +182,22 @@ export function AllResortsWeather({ weatherData, resortNames }: AllResortsWeathe
           </h3>
           <div className="weather-container">
             {resortEntries.map((entry, idx) => (
-              <div key={`resort-${entry.resortId}-${idx}`} className="weather-info-wrapper">
+              <a
+                key={`resort-${entry.resortId}-${idx}`}
+                href={`#${entry.resortId}`}
+                className="weather-info-wrapper weather-info-link"
+                onClick={(e) => {
+                  if (onSelectResort && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onSelectResort(entry.resortId);
+                  }
+                }}
+              >
                 <div className="weather-info">
                   <span className="location-name">{entry.displayName}<WeatherTime time={entry.timestamp} /></span>
                   <WeatherDataRow data={entry.data} />
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </>

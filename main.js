@@ -846,8 +846,15 @@ document.addEventListener('DOMContentLoaded', async function () {
     return weatherDataDiv;
   }
 
-  // Main-page weather cards open the resort's official homepage when links.json lists one.
+  // Main-page weather cards open the resort page when available, falling back to its official homepage.
   function createWeatherCardWrapper(resort) {
+    const hasResortPage = (resort.links || resort.webcams || []).length > 0 || Boolean(resort.is_north_korea);
+    if (hasResortPage) {
+      const wrapper = document.createElement('a');
+      wrapper.className = 'weather-info-wrapper weather-info-link';
+      wrapper.href = `#${resort.id}`;
+      return wrapper;
+    }
     const wrapper = document.createElement(resort.homepage ? 'a' : 'div');
     wrapper.className = 'weather-info-wrapper';
     if (resort.homepage) {

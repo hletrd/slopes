@@ -753,6 +753,7 @@ interface HomeContentProps {
   favorites: import("@/lib/types").FavoriteItem[];
   onRemoveFavorite: (resortId: string, webcamIndex: number) => void;
   onReorderFavorites: (fromIndex: number, toIndex: number) => void;
+  onSelectResort: (resortId: string) => void;
   autoplay: boolean;
   buildInfo: {
     commitUrl: string;
@@ -832,6 +833,7 @@ function HomeContent({
   favorites,
   onRemoveFavorite,
   onReorderFavorites,
+  onSelectResort,
   autoplay,
   buildInfo,
   active,
@@ -949,6 +951,7 @@ function HomeContent({
       <AllResortsWeather
         weatherData={weatherData}
         resortNames={resorts.map(r => ({ id: r.id, name: r.name }))}
+        onSelectResort={onSelectResort}
       />
     </div>
   );
@@ -1360,6 +1363,7 @@ export function App({
               }
             }}
             onReorderFavorites={reorderFavorites}
+            onSelectResort={navigateToResort}
             autoplay={autoplay}
             buildInfo={buildInfo}
             active={showHome}
