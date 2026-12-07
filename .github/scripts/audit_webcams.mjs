@@ -6,7 +6,13 @@ import { relayImageUrl, relayVideoUrl } from '../../stream-routing.mjs';
 const args = process.argv.slice(2);
 const option = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
 const origin = option('--origin') || 'https://ski.atik.kr';
-const catalog = option('--catalog') ? JSON.parse(await readFile(option('--catalog'), 'utf8')) : await (await fetch(`${origin}/links.json`)).json();
+const catalog = option('--catalog')
+  ? JSON.parse(await readFile(option('--catalog'), 'utf8'))
+  : await (async () => {
+    const res = await fetch(`${origin}/links.json`, { signal: AbortSignal.timeout(18000) });
+    if (!res.ok) throw Error(`catalog HTTP ${res.status}`);
+    return res.json();
+  })();
 const youtube = new Map();
 for (const file of (option('--youtube-metadata') || '').split(',').filter(Boolean)) {
   for (const row of JSON.parse(await readFile(file, 'utf8'))) {
@@ -18,7 +24,7 @@ const sockets = option('--socket-metadata') ? JSON.parse(await readFile(option('
 const run = promisify(execFile);
 const started = Date.now();
 const rows = catalog.flatMap(resort => (resort.links || []).map((camera, index) => ({
-  resort: resort.id, resortName: resort.name, index, name: camera.name, camera,
+  resort: resort.id, resortName: resort.name, index, name: camera.name, camera, markedOffline: camera.offline || undefined,
   source: camera.video?.split('?')[0], officialPage: camera.link,
 })));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -159,6 +165,12 @@ await Promise.all(Array.from({ length: 3 }, async () => {
     row.lastSegment = row.lastSegment?.split('?')[0];
   }
 }));
+
+// Cameras the catalog already marks offline are still checked, so a recovery shows up, but their failures are not news.
+for (const row of rows.filter(row => row.markedOffline)) {
+  if (['unavailable', 'not_advancing', 'ended', 'not_live'].includes(row.status)) row.status = 'offline_known';
+  else if (row.status.startsWith('live_')) row.recovered = true;
+}
 
 const report = {
   checkedAt: new Date().toISOString(), elapsedSeconds: Math.round((Date.now() - started) / 1000), origin,

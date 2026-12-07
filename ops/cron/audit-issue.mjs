@@ -44,12 +44,14 @@ const clean = text => (text || '').replace(/\?\S*/g, '').replace(/[|\n]/g, ' ').
 const failures = report.rows.filter(row => FAILED.has(row.status))
   .map(row => ({ key: `${row.resort}/${row.name}`, line: `| ${row.resortName} | [${row.name}](https://ski.atik.kr/#${row.resort}/${row.index}) | ${row.status} | ${clean(row.error)} |` }));
 const keys = failures.map(failure => failure.key).sort();
+const recovered = report.rows.filter(row => row.recovered).map(row => `${row.resortName} ${row.name}`);
 const counts = Object.entries(report.counts).map(([status, count]) => `${status} ${count}`).join(', ');
 const body = [
   MARKER, `<!-- failures: ${JSON.stringify(keys)} -->`,
   `점검 시각: ${report.checkedAt} (카메라 ${report.rows.length}개, ${report.elapsedSeconds}초)`, '',
   `상태별 개수: ${counts}`, '',
   failures.length ? '| 리조트 | 카메라 | 상태 | 오류 |\n|---|---|---|---|\n' + failures.map(failure => failure.line).join('\n') : '모든 카메라가 정상입니다.',
+  ...(recovered.length ? ['', `links.json에 offline으로 표시돼 있지만 영상이 나오는 카메라: ${recovered.join(', ')}`] : []),
   '', 'YouTube가 서버 요청에 봇 확인을 걸어 확인하지 못한 카메라는 unverified로 집계하고 실패로 보지 않습니다.',
 ].join('\n');
 
