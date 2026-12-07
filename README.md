@@ -9,7 +9,9 @@
 ![preview](https://ski.atik.kr/preview.png)
 
 * 전국 스키장의 실시간 웹캠 뷰를 제공합니다.
-* 전국 스키장의 실시간 날씨 정보를 제공합니다.
+* 전국 스키장의 실시간 날씨와 일기예보를 제공합니다.
+* 스키장별 슬로프 및 리프트 운영 현황과 3D 슬로프 맵을 제공합니다.
+* 슬로프 맵만 따로 홈 화면에 추가할 수 있습니다: [https://ski.atik.kr/slope-map.html](https://ski.atik.kr/slope-map.html)
 * 본 사이트는 스키장에서 공식적으로 제공하는 서비스가 아니며, 각 스키장의 공식 웹캠 스트림을 중계하여 제공합니다. 스키장의 사정에 따라 웹캠 스트림은 일시적 또는 영구적으로 중단될 수 있습니다.
 
 ---
@@ -186,6 +188,35 @@
 </details>
 
 <details>
+<summary>알펜시아 스키점프센터</summary>
+
+* 웹캠 없음 (날씨, 슬로프 맵)
+</details>
+
+<details>
+<summary>신장개업 (폐장 스키장, 슬로프 맵)</summary>
+
+* 서울리조트
+* 스타힐 리조트
+* 베어스타운 리조트
+* 양지파인리조트
+* 수안보 이글밸리 스키리조트
+* 알프스리조트
+* 정선 알파인 경기장
+</details>
+
+<details>
+<summary>북한 (날씨, 슬로프 맵)</summary>
+
+* 마식령 스키장
+* 양덕온천문화휴양지
+* 베개봉 스키장
+* 북포태산 스키장
+* 삼지연 스키장
+* 강계 스키장
+</details>
+
+<details>
 <summary>홋카이도</summary>
 
 * 니세코 빌리지 곤돌라 베이스
@@ -283,7 +314,43 @@ $ python3 server.py && open http://localhost:3001
 
 ### Release notes
 
-#### 12-06
+#### 2026-12-07
+* 슬로프 맵 전용 페이지 추가, 별도 PWA로 홈 화면에 추가 가능
+* 슬로프에 마우스를 올리면 표고차, 표고, 길이, 평균 경사 표시
+* 폐장 스키장을 '신장개업'으로 묶고 슬로프 맵 추가
+  * OSM에 없는 슬로프는 위성 영상과 숲 경계에 남은 흔적을 따라 그림. 공식 슬로프 이름이 아닌 위치로 표기.
+* 북한 스키장 6곳, 알펜시아 스키점프센터 추가
+* 사이드바에서 지역 및 묶음을 리조트와 구분되게 표시
+* 슬로프 맵 하단 여백 및 출처 표기 위치 수정
+* 슬로프 운영 시간, 정설 시간 및 X6 시즌패스 표시
+* 꺼진 카메라는 목록 맨 아래로 이동
+* 3시간 넘게 갱신되지 않은 슬로프 현황은 숨김
+
+#### 2026-12-05
+* 슬로프 및 리프트 운영 현황 추가 (국내 12개 스키장)
+* 3D / 2D 슬로프 맵 추가
+* 하쿠바 47, 이와타케, 사노사카 및 시가코겐 카메라 추가
+* 웹캠 링크, 날씨 수집을 서버 cron으로 이전 (각각 1시간, 5분 주기)
+* 매일 전체 카메라를 점검하고 끊긴 카메라를 GitHub 이슈로 관리
+* 데이터 절약 모드에서 자동재생 끄기, 배포 시 열린 페이지 자동 업데이트
+
+#### 2026-12-04
+* 비발디파크 영상을 VP9으로 재압축해서 트래픽 절감
+
+#### 2026-11-21
+* 날씨 결측값 처리 및 관측 시각 표시, 일기예보 복구
+
+#### 2026-11-19
+* 전체 HTTPS 전환
+
+#### 2026-11-14
+* 영상 relay 서버 추가 (비발디파크 스트림 공유, HLS 캐시)
+
+#### 2026-03-20
+* 비발디파크 SDK를 직접 구현한 `vivaldi.js`로 교체
+* React 버전(vinext) 추가: [https://ski.atik.kr/vinext/](https://ski.atik.kr/vinext/)
+
+#### 2025-12-06
 * 영상 재생 재시도 버튼 추가
 * 동시 스트림 수 제한
 * 4분할 뷰 재생 시 다른 영상 일시정지되도록 수정
@@ -294,26 +361,26 @@ $ python3 server.py && open http://localhost:3001
 * 영상 플레이할 때 백그라운드에서 재생되던 미디어 끊김 방지
   * PiP 모드일 때는 정책상 안 되는 것 같음.
 
-#### 12-02
+#### 2025-12-02
 * 휘닉스파크 몽블랑 추가
 
-#### 11-23
+#### 2025-11-23
 * 엘리시안, 알펜시아, 에덴벨리 링크 자동 업데이트 기능 추가
 * 오투리조트 카메라 4개 추가
 * 라이트 모드 추가
 * 4분할 뷰 추가
 
-#### 11-12
+#### 2025-11-12
 * 재오픈 준비, 링크 자동 업데이트 액션 살림.
 
-#### 05-02
+#### 2025-05-02
 * OpenWeatherMap 기반 날씨 데이터 추가
 
-#### 05-01
+#### 2025-05-01
 * Video.js 및 Bootstrap Icon 경량화
 * 모든 리소스 및 데이터에 gzip 또는 brotli 압축 적용 완료.
 
-#### 04-30
+#### 2025-04-30
 * 전반적인 사이트 코드 구조 개선 및 최적화
 * Git에서 고치면 알아서 minify 후 deploy되는 액션 작성 완료.
 * 날씨랑 웹캠 링크 정보는 서버에서 불러와서 저장함. (`links.json`, `preview.png`, `weather.json`, `videos+ld.json`, `sitemap.xml`)
@@ -335,7 +402,8 @@ $ python3 server.py && open http://localhost:3001
   * ~~SDK 자체가 한 페이지에서 여러 영상을 동시 재생하지 못하도록 되어 있음.~~
     * ~~iframe을 쓰면 되긴 하는데 나중에 하는걸로..~~
     * 완료
-* [ ] 비발디파크 리버스 엔지니어링 및 기능 구현
+* [x] 비발디파크 리버스 엔지니어링 및 기능 구현
+  * `vivaldi.js`로 직접 구현하고, 지금은 relay 서버가 받아서 나눠줌.
   * Wesp JS SDK 웹소켓 프로토콜 분석 및 기능 구현
   * `wss://skirds.daemyung.com:8081/wesp`로 binary websocket 연결을 날린 뒤 모종의 로그인을 함
     * 로그인 요청이 없으면 서버가 웹소켓 연결을 닫아버림.
@@ -343,12 +411,16 @@ $ python3 server.py && open http://localhost:3001
 * [x] 오투리조트 직접 스트리밍 지원
 * [ ] 날씨 지도 추가 (구상중)
   * [ ] 특정 지역에 핀을 추가해서 날씨를 확인할 수 있게
-* [ ] 날씨 예보 추가
+* [x] 날씨 예보 추가
 * [x] 스트리밍 데이터 절약을 위해 모바일에서 자동재생 끄기 옵션 추가
-* [ ] 리프트 및 슬로프 오픈 정보
-  * 이거 어떻게 자동화하지?
-  * 일단 링크부터가 리조트마다 맘대로라 자동으로 긁어오기가 쉽지 않을 것 같음. 고민중.
-    * 현황 페이지가 아닌 공지사항으로 오픈 정보를 올리는 리조트가 있음...
+* [x] 리프트 및 슬로프 오픈 정보
+  * ~~이거 어떻게 자동화하지?~~
+    * 리조트마다 파서를 따로 만들어서 10분마다 수집. 12개 스키장 지원.
+  * 에덴밸리는 현황을 공개하지 않아서 빠져 있고, 알펜시아는 시즌 일정 기준으로 표시함.
+* [x] 슬로프 맵
+  * [x] 슬로프별 표고차, 길이, 경사 표시
+  * [x] 슬로프 맵만 홈 화면에 추가
+  * [ ] 폐장 스키장의 실제 슬로프 이름 및 난이도 확인
 * [ ] 리조트별 주요 정보 링크
   * [ ] 식당 등 편의시설
   * [ ] 장비 렌탈
@@ -362,7 +434,8 @@ $ python3 server.py && open http://localhost:3001
 * [x] Repo commit 대신 다른 방법으로 데이터 서비스
   * 우선 서버에 파일을 저장하는 방식으로 셋업해놓긴 했는데 기본적인 목표가 stateless한 시스템을 만들자였기 때문에 맘에 들지는 않음.
   * 이럴거면 차라리 DB에 저장하는 게 맞지 않나?
-* [ ] HLS relay 셋업
+* [x] HLS relay 셋업
+  * HTTP로만 제공되는 영상은 relay로 중계하고 캐시함. HTTPS CDN을 쓰는 스키장은 직접 연결.
   * 스키장 웹캠을 보는 사람이 늘어날수록 스키장의 트래픽 부하가 늘어날 것이므로 결국에는 본 서비스에서 프록시 서비스를 제공하여 스키장으로 전달되는 부하를 경감시켜 주어야 할 것임.
   * 유튜브 라이브가 아닌 이상 대부분 스키장의 라이브캠은 자체 DVR 서버로 서비스되고 있고, 처리 가능한 트래픽 용량이 크지 않음. 프록시를 도입한다면 스키장 측의 부하를 크게 줄이면서 더 많은 사용자에 대한 scalability를 확보할 수 있을 것으로 보임.
     <details>
@@ -399,16 +472,18 @@ $ python3 server.py && open http://localhost:3001
 
 ### 급하진 않지만 할 생각은 있는 일
 * [ ] 스키장 타임랩스 영상 수집
+  * 수집 스크립트(`timelapse/`)는 만들어 뒀고 아직 서버에서 돌리지는 않음.
   * 시간대별 혼잡도 분석을 할 수 있을지 고민 중
 
 * [x] ~~TypeScript / Next.js로 포팅~~
   * 최대한 간단하고 가볍게 만들려고 했는데 이미 일이 너무 커져버림
-  * 일단 Next를 쓰는 순간 용량이 꽤 커지기 때문에 페이지 용량이 (외부 리소스 및 라이브러리 제외) 500kB가 넘기 전까지는 보류 예정
+  * ~~일단 Next를 쓰는 순간 용량이 꽤 커지기 때문에 페이지 용량이 (외부 리소스 및 라이브러리 제외) 500kB가 넘기 전까지는 보류 예정~~
+    * vinext로 만들어서 `/vinext/`에 같이 배포함. 메인은 아직 기존 버전.
 
 ---
 
 ### Credits
 
 * [SkiWatch](https://paulkim-xr.github.io/SkiWatch/)와 [ski-resort.kr](https://ski-resort.kr/)의 링크를 참고했습니다.
-* Special thanks to: [Claude 3.7 Sonnet](https://www.anthropic.com/claude/sonnet), [GitHub Copilot](https://github.com/features/copilot), [GPT-4o](https://openai.com/index/hello-gpt-4o/), [Claude 4.5 Sonnet](https://www.anthropic.com/claude/sonnet), [GPT-5.1-Codex](https://platform.openai.com/docs/models/gpt-5.1-codex), [Gemini 3 Pro](https://deepmind.google/models/gemini/pro/)
+* Special thanks to: [Claude 3.7 Sonnet](https://www.anthropic.com/claude/sonnet), [GitHub Copilot](https://github.com/features/copilot), [GPT-4o](https://openai.com/index/hello-gpt-4o/), [Claude 4.5 Sonnet](https://www.anthropic.com/claude/sonnet), [GPT-5.1-Codex](https://platform.openai.com/docs/models/gpt-5.1-codex), [Gemini 3 Pro](https://deepmind.google/models/gemini/pro/), [Claude 5.5 Opus](https://www.anthropic.com/claude/opus), [Gemini 4 Neon](https://deepmind.google/models/gemini/)
   * 많은 코드를 작성해 주었습니다.

@@ -19,6 +19,7 @@ Ensure the code is deployed to `/var/www/ski`.
 ├── weather.json
 ├── report.php
 ├── secrets.json
+├── slope-status.json
 ```
 
 ## 3. Nginx Configuration
@@ -72,11 +73,11 @@ server {
     try_files $uri =404;
   }
 
-  location ~ ^/(links\.json|preview\.png|weather\.json|videos\+ld\.json|sitemap\.xml|weather\.grid\.json)$ {
+  location ~ ^/(links\.json|preview\.png|weather\.json|videos\+ld\.json|sitemap\.xml|weather\.grid\.json|slope-status\.json)$ {
     try_files $uri =404;
   }
 
-  location ~ ^/(links\.json|preview\.png|weather\.json|videos\+ld\.json|sitemap\.xml|weather\.grid\.json)\?(.*)$ {
+  location ~ ^/(links\.json|preview\.png|weather\.json|videos\+ld\.json|sitemap\.xml|weather\.grid\.json|slope-status\.json)\?(.*)$ {
     try_files $uri =404;
   }
 
@@ -140,19 +141,19 @@ crontab -e
 # 23 * * * * flock -n /tmp/slopes-scraper.lock sh -c 'mv -f /home/ubuntu/slopes-cron/logs/scraper.log /home/ubuntu/slopes-cron/logs/scraper.log.1 2>/dev/null; /home/ubuntu/slopes-cron/repo/ops/cron/scraper.sh > /home/ubuntu/slopes-cron/logs/scraper.log 2>&1'
 ```
 
-`ops/cron/audit.sh` runs `.github/scripts/audit_webcams.mjs` against the published catalog every morning. HLS feeds must deliver an advancing playlist, Vivaldi cameras two frames through the relay within 15 seconds, and YouTube streams a live status; YouTube answers the server with bot checks, so those count as unverified rather than failed. `ops/cron/audit-issue.mjs` keeps one GitHub issue listing the failures through the site's GitHub App, comments when the set changes and closes the issue when every camera passes. It uses Node from `$base/node` and `yt-dlp` from the virtual environment.
+`ops/cron/audit.sh` runs `.github/scripts/audit_webcams.mjs` against the published catalog every morning. HLS feeds must deliver an advancing playlist, Vivaldi cameras two frames through the relay within 15 seconds, and YouTube streams a live status; YouTube answers the server with bot checks, so those count as unverified rather than failed. Cameras marked `offline` in the committed `links.json` are still checked: failures count as `offline_known` and stay out of the issue, and the issue names any that work again. The scraper's own marks (`offline_auto`) still count as failures. `ops/cron/audit-issue.mjs` keeps one GitHub issue listing the failures through the site's GitHub App, comments when the set changes and closes the issue when every camera passes. It uses Node from `$base/node` and `yt-dlp` from the virtual environment.
 
 ```bash
 # 17 10 * * * flock -n /tmp/slopes-audit.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/audit.sh > /home/ubuntu/slopes-cron/logs/audit.log 2>&1'
 ```
 
-`ops/cron/weather.sh` refreshes `weather.json`, `weather.grid.json` and `preview.png` every five minutes in its own directory, starting from the published files so temporary source outages keep the previous data. It reads the weather API keys from `$base/secrets/`, which the manual `날씨 API 키 서버 저장` workflow writes from the repository secrets (run it again after rotating a key). The `날씨 업데이트` workflow remains for manual runs.
+`ops/cron/weather.sh` refreshes `weather.json`, `weather.grid.json` and `preview.png` every five minutes in its own directory, starting from the published files so temporary source outages keep the previous data. Forecasts refresh every three hours; in between, only locations without one are fetched. It reads the weather API keys from `$base/secrets/`, which the manual `날씨 API 키 서버 저장` workflow writes from the repository secrets (run it again after rotating a key). The `날씨 업데이트` workflow remains for manual runs.
 
 ```bash
 # */5 * * * * flock -n /tmp/slopes-weather.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/weather.sh > /home/ubuntu/slopes-cron/logs/weather.log 2>&1'
 ```
 
-`ops/cron/slope-status.sh` refreshes `slope-status.json` every ten minutes with `.github/scripts/slope_status.py`, which reads slope and lift status from each resort's official page or API (12 Korean resorts; Eden Valley publishes none). A resort whose site fails keeps its previous entry with `ok: false`, and the page shows it as stale. Alpensia publishes only season date ranges, so its entry is marked `scheduled`. The parsers are tested against trimmed captures in `.github/scripts/fixtures/slope_status/`; when a resort redesigns its page, update the parser and replace its fixture. nginx serves the file from `/var/www/ski` like `weather.json`, so `slope-status\.json` must be in the data-file `location` pattern.
+`ops/cron/slope-status.sh` refreshes `slope-status.json` every ten minutes with `.github/scripts/slope_status.py`, which reads slope and lift status from each resort's official page or API (12 Korean resorts; Eden Valley publishes none). A resort whose site fails keeps its previous entry with `ok: false`, and the page shows it as stale. Pages hide any status older than three hours. Alpensia publishes only season date ranges, so its entry is marked `scheduled`. The parsers are tested against trimmed captures in `.github/scripts/fixtures/slope_status/`; when a resort redesigns its page, update the parser and replace its fixture. nginx serves the file from `/var/www/ski` like `weather.json`, so `slope-status\.json` must be in the data-file `location` pattern.
 
 ```bash
 # */10 * * * * flock -n /tmp/slopes-status.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/slope-status.sh > /home/ubuntu/slopes-cron/logs/slope-status.log 2>&1'
@@ -165,5 +166,9 @@ Each resort page can open a slope map: OpenStreetMap runs and lifts drawn as SVG
 ```bash
 uv run --no-project --with requests --with pillow python .github/scripts/build_slope_maps.py
 ```
+
+`maps/traced.json` holds runs of closed resorts that OSM lacks (Star Hill, Yangji Pine, Eagle Valley, Alps, Jeongseon, Seoul). They follow clearings visible in Sentinel-2 cloudless imagery (EOX, 2016 & 2017) and gaps between OSM woods, and the script adds them to the OSM runs. Their names describe positions, not official slope names. The ski jump and Kanggye maps were made by hand, so a full rebuild skips them (`HAND_MADE`).
+
+`slope-map.html` shows the map alone and installs as its own app through `manifest-slope-map.json`; `?resort=<id>` picks the resort, otherwise the last one opens. Its scope lies inside the main app's, so Chrome on Android may not offer the install while the main app is installed.
 
 Runs are coloured by the live status when an official slope name matches an OSM run name (spacing, brackets and roman numerals are ignored, and names of four or more characters may differ by one letter). `maps/aliases.json` maps official names to OSM names for the rest, for example `{"mona": {"골드밸리": "골드계곡"}}`. Attribution: © OpenStreetMap contributors (ODbL); SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey.
