@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeName, matchRuns, buildSvg } from '../../slope-map.mjs';
+import { normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, nearestFeature, buildSvg } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -56,4 +56,38 @@ test('labels rotate for a camera that is not north-up', () => {
   const svg = buildSvg(meta, [], { labelAngle: 180 });
   assert.match(svg, /transform="rotate\(180\.0 /);
   assert.ok(!buildSvg(meta, []).includes('transform='));
+});
+
+test('resolveDifficulty falls back to official Korean difficulty level when OSM lacks difficulty', () => {
+  assert.equal(resolveDifficulty({ difficulty: 'advanced' }, { level: '초급' }), 'advanced');
+  assert.equal(resolveDifficulty({}, { level: '초급' }), 'easy');
+  assert.equal(resolveDifficulty({}, { level: '중급' }), 'intermediate');
+  assert.equal(resolveDifficulty({}, { level: '상급' }), 'advanced');
+  assert.equal(resolveDifficulty({}, { level: '최상급' }), 'expert');
+});
+
+test('matchLifts matches official lifts and nearestFeature detects both runs, areas and lifts', () => {
+  const lifts = matchLifts(meta, { lifts: [{ name: '레드 리프트', open: true }] });
+  assert.equal(lifts[0]?.open, true);
+  assert.deepEqual(nearestFeature(meta, 15, 25, 10), { kind: 'run', index: 0 });
+  assert.deepEqual(nearestFeature(meta, 15, 45, 10), { kind: 'lift', index: 0 });
+  const areaMeta = {
+    width: 50, height: 50, metersPerPixel: 10,
+    runs: [{ id: 1, name: 'D1', area: true, points: [[10, 10], [30, 10], [30, 30], [10, 30], [10, 10]] }],
+    lifts: [],
+  };
+  assert.deepEqual(nearestFeature(areaMeta, 20, 20, 4), { kind: 'run', index: 0 });
+  assert.ok(buildSvg(areaMeta, [{ name: 'D1', open: true, level: '초급' }]).includes('>D1<'));
+});
+
+test('featureMetrics computes length, elevation range, drop, and grade', () => {
+  const heights = new Float32Array(20 * 20);
+  for (let y = 0; y < 20; y++) {
+    for (let x = 0; x < 20; x++) heights[y * 20 + x] = 1000 - y * 10;
+  }
+  const metrics = featureMetrics({ meta: { width: 20, height: 20, metersPerPixel: 10 }, heights }, { points: [[5, 2], [5, 12]] });
+  assert.equal(metrics.dropM, 100);
+  assert.equal(metrics.gradePct, 100);
+  assert.equal(metrics.gradeDeg, 45);
+  assert.equal(metrics.lengthM, 141);
 });

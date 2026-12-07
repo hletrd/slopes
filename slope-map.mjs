@@ -3,6 +3,8 @@
 // maps/<id>.json holds geometry in heightmap pixels and maps/<id>.png the Terrarium-encoded elevation.
 // Three.js loads only when a 3D view opens; both builds below are the same jsDelivr module, so OrbitControls
 // shares the one Three.js instance.
+import { SLOPE_SESSIONS, currentOperatingPhase } from './slope-status.mjs';
+
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/+esm';
 const ORBIT_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js/+esm';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -16,7 +18,21 @@ export const DIFFICULTY_COLORS = {
   expert: '#c62f3a', freeride: '#d9822b', extreme: '#d9822b',
 };
 const UNKNOWN_COLOR = '#7c6fd6';
-const CLOSED_COLOR = '#8f98a3';
+
+const LEVEL_TO_DIFFICULTY = [
+  [/익스트림|파크|park/i, 'freeride'],
+  [/최상/, 'expert'],
+  [/중상|상급/, 'advanced'],
+  [/중급/, 'intermediate'],
+  [/초중|초\/중/, 'novice'],
+  [/초/, 'easy'],
+];
+
+export function resolveDifficulty(run, match) {
+  if (run?.difficulty && Object.hasOwn(DIFFICULTY_COLORS, run.difficulty)) return run.difficulty;
+  const level = match?.level || '';
+  return LEVEL_TO_DIFFICULTY.find(([pattern]) => pattern.test(level))?.[1] || null;
+}
 
 // --- data -------------------------------------------------------------------------------------------------
 
@@ -49,7 +65,7 @@ export function loadMap(id, base = '') {
 }
 
 // Geometry uses pixel-edge coordinates (0..width); elevation sample i sits at the centre of pixel i (i + 0.5).
-function heightAt({ meta, heights }, x, y) {
+export function heightAt({ meta, heights }, x, y) {
   const cx = Math.min(Math.max(x - 0.5, 0), meta.width - 1);
   const cy = Math.min(Math.max(y - 0.5, 0), meta.height - 1);
   const x0 = Math.floor(cx), y0 = Math.floor(cy);
@@ -59,7 +75,7 @@ function heightAt({ meta, heights }, x, y) {
   return at(x0, y0) * (1 - fx) * (1 - fy) + at(x1, y0) * fx * (1 - fy) + at(x0, y1) * (1 - fx) * fy + at(x1, y1) * fx * fy;
 }
 
-// --- matching official status to OSM runs -----------------------------------------------------------------
+// --- matching official status to OSM runs and lifts -------------------------------------------------------
 
 const ROMAN = { 'ⅰ': '1', 'ⅱ': '2', 'ⅲ': '3', 'ⅳ': '4', 'ⅴ': '5', 'ⅵ': '6', 'ⅶ': '7', 'ⅷ': '8', 'ⅸ': '9', 'ⅹ': '10' };
 
@@ -69,7 +85,7 @@ export function normalizeName(value) {
     .replace(/\b(i{1,3}|iv|v|vi{1,3})\b/g, m => ({ i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8 })[m])
     .replace(/\([^)]*\)/g, '')
     .trim()
-    .replace(/\s*(슬로프|코스|course|slope|run)$/u, '')
+    .replace(/\s*(슬로프|코스|리프트|곤돌라|케이블카|course|slope|run|lift|gondola)$/u, '')
     .replace(/[\s\-_.·,'"]/g, '');
 }
 
@@ -86,34 +102,56 @@ function nearlyEqual(a, b) {
   return edits + (a.length - i) + (b.length - j) <= 1;
 }
 
-// Returns one entry per run: the matched official slope or null.
-export function matchRuns(meta, status, aliases = {}) {
-  if (aliases._match === false) return meta.runs.map(() => null);
-  const slopes = (status?.slopes || []).map(slope => {
-    const keys = new Set([normalizeName(slope.name), normalizeName(`${slope.group || ''}${slope.name}`)]);
-    for (const alias of [].concat(aliases[slope.name] || [])) keys.add(normalizeName(alias));
+function matchFeatures(features, officialItems, aliases = {}) {
+  const entries = (officialItems || []).map(entry => {
+    const keys = new Set([normalizeName(entry.name), normalizeName(`${entry.group || ''}${entry.name}`)]);
+    for (const alias of [].concat(aliases[entry.name] || [])) keys.add(normalizeName(alias));
     keys.delete('');
-    return { slope, keys: [...keys] };
+    return { entry, keys: [...keys] };
   });
-  return meta.runs.map(run => {
-    const names = [run.name, run.name_en, run.ref].filter(Boolean).map(normalizeName).filter(Boolean);
+  return features.map(feature => {
+    const names = [feature.name, feature.name_en, feature.ref].filter(Boolean).map(normalizeName).filter(Boolean);
     if (!names.length) return null;
     // Several official sections can share one OSM run (이스턴 상단/하단): it is open when any of them is.
-    const exact = slopes.filter(({ keys }) => keys.some(key => names.includes(key))).map(({ slope }) => slope);
+    const exact = entries.filter(({ keys }) => keys.some(key => names.includes(key))).map(({ entry }) => entry);
     if (exact.length === 1) return exact[0];
     if (exact.length > 1) {
-      // The shared start of the section names labels the run: 테크노Ⅰ/테크노Ⅱ → 테크노, 이스턴 상단/하단 → 이스턴.
       let prefix = exact[0].name;
       for (const { name } of exact) while (!name.startsWith(prefix)) prefix = prefix.slice(0, -1);
       prefix = prefix.replace(/[\sⅠ-Ⅹ\d\-(/]+$/u, '');
-      return { ...exact[0], name: exact.map(slope => slope.name).join(' / '), label: prefix.length >= 2 ? prefix : '', open: exact.some(slope => slope.open), merged: true };
+      const sessions = {};
+      for (const key of SLOPE_SESSIONS) {
+        if (exact.some(item => item.sessions && key in item.sessions)) {
+          sessions[key] = exact.some(item => item.sessions?.[key]);
+        }
+      }
+      return {
+        ...exact[0],
+        name: exact.map(item => item.name).join(' / '),
+        label: prefix.length >= 2 ? prefix : '',
+        open: exact.some(item => item.open),
+        grooming: exact.some(item => item.grooming),
+        sessions,
+        merged: true,
+      };
     }
-    const close = slopes.filter(({ keys }) => keys.some(key => names.some(name => nearlyEqual(key, name))));
-    return close.length === 1 ? close[0].slope : null;
+    const close = entries.filter(({ keys }) => keys.some(key => names.some(name => nearlyEqual(key, name))));
+    return close.length === 1 ? close[0].entry : null;
   });
 }
 
-// --- SVG ------------------------------------------------------------------------------------------------
+// Returns one entry per run: the matched official slope or null.
+export function matchRuns(meta, status, aliases = {}) {
+  if (aliases._match === false) return meta.runs.map(() => null);
+  return matchFeatures(meta.runs, status?.slopes, aliases);
+}
+
+export function matchLifts(meta, status, aliases = {}) {
+  if (aliases._match === false) return meta.lifts.map(() => null);
+  return matchFeatures(meta.lifts, status?.lifts, aliases._lifts || aliases);
+}
+
+// --- geometry & metrics -----------------------------------------------------------------------------------
 
 function pathData(points, closed) {
   return points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('') + (closed ? 'Z' : '');
@@ -123,6 +161,31 @@ function polylineLength(points) {
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
   return length;
+}
+
+function polygonCentroid(points) {
+  let sx = 0, sy = 0;
+  const count = points.length > 1 && points[0][0] === points[points.length - 1][0] && points[0][1] === points[points.length - 1][1]
+    ? points.length - 1 : points.length;
+  for (let i = 0; i < count; i++) { sx += points[i][0]; sy += points[i][1]; }
+  return count ? [sx / count, sy / count] : points[0];
+}
+
+function polygonArea(points) {
+  let sum = 0;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    sum += (points[j][0] + points[i][0]) * (points[j][1] - points[i][1]);
+  }
+  return Math.abs(sum) / 2;
+}
+
+function pointInPolygon(x, y, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i], [xj, yj] = points[j];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+  }
+  return inside;
 }
 
 function midpoint(points) {
@@ -139,6 +202,81 @@ function midpoint(points) {
   return points[0];
 }
 
+export function featureMetrics(data, feature) {
+  const points = feature?.points || [];
+  if (points.length < 2) return null;
+  const mpp = data.meta.metersPerPixel;
+  let minH = Infinity, maxH = -Infinity;
+  let lowPt = points[0], highPt = points[0];
+  for (const pt of points) {
+    const h = heightAt(data, pt[0], pt[1]);
+    if (h < minH) { minH = h; lowPt = pt; }
+    if (h > maxH) { maxH = h; highPt = pt; }
+  }
+  const horizontalM = feature.area
+    ? Math.hypot(highPt[0] - lowPt[0], highPt[1] - lowPt[1]) * mpp
+    : polylineLength(points) * mpp;
+  const dropM = Math.max(0, maxH - minH);
+  const lengthM = Math.round(Math.hypot(horizontalM, dropM));
+  const gradeDeg = horizontalM > 5 ? Math.atan2(dropM, horizontalM) * 180 / Math.PI : 0;
+  const gradePct = horizontalM > 5 ? (dropM / horizontalM) * 100 : 0;
+  return {
+    lengthM,
+    minM: Math.round(minH),
+    maxM: Math.round(maxH),
+    dropM: Math.round(dropM),
+    gradeDeg: Math.round(gradeDeg * 10) / 10,
+    gradePct: Math.round(gradePct),
+  };
+}
+
+function pointToPolylineDistance(x, y, points) {
+  let best = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(ax + t * dx - x, ay + t * dy - y);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+export function nearestFeature(meta, x, y, maxRunDistance, maxLiftDistance = maxRunDistance * 0.65) {
+  let best = null;
+  let bestDistance = Infinity;
+  // Check line runs first by exact distance.
+  meta.runs.forEach((run, index) => {
+    if (run.area) return;
+    const d = pointToPolylineDistance(x, y, run.points);
+    if (d < maxRunDistance && d < bestDistance) { bestDistance = d; best = { kind: 'run', index }; }
+  });
+  // Lifts win only when pointer is closer to the lift cable than to a run (or no run hit).
+  meta.lifts.forEach((lift, index) => {
+    const d = pointToPolylineDistance(x, y, lift.points);
+    if (d < maxLiftDistance && d < bestDistance * 0.85) { bestDistance = d; best = { kind: 'lift', index }; }
+  });
+  if (best) return best;
+  // Area polygons: pick the smallest containing polygon, or fall back to nearest polygon edge.
+  let bestArea = Infinity;
+  meta.runs.forEach((run, index) => {
+    if (!run.area || run.points.length < 3) return;
+    if (pointInPolygon(x, y, run.points)) {
+      const area = polygonArea(run.points);
+      if (area < bestArea) { bestArea = area; best = { kind: 'run', index }; }
+    }
+  });
+  if (best) return best;
+  meta.runs.forEach((run, index) => {
+    if (!run.area || run.points.length < 3) return;
+    const d = pointToPolylineDistance(x, y, run.points);
+    if (d < maxRunDistance && d < bestDistance) { bestDistance = d; best = { kind: 'run', index }; }
+  });
+  return best;
+}
+
+// --- SVG ------------------------------------------------------------------------------------------------
+
 // The official name wins in Korean, since OSM often names Korean runs in English ("Alpha" for 알파).
 function runLabel(run, language, match) {
   if (language === 'en') return run.name_en || (/[a-z]/i.test(run.name || '') ? run.name : '') || match?.name || run.name || '';
@@ -146,55 +284,69 @@ function runLabel(run, language, match) {
   return match?.name || run.name || run.name_en || '';
 }
 
+function liftLabel(lift, language, match) {
+  if (language === 'en') return lift.name_en || (/[a-z]/i.test(lift.name || '') ? lift.name : '') || match?.name || lift.name || '';
+  return match?.name || lift.name || lift.name_en || '';
+}
+
 // Builds the map as an SVG string in heightmap pixel units. `matches` comes from matchRuns.
 // `size` sets the intrinsic pixel size, so the SVG rasterizes sharply when drawn into a large texture.
 // Widths are in metres (divided by the grid's metres per pixel), so every zoom level draws runs alike.
 // Open runs are bold; closed runs keep their difficulty colour but fade and dash.
 // `labelAngle` (degrees, clockwise) turns labels to read upright from a camera that is not north-up.
-export function buildSvg(meta, matches, { language = 'ko', labels = true, size = [meta.width, meta.height], labelAngle = 0, osmNames = true } = {}) {
+export function buildSvg(meta, matches, { language = 'ko', labels = true, size = [meta.width, meta.height], labelAngle = 0, osmNames = true, liftMatches = [] } = {}) {
   const m = metres => metres / meta.metersPerPixel;
   const parts = [`<svg xmlns="${SVG_NS}" viewBox="0 0 ${meta.width} ${meta.height}" width="${size[0]}" height="${size[1]}">`];
-  const color = run => (Object.hasOwn(DIFFICULTY_COLORS, run.difficulty) ? DIFFICULTY_COLORS[run.difficulty] : UNKNOWN_COLOR);
+  const color = (run, match) => {
+    const diff = resolveDifficulty(run, match);
+    return diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;
+  };
   const state = match => (match ? (match.open ? 'open' : 'closed') : 'unknown');
 
   meta.runs.forEach((run, i) => {
-    if (!run.area) return;
-    const closed = state(matches[i]) === 'closed';
-    parts.push(`<path d="${pathData(run.points, true)}" fill="${color(run)}" fill-opacity="${closed ? 0.1 : 0.25}" stroke="${color(run)}" stroke-opacity="${closed ? 0.35 : 0.7}" stroke-width="${m(6)}"/>`);
+    if (!run.area || run.points.length < 3) return;
+    const s = state(matches[i]);
+    const c = color(run, matches[i]);
+    const closed = s === 'closed';
+    parts.push(`<path d="${pathData(run.points, true)}" fill="${c}" fill-opacity="${closed ? 0.14 : 0.36}" stroke="#fff" stroke-opacity="${closed ? 0.3 : 0.85}" stroke-width="${m(10)}" stroke-linejoin="round"/>`);
+    parts.push(`<path d="${pathData(run.points, true)}" fill="none" stroke="${c}" stroke-opacity="${closed ? 0.45 : 0.9}" stroke-width="${m(6)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(32)} ${m(22)}"` : ''}/>`);
   });
-  const lines = meta.runs.map((run, i) => ({ run, state: state(matches[i]) })).filter(({ run }) => !run.area);
+  const lines = meta.runs.map((run, i) => ({ run, match: matches[i], state: state(matches[i]) })).filter(({ run }) => !run.area);
   // Closed runs first so open ones draw on top where they share a trail.
   lines.sort((a, b) => (a.state === 'closed') - (b.state === 'closed')).reverse();
-  for (const { run, state: s } of lines) {
+  for (const { run, match, state: s } of lines) {
     const width = { open: 26, unknown: 20, closed: 14 }[s];
+    const c = color(run, match);
     parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${s === 'closed' ? 0.5 : 0.9}" stroke-width="${m(width + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
-    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color(run)}" stroke-opacity="${s === 'closed' ? 0.55 : 1}" stroke-width="${m(width)}" stroke-linecap="round" stroke-linejoin="round"${s === 'closed' ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${c}" stroke-opacity="${s === 'closed' ? 0.55 : 1}" stroke-width="${m(width)}" stroke-linecap="round" stroke-linejoin="round"${s === 'closed' ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
   }
-  for (const lift of meta.lifts) {
-    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="${m(16)}"/>`);
-    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#202124" stroke-width="${m(7)}" stroke-dasharray="${m(30)} ${m(14)}"/>`);
+  meta.lifts.forEach((lift, i) => {
+    const closed = liftMatches[i] && !liftMatches[i].open;
+    const opacity = closed ? '0.45' : '1';
+    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#fff" stroke-opacity="${closed ? 0.4 : 0.8}" stroke-width="${m(16)}"/>`);
+    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#202124" stroke-opacity="${opacity}" stroke-width="${m(7)}" stroke-dasharray="${m(30)} ${m(14)}"/>`);
     for (const [x, y] of [lift.points[0], lift.points[lift.points.length - 1]]) {
-      parts.push(`<circle cx="${x}" cy="${y}" r="${m(14)}" fill="#202124" stroke="#fff" stroke-width="${m(5)}"/>`);
+      parts.push(`<circle cx="${x}" cy="${y}" r="${m(14)}" fill="#202124" fill-opacity="${opacity}" stroke="#fff" stroke-opacity="${opacity}" stroke-width="${m(5)}"/>`);
     }
-  }
+  });
   if (labels) {
-    // One label per name on its longest way; longer runs claim space first and overlapping labels are dropped.
+    // One label per name on its largest feature; longer/larger runs claim space first and overlapping labels drop.
     const longest = new Map();
     meta.runs.forEach((run, i) => {
+      if (run.area && run.points.length < 3) return;
       const label = osmNames ? runLabel(run, language, matches[i]) : matches[i]?.name;
-      if (!label || run.area) return;
-      const length = polylineLength(run.points);
-      if (!longest.has(label) || longest.get(label).length < length) longest.set(label, { run, length, match: matches[i] });
+      if (!label) return;
+      const weight = run.area ? Math.sqrt(polygonArea(run.points)) : polylineLength(run.points);
+      if (!longest.has(label) || longest.get(label).weight < weight) longest.set(label, { run, weight, match: matches[i] });
     });
     // Text height scales with the resort so small ski areas do not drown in labels.
     const extent = Math.max(meta.width, meta.height) * meta.metersPerPixel;
     const font = m(Math.min(65, Math.max(30, extent / 55)));
     const placed = [];
-    for (const [label, { run, match }] of [...longest].sort((a, b) => b[1].length - a[1].length)) {
-      const [x, y] = midpoint(run.points);
+    for (const [label, { run, match }] of [...longest].sort((a, b) => b[1].weight - a[1].weight)) {
+      const [x, y] = run.area ? polygonCentroid(run.points) : midpoint(run.points);
       const width = [...label].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.62), 0) * font;
       const angle = labelAngle * Math.PI / 180;
-      // Bounding box of the label rectangle after rotation about the run's midpoint.
       const corners = [[-width / 2, -font * 1.6], [width / 2, -font * 1.6], [width / 2, -font * 0.4], [-width / 2, -font * 0.4]]
         .map(([dx, dy]) => [x + dx * Math.cos(angle) - dy * Math.sin(angle), y + dx * Math.sin(angle) + dy * Math.cos(angle)]);
       const box = [Math.min(...corners.map(c => c[0])), Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[0])), Math.max(...corners.map(c => c[1]))];
@@ -278,21 +430,6 @@ function webglAvailable() {
   return webglSupport;
 }
 
-function nearestRun(meta, x, y, maxDistance) {
-  let best = -1, bestDistance = maxDistance;
-  meta.runs.forEach((run, index) => {
-    const points = run.points;
-    for (let i = 1; i < points.length; i++) {
-      const [ax, ay] = points[i - 1], [bx, by] = points[i];
-      const dx = bx - ax, dy = by - ay;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-      const d = Math.hypot(ax + t * dx - x, ay + t * dy - y);
-      if (d < bestDistance) { bestDistance = d; best = index; }
-    }
-  });
-  return best;
-}
-
 // Mounts the viewer in `container`, which it owns: destroy() empties it. Options: id, status (this resort's
 // slope-status entry), aliases, language, dark, text (localized strings), base (URL prefix for maps/) and signal
 // (an AbortSignal that tears the viewer down, even while it is still loading).
@@ -306,8 +443,10 @@ export async function mountSlopeMap(container, options) {
   let destroyed = false;
   let view = null;
   let ticket = 0;
-  // Bumped whenever status or theme changes, so a view that was built from older state refreshes once mounted.
   let version = 0;
+  let selected = null;
+  let hovered = null;
+
   const teardown = () => {
     if (destroyed) return;
     destroyed = true;
@@ -330,16 +469,70 @@ export async function mountSlopeMap(container, options) {
   const tooltip = document.createElement('div');
   tooltip.className = 'slope-map-tooltip';
   tooltip.hidden = true;
+  const infoCard = document.createElement('div');
+  infoCard.className = 'slope-map-info';
+  infoCard.hidden = true;
   const legend = document.createElement('div');
   legend.className = 'slope-map-legend';
   const credit = document.createElement('div');
   credit.className = 'slope-map-credit';
   credit.textContent = meta.attribution;
-  container.replaceChildren(stage, toolbar, tooltip, legend, credit);
+  container.replaceChildren(stage, toolbar, tooltip, infoCard, legend, credit);
 
   const can3d = webglAvailable();
   let mode = can3d ? '3d' : '2d';
   let matches = matchRuns(meta, status, aliases);
+  let liftMatches = matchLifts(meta, status, aliases);
+
+  const difficultyLabel = diff => ({
+    novice: text.easy || '초급',
+    easy: text.easy || '초급',
+    intermediate: text.intermediate || '중급',
+    advanced: text.advanced || '상급',
+    expert: text.expert || '최상급',
+    freeride: text.expert || '파크',
+    extreme: text.expert || '최상급',
+  })[diff] || '';
+
+  function describeFeature(hit) {
+    if (!hit) return null;
+    const phase = currentOperatingPhase(status);
+    const inGrooming = phase?.kind === 'grooming';
+    if (hit.kind === 'lift') {
+      const lift = meta.lifts[hit.index];
+      const match = liftMatches[hit.index];
+      const name = liftLabel(lift, language, match) || text.unnamedLift || '리프트';
+      const liftType = text.liftTypes?.[lift.type] || lift.type || '';
+      const stateKind = match ? (match.open ? (inGrooming ? 'grooming' : 'open') : 'closed') : null;
+      return { kind: 'lift', feature: lift, match, name, badge: liftType, color: '#202124', stateKind, metrics: featureMetrics(data, lift) };
+    }
+    const run = meta.runs[hit.index];
+    const match = matches[hit.index];
+    const name = (match?.merged ? match.name : osmNames ? runLabel(run, language, match) : match?.name) || text.unnamed || '이름 없는 코스';
+    const diff = resolveDifficulty(run, match);
+    const badge = language === 'en' ? (difficultyLabel(diff) || match?.level || '') : (match?.level || difficultyLabel(diff));
+    const color = diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;
+    const isGrooming = Boolean(match?.grooming || (inGrooming && match?.open));
+    const stateKind = match ? (isGrooming ? 'grooming' : match.open ? 'open' : 'closed') : null;
+    return { kind: 'run', feature: run, match, name, badge, color, stateKind, metrics: featureMetrics(data, run) };
+  }
+
+  function stateLabel(stateKind) {
+    if (stateKind === 'grooming') return text.grooming || '정설 중';
+    if (stateKind === 'open') return text.open || '운영 중';
+    if (stateKind === 'closed') return text.closed || '미운영';
+    return '';
+  }
+
+  function formatSessionsText(match) {
+    if (!match?.sessions) return '';
+    const hours = status?.hours || {};
+    const names = text.sessions || { dawn: '새벽', day: '주간', night: '야간', late: '심야' };
+    return SLOPE_SESSIONS.filter(key => match.sessions[key]).map(key => {
+      const label = names[key] || key;
+      return hours[key] ? `${label} ${hours[key]}` : label;
+    }).join(' · ');
+  }
 
   function renderLegend() {
     const items = [['easy', text.easy || '초급'], ['intermediate', text.intermediate || '중급'], ['advanced', text.advanced || '상급'], ['expert', text.expert || '최상급']];
@@ -359,17 +552,86 @@ export async function mountSlopeMap(container, options) {
     }
   }
 
-  function showTooltip(index, clientX, clientY) {
-    if (index < 0) { tooltip.hidden = true; return; }
-    const run = meta.runs[index];
-    const match = matches[index];
-    const label = (match?.merged ? match.name : osmNames ? runLabel(run, language, match) : match?.name) || text.unnamed || '이름 없는 코스';
-    const state = match ? (match.open ? text.open || '운영 중' : text.closed || '미운영') : '';
-    tooltip.textContent = state ? `${label} · ${state}` : label;
+  function sameHit(a, b) {
+    return a?.kind === b?.kind && a?.index === b?.index;
+  }
+
+  function showHover(hit, clientX, clientY) {
+    const changed = !sameHit(hovered, hit);
+    hovered = hit;
+    if (changed) view?.setHighlight?.(selected || hovered);
+    if (!hit) { tooltip.hidden = true; return; }
+    const info = describeFeature(hit);
+    const parts = [info.name];
+    if (info.badge) parts.push(info.badge);
+    const st = stateLabel(info.stateKind);
+    if (st) parts.push(st);
+    if (info.metrics?.lengthM) parts.push(`${info.metrics.lengthM.toLocaleString()}m`);
+    tooltip.textContent = parts.join(' · ');
     const box = container.getBoundingClientRect();
-    tooltip.style.left = `${Math.min(Math.max(clientX - box.left, 60), box.width - 60)}px`;
+    tooltip.style.left = `${Math.min(Math.max(clientX - box.left, 80), box.width - 80)}px`;
     tooltip.style.top = `${Math.max(clientY - box.top - 36, 4)}px`;
     tooltip.hidden = false;
+  }
+
+  function showInfo(hit) {
+    selected = hit;
+    view?.setHighlight?.(selected || hovered);
+    if (!hit) { infoCard.hidden = true; infoCard.replaceChildren(); return; }
+    const info = describeFeature(hit);
+    tooltip.hidden = true;
+
+    const head = document.createElement('div');
+    head.className = 'slope-map-info-head';
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'slope-map-info-title-wrap';
+    const swatch = document.createElement('span');
+    swatch.className = 'slope-map-info-swatch';
+    swatch.style.backgroundColor = info.color;
+    const title = document.createElement('strong');
+    title.className = 'slope-map-info-name';
+    title.textContent = info.name;
+    titleWrap.append(swatch, title);
+    if (info.badge) {
+      const badge = document.createElement('span');
+      badge.className = 'slope-map-info-badge';
+      badge.textContent = info.badge;
+      titleWrap.append(badge);
+    }
+    if (info.stateKind) {
+      const st = document.createElement('span');
+      st.className = `slope-map-info-state is-${info.stateKind}`;
+      st.textContent = stateLabel(info.stateKind);
+      titleWrap.append(st);
+    }
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'slope-map-info-close';
+    close.setAttribute('aria-label', 'Close');
+    close.textContent = '×';
+    close.addEventListener('click', () => showInfo(null));
+    head.append(titleWrap, close);
+
+    const rows = [];
+    const sessions = formatSessionsText(info.match);
+    if (sessions) rows.push(sessions);
+    if (info.metrics) {
+      const { lengthM, minM, maxM, dropM, gradeDeg, gradePct } = info.metrics;
+      const stats = [];
+      if (lengthM > 0) stats.push(`${text.length || '길이'} ${lengthM.toLocaleString()}m`);
+      if (dropM > 0) stats.push(`${text.drop || '표고차'} ${dropM}m (${minM}~${maxM}m)`);
+      if (info.kind === 'run' && gradeDeg > 0) stats.push(`${text.grade || '평균 경사'} ${gradeDeg}° (${gradePct}%)`);
+      if (stats.length) rows.push(stats.join(' · '));
+    }
+    if (info.match?.note) rows.push(info.match.note);
+
+    infoCard.replaceChildren(head, ...rows.map(line => {
+      const p = document.createElement('div');
+      p.className = 'slope-map-info-line';
+      p.textContent = line;
+      return p;
+    }));
+    infoCard.hidden = false;
   }
 
   // The 3D texture spans the mesh, whose vertices sit at pixel centres (0.5 .. width - 0.5). Relief is computed
@@ -383,7 +645,7 @@ export async function mountSlopeMap(container, options) {
     context.imageSmoothingQuality = 'high';
     const [x, y, w, h] = [-0.5 * scale, -0.5 * scale, meta.width * scale, meta.height * scale];
     context.drawImage(reliefCanvas(data, 2, dark), x, y, w, h);
-    const overlay = await svgImage(buildSvg(meta, matches, { language, size: [Math.round(w), Math.round(h)], labelAngle, osmNames }));
+    const overlay = await svgImage(buildSvg(meta, matches, { language, size: [Math.round(w), Math.round(h)], labelAngle, osmNames, liftMatches }));
     context.drawImage(overlay, x, y, w, h);
     return canvas;
   }
@@ -393,23 +655,57 @@ export async function mountSlopeMap(container, options) {
     relief.className = 'slope-map-relief';
     const wrapper = document.createElement('div');
     wrapper.className = 'slope-map-2d';
-    wrapper.innerHTML = buildSvg(meta, matches, { language, osmNames });
+    wrapper.innerHTML = buildSvg(meta, matches, { language, osmNames, liftMatches });
     wrapper.prepend(relief);
     const svg = wrapper.querySelector('svg');
     svg.removeAttribute('width');
     svg.removeAttribute('height');
-    wrapper.addEventListener('click', event => {
+
+    const highlight = document.createElementNS(SVG_NS, 'path');
+    highlight.setAttribute('class', 'slope-map-highlight');
+    highlight.setAttribute('fill', 'none');
+    highlight.setAttribute('stroke', '#ffd43b');
+    highlight.setAttribute('stroke-linecap', 'round');
+    highlight.setAttribute('stroke-linejoin', 'round');
+    highlight.setAttribute('stroke-width', String(36 / meta.metersPerPixel));
+    highlight.style.display = 'none';
+    svg.appendChild(highlight);
+
+    const setHighlight = hit => {
+      if (!hit) { highlight.style.display = 'none'; return; }
+      const feat = hit.kind === 'lift' ? meta.lifts[hit.index] : meta.runs[hit.index];
+      if (!feat?.points?.length) { highlight.style.display = 'none'; return; }
+      highlight.setAttribute('d', pathData(feat.points, Boolean(feat.area)));
+      highlight.setAttribute('fill', feat.area ? 'rgba(255, 212, 59, 0.28)' : 'none');
+      highlight.style.display = '';
+    };
+
+    const hitAt = event => {
       const box = svg.getBoundingClientRect();
       const x = (event.clientX - box.left) / box.width * meta.width;
       const y = (event.clientY - box.top) / box.height * meta.height;
-      showTooltip(nearestRun(meta, x, y, 45 / meta.metersPerPixel), event.clientX, event.clientY);
+      return nearestFeature(meta, x, y, 45 / meta.metersPerPixel);
+    };
+
+    wrapper.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      const hit = hitAt(event);
+      wrapper.style.cursor = hit ? 'pointer' : '';
+      showHover(hit, event.clientX, event.clientY);
     });
+    wrapper.addEventListener('pointerleave', () => {
+      wrapper.style.cursor = '';
+      showHover(null, 0, 0);
+    });
+    wrapper.addEventListener('click', event => {
+      const hit = hitAt(event);
+      showInfo(sameHit(selected, hit) ? null : hit);
+    });
+
     stage.replaceChildren(wrapper);
-    // The stage takes the resort's shape (within its usual height), so wide resorts leave no empty band on phones.
     stage.style.height = 'auto';
     stage.style.aspectRatio = `${meta.width} / ${meta.height}`;
     stage.style.maxHeight = 'min(70vh, 640px)';
-    // Fit the whole resort in the stage without stretching the relief.
     const fit = () => {
       const scale = Math.min(stage.clientWidth / meta.width, stage.clientHeight / meta.height);
       wrapper.style.width = `${Math.floor(meta.width * scale)}px`;
@@ -418,10 +714,11 @@ export async function mountSlopeMap(container, options) {
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
     fit();
+    setHighlight(selected || hovered);
     let disposed = false;
     return {
+      setHighlight,
       async refresh() {
-        // A fresh 2D view replaces this one; the caller keeps the returned view.
         if (disposed) return null;
         this.destroy();
         return show2d();
@@ -440,7 +737,6 @@ export async function mountSlopeMap(container, options) {
     const [THREE, { OrbitControls }] = await Promise.all([import(THREE_URL), import(ORBIT_URL)]);
     if (!isCurrent()) return null;
 
-    // The default camera stands below the lowest run looking uphill; texture labels face that camera.
     let lowest = null, highest = null;
     for (const run of meta.runs) {
       for (const [x, y] of run.points) {
@@ -469,7 +765,6 @@ export async function mountSlopeMap(container, options) {
       scene.background = new THREE.Color(dark ? '#1b2230' : '#cfe3f3');
       scene.fog = new THREE.Fog(scene.background, Math.max(width, depth) * 1.6, Math.max(width, depth) * 4);
 
-      // Row 0 of the heightmap is the northern edge; rotating the plane puts it at -z.
       const geometry = new THREE.PlaneGeometry(width, depth, meta.width - 1, meta.height - 1);
       geometry.rotateX(-Math.PI / 2);
       const position = geometry.attributes.position;
@@ -490,7 +785,6 @@ export async function mountSlopeMap(container, options) {
       sun.position.set(-width, Math.max(width, depth), -depth);
       scene.add(sun);
 
-      // Lifts hang above the snow as straight cables between their stations.
       const toWorld = (x, y, lift = 0) => new THREE.Vector3(
         (x - meta.width / 2) * mpp,
         (heightAt(data, x, y) - low) * EXAGGERATION + lift,
@@ -504,25 +798,26 @@ export async function mountSlopeMap(container, options) {
       }
       scene.add(lifts);
 
-      // Start below the lowest run, looking uphill across the resort.
-      const target = new THREE.Vector3(0, (high - low) * EXAGGERATION * 0.45, 0);
+      const highlightMaterial = new THREE.LineBasicMaterial({ color: '#ffd43b' });
+      let highlightLine = null;
+
+      const defaultTarget = new THREE.Vector3(0, (high - low) * EXAGGERATION * 0.45, 0);
       const downhill = new THREE.Vector3(lowest.x - highest.x, 0, lowest.y - highest.y);
       if (downhill.lengthSq() < 1e-6) downhill.set(0, 0, 1);
       downhill.normalize();
       const reach = Math.max(width, depth);
+      const defaultPos = defaultTarget.clone().addScaledVector(downhill, reach * 0.8).add(new THREE.Vector3(0, reach * 0.5, 0));
       const camera = new THREE.PerspectiveCamera(42, 1, 10, reach * 10);
-      camera.position.copy(target).addScaledVector(downhill, reach * 0.8).add(new THREE.Vector3(0, reach * 0.5, 0));
+      camera.position.copy(defaultPos);
 
       const controls = new OrbitControls(camera, renderer.domElement);
-      controls.target.copy(target);
+      controls.target.copy(defaultTarget);
       controls.enableDamping = true;
       controls.maxPolarAngle = Math.PI * 0.47;
       controls.minDistance = reach * 0.12;
       controls.maxDistance = reach * 2.6;
       controls.update();
 
-      // One frame is scheduled at a time. update() announces camera moves through 'change', which asks for the
-      // next frame while damping continues, so the loop stops by itself once the camera settles.
       let frame = 0;
       let visible = true;
       let disposed = false;
@@ -534,6 +829,24 @@ export async function mountSlopeMap(container, options) {
         renderer.render(scene, camera);
       }
       controls.addEventListener('change', requestRender);
+
+      const setHighlight = hit => {
+        if (highlightLine) {
+          scene.remove(highlightLine);
+          highlightLine.geometry.dispose();
+          highlightLine = null;
+        }
+        if (hit) {
+          const feat = hit.kind === 'lift' ? meta.lifts[hit.index] : meta.runs[hit.index];
+          if (feat?.points?.length >= 2) {
+            const clearance = hit.kind === 'lift' ? LIFT_CLEARANCE + 4 : 8;
+            const pts = feat.points.map(([x, y]) => toWorld(x, y, clearance));
+            highlightLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), highlightMaterial);
+            scene.add(highlightLine);
+          }
+        }
+        requestRender();
+      };
 
       stage.replaceChildren(renderer.domElement);
       const resize = () => {
@@ -552,26 +865,59 @@ export async function mountSlopeMap(container, options) {
       });
       visibility.observe(stage);
       resize();
+      setHighlight(selected || hovered);
 
-      // A tap (not a drag) names the run under the finger.
       const raycaster = new THREE.Raycaster();
+      const pickAt = (clientX, clientY) => {
+        const box = renderer.domElement.getBoundingClientRect();
+        raycaster.setFromCamera(new THREE.Vector2((clientX - box.left) / box.width * 2 - 1, -(clientY - box.top) / box.height * 2 + 1), camera);
+        const hit = raycaster.intersectObject(terrainMesh)[0];
+        if (!hit) return null;
+        return nearestFeature(meta, hit.point.x / mpp + meta.width / 2, hit.point.z / mpp + meta.height / 2, 42 / mpp);
+      };
+
       let down = null;
-      renderer.domElement.addEventListener('pointerdown', event => { down = [event.clientX, event.clientY]; });
+      let dragging = false;
+      let hoverRaf = 0;
+      let pendingHover = null;
+      renderer.domElement.addEventListener('pointerdown', event => { down = [event.clientX, event.clientY]; dragging = true; });
+      renderer.domElement.addEventListener('pointermove', event => {
+        if (dragging || event.pointerType === 'touch') return;
+        pendingHover = [event.clientX, event.clientY];
+        if (hoverRaf) return;
+        hoverRaf = requestAnimationFrame(() => {
+          hoverRaf = 0;
+          if (disposed || !pendingHover) return;
+          const [cx, cy] = pendingHover;
+          const hit = pickAt(cx, cy);
+          renderer.domElement.style.cursor = hit ? 'pointer' : '';
+          showHover(hit, cx, cy);
+        });
+      });
+      renderer.domElement.addEventListener('pointerleave', () => {
+        pendingHover = null;
+        renderer.domElement.style.cursor = '';
+        showHover(null, 0, 0);
+      });
       renderer.domElement.addEventListener('pointerup', event => {
+        dragging = false;
         if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6) { down = null; return; }
         down = null;
-        const box = renderer.domElement.getBoundingClientRect();
-        raycaster.setFromCamera(new THREE.Vector2((event.clientX - box.left) / box.width * 2 - 1, -(event.clientY - box.top) / box.height * 2 + 1), camera);
-        const hit = raycaster.intersectObject(terrainMesh)[0];
-        if (!hit) { tooltip.hidden = true; return; }
-        showTooltip(nearestRun(meta, hit.point.x / mpp + meta.width / 2, hit.point.z / mpp + meta.height / 2, 40 / mpp), event.clientX, event.clientY);
+        const hit = pickAt(event.clientX, event.clientY);
+        showInfo(sameHit(selected, hit) ? null : hit);
       });
       controls.addEventListener('start', () => { tooltip.hidden = true; });
 
       let refreshes = 0;
       return {
+        setHighlight,
+        resetView() {
+          camera.position.copy(defaultPos);
+          controls.target.copy(defaultTarget);
+          controls.update();
+          requestRender();
+        },
         async refresh() {
-          // Overlapping refreshes (a quick theme toggle) keep only the newest texture.
           const mine = ++refreshes;
           const canvas = await texture(textureSide, labelAngle);
           if (disposed || mine !== refreshes) return null;
@@ -588,9 +934,12 @@ export async function mountSlopeMap(container, options) {
           if (disposed) return;
           disposed = true;
           cancelAnimationFrame(frame);
+          cancelAnimationFrame(hoverRaf);
           resizeObserver.disconnect();
           visibility.disconnect();
           controls.dispose();
+          if (highlightLine) highlightLine.geometry.dispose();
+          highlightMaterial.dispose();
           geometry.dispose();
           material.map.dispose();
           material.dispose();
@@ -608,11 +957,12 @@ export async function mountSlopeMap(container, options) {
     }
   }
 
+  let resetButton = null;
   function syncButtons() {
     for (const button of toolbar.querySelectorAll('button[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    if (resetButton) resetButton.hidden = mode !== '3d';
   }
 
-  // Each switch takes a ticket; a view that finishes loading after a newer switch (or teardown) is discarded.
   async function setMode(next) {
     const mine = ++ticket;
     const isCurrent = () => !destroyed && mine === ticket;
@@ -653,6 +1003,14 @@ export async function mountSlopeMap(container, options) {
     button.addEventListener('click', () => { if (mode !== key) setMode(key); });
     toolbar.append(button);
   }
+  resetButton = document.createElement('button');
+  resetButton.type = 'button';
+  resetButton.title = text.resetView || '시점 초기화';
+  resetButton.setAttribute('aria-label', resetButton.title);
+  resetButton.innerHTML = '<i class="bi bi-arrow-counterclockwise"></i>';
+  resetButton.addEventListener('click', () => view?.resetView?.());
+  toolbar.append(resetButton);
+
   if (container.requestFullscreen) {
     const full = document.createElement('button');
     full.type = 'button';
@@ -676,10 +1034,18 @@ export async function mountSlopeMap(container, options) {
       if (destroyed) return;
       status = next;
       const updated = matchRuns(meta, status, aliases);
-      if (updated.every((match, i) => match?.open === matches[i]?.open && match?.name === matches[i]?.name)) return;
+      const updatedLifts = matchLifts(meta, status, aliases);
+      const runsUnchanged = updated.every((match, i) => match?.open === matches[i]?.open && match?.name === matches[i]?.name && match?.grooming === matches[i]?.grooming);
+      const liftsUnchanged = updatedLifts.every((match, i) => match?.open === liftMatches[i]?.open && match?.name === liftMatches[i]?.name);
+      if (runsUnchanged && liftsUnchanged) {
+        if (selected) showInfo(selected);
+        return;
+      }
       matches = updated;
+      liftMatches = updatedLifts;
       version++;
       renderLegend();
+      if (selected) showInfo(selected);
       await refreshView();
     },
     async setDark(next) {
