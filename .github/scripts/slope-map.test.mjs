@@ -21,6 +21,8 @@ test('names normalize across spacing, brackets and roman numerals', () => {
   assert.equal(normalizeName('Rainbow IV'), 'rainbow4');
   assert.equal(normalizeName('레인보우 파라다이스'), normalizeName('레인보우파라다이스'));
   assert.equal(normalizeName('도도(강습전용)'), '도도');
+  assert.equal(normalizeName('곤돌라'), '곤돌라');
+  assert.equal(normalizeName('마운틴 곤돌라'), '마운틴');
 });
 
 test('official slopes match runs exactly, by one-letter spelling slips, and by alias', () => {

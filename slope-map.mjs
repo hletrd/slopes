@@ -80,13 +80,13 @@ export function heightAt({ meta, heights }, x, y) {
 const ROMAN = { 'ⅰ': '1', 'ⅱ': '2', 'ⅲ': '3', 'ⅳ': '4', 'ⅴ': '5', 'ⅵ': '6', 'ⅶ': '7', 'ⅷ': '8', 'ⅸ': '9', 'ⅹ': '10' };
 
 export function normalizeName(value) {
-  return String(value || '').toLowerCase()
+  const base = String(value || '').toLowerCase()
     .replace(/[ⅰ-ⅹ]/g, c => ROMAN[c])
     .replace(/\b(i{1,3}|iv|v|vi{1,3})\b/g, m => ({ i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8 })[m])
     .replace(/\([^)]*\)/g, '')
-    .trim()
-    .replace(/\s*(슬로프|코스|리프트|곤돌라|케이블카|course|slope|run|lift|gondola)$/u, '')
-    .replace(/[\s\-_.·,'"]/g, '');
+    .trim();
+  const stripped = base.replace(/\s*(슬로프|코스|리프트|곤돌라|케이블카|course|slope|run|lift|gondola)$/u, '');
+  return (stripped || base).replace(/[\s\-_.·,'"]/g, '');
 }
 
 function nearlyEqual(a, b) {
