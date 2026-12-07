@@ -153,7 +153,10 @@
       }
     ],
     "name": "지산 포레스트 리조트",
-    "status": "https://www.jisanresort.co.kr/w/ski/slopes/info.asp"
+    "status": "https://www.jisanresort.co.kr/w/ski/slopes/info.asp",
+    "passes": [
+      "X6"
+    ]
   },
   {
     "coordinates": [
@@ -223,7 +226,10 @@
       }
     ],
     "name": "엘리시안 강촌",
-    "status": "https://www.elysian.co.kr/about-gangchon/ski"
+    "status": "https://www.elysian.co.kr/about-gangchon/ski",
+    "passes": [
+      "X6"
+    ]
   },
   {
     "coordinates": [
@@ -472,7 +478,10 @@
       }
     ],
     "name": "웰리힐리파크",
-    "status": "https://m.wellihillipark.com/snowpark/schedule/open-slope"
+    "status": "https://m.wellihillipark.com/snowpark/schedule/open-slope",
+    "passes": [
+      "X6"
+    ]
   },
   {
     "coordinates": [
@@ -583,7 +592,10 @@
       }
     ],
     "name": "알펜시아 리조트",
-    "status": "https://m.alpensia.com/ski/slope-now.do?lang=ko"
+    "status": "https://m.alpensia.com/ski/slope-now.do?lang=ko",
+    "passes": [
+      "X6"
+    ]
   },
   {
     "coordinates": [
@@ -694,7 +706,10 @@
       }
     ],
     "name": "모나 용평",
-    "status": "https://www.yongpyong.co.kr/kor/skiNboard/slope/openStatusBoard.do"
+    "status": "https://www.yongpyong.co.kr/kor/skiNboard/slope/openStatusBoard.do",
+    "passes": [
+      "X6"
+    ]
   },
   {
     "coordinates": [
@@ -824,7 +839,10 @@
       }
     ],
     "name": "하이원 리조트",
-    "status": "https://www.high1.com/ski/slopeView.do?key=748&mode=p"
+    "status": "https://www.high1.com/ski/slopeView.do?key=748&mode=p",
+    "passes": [
+      "X6"
+    ]
   },
   {
     "coordinates": [
@@ -1083,10 +1101,10 @@
         "name": "정상"
       }
     ],
-    "fetch_weather": false,
     "hide_preview": true,
     "id": "masikryong",
-    "name": "마식령 스키장"
+    "name": "마식령 스키장",
+    "is_north_korea": true
   },
   {
     "coordinates": [
@@ -1096,10 +1114,59 @@
         "name": "스키하우스"
       }
     ],
-    "fetch_weather": false,
     "hide_preview": true,
     "id": "yangdok",
-    "name": "양덕온천문화휴양지"
+    "name": "양덕온천문화휴양지",
+    "is_north_korea": true
+  },
+  {
+    "coordinates": [
+      {
+        "latitude": 41.8034,
+        "longitude": 128.3076,
+        "name": "스키하우스"
+      },
+      {
+        "latitude": 41.8085,
+        "longitude": 128.2901,
+        "name": "정상"
+      }
+    ],
+    "hide_preview": true,
+    "id": "begaebong",
+    "is_north_korea": true,
+    "name": "베개봉 스키장"
+  },
+  {
+    "coordinates": [
+      {
+        "latitude": 41.8371,
+        "longitude": 128.4494,
+        "name": "스키하우스"
+      },
+      {
+        "latitude": 41.8308,
+        "longitude": 128.4396,
+        "name": "정상"
+      }
+    ],
+    "hide_preview": true,
+    "id": "bukpotaesan",
+    "is_north_korea": true,
+    "name": "북포태산 스키장"
+  },
+  {
+    "coordinates": [
+      {
+        "latitude": 41.8212,
+        "longitude": 128.309,
+        "name": "스키하우스"
+      }
+    ],
+    "hide_preview": true,
+    "id": "samjiyon",
+    "is_north_korea": true,
+    "name": "삼지연 스키장"
   },
   {
     "id": "hokkaido",

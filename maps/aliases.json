@@ -12,6 +12,21 @@
       "477491143": { "name": "에코", "name_en": "Eco" }
     }
   },
+  "begaebong": {
+    "_ways": {
+      "202491785": { "name": "베개봉 슬로프", "name_en": "Begaebong Slope", "difficulty": "intermediate" },
+      "202491787": { "name": "베개봉 리프트", "name_en": "Begaebong Lift" }
+    }
+  },
+  "bukpotaesan": {
+    "_ways": {
+      "1314286324": { "name": "북포태산 슬로프 1", "name_en": "Bukpotaesan Slope 1", "difficulty": "intermediate" },
+      "1314286346": { "name": "북포태산 슬로프 2", "name_en": "Bukpotaesan Slope 2", "difficulty": "intermediate" },
+      "1314286347": { "name": "북포태산 슬로프 3", "name_en": "Bukpotaesan Slope 3", "difficulty": "easy" },
+      "1328217746": { "name": "북포태산 리프트 1", "name_en": "Bukpotaesan Lift 1" },
+      "1328217747": { "name": "북포태산 리프트 2", "name_en": "Bukpotaesan Lift 2" }
+    }
+  },
   "elysian": {
     "팬더": ["Panda", "Penda"],
     "래빗": "Rabbit",
