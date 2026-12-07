@@ -2988,6 +2988,50 @@ body.light-mode .location-name.clickable:hover {
   vertical-align: middle;
 }
 
+.resort-title-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.resort-title-link i {
+  font-size: 0.7em;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.resort-title-link:hover,
+.resort-title-link:focus-visible {
+  color: #6ea8fe;
+  text-decoration: none;
+}
+
+.resort-title-link:hover i,
+.resort-title-link:focus-visible i {
+  opacity: 1;
+}
+
+a.resort-label {
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+a.resort-label:hover,
+a.resort-label:focus-visible {
+  color: #6ea8fe;
+  text-decoration: underline;
+}
+
+body.light-mode .resort-title-link:hover,
+body.light-mode .resort-title-link:focus-visible,
+body.light-mode a.resort-label:hover,
+body.light-mode a.resort-label:focus-visible {
+  color: #2563eb;
+}
+
 body.light-mode .webcam-offline-badge {
   background-color: rgba(107, 114, 128, 0.16);
   color: #4b5563;
