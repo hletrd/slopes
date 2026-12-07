@@ -18,6 +18,7 @@ export interface Resort {
   coordinates?: Coordinate[];
   links?: WebcamLink[];
   webcams?: WebcamLink[];
+  homepage?: string;
   status?: string;
   fetch?: boolean;
   fetch_weather?: boolean;

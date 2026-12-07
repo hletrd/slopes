@@ -1385,7 +1385,19 @@ export function App({
                     {wcName}
                     {wc.offline && <span className="webcam-offline-badge">{t("camera.offlineBadge")}</span>}
                   </h2>
-                  <span className="resort-label">{resName}</span>
+                  {activeResort.homepage ? (
+                    <a
+                      className="resort-label"
+                      href={activeResort.homepage}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t("weather.openHomepage")}
+                    >
+                      {resName}
+                    </a>
+                  ) : (
+                    <span className="resort-label">{resName}</span>
+                  )}
                   <VideoPlayer
                     webcam={wc}
                     playerId={`${activeResort.id}-${activeWebcamIndex}`}
@@ -1415,7 +1427,20 @@ export function App({
             })() : (
               <>
                 <h2 className="inline-title">
-                  {getResortNameI18n(activeResort.id, activeResort.name)}
+                  {activeResort.homepage ? (
+                    <a
+                      className="resort-title-link"
+                      href={activeResort.homepage}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t("weather.openHomepage")}
+                    >
+                      {getResortNameI18n(activeResort.id, activeResort.name)}
+                      <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    getResortNameI18n(activeResort.id, activeResort.name)
+                  )}
                 </h2>
                 <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
                 <SlopeMap resortId={activeResort.id} status={slopeStatus?.resorts[activeResort.id]} darkMode={settings.darkMode} />

@@ -1874,8 +1874,23 @@ document.addEventListener('DOMContentLoaded', async function () {
       contentSection.id = hasSubmenu ? `${resortId}-main` : resortId;
 
       const contentTitle = document.createElement('h2');
-      contentTitle.textContent = resortDisplayName;
       contentTitle.className = 'inline-title';
+      if (resort.homepage) {
+        const titleLink = document.createElement('a');
+        titleLink.className = 'resort-title-link';
+        titleLink.href = resort.homepage;
+        titleLink.target = '_blank';
+        titleLink.rel = 'noopener noreferrer';
+        titleLink.title = t('weather.openHomepage');
+        titleLink.textContent = resortDisplayName;
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-box-arrow-up-right';
+        icon.setAttribute('aria-hidden', 'true');
+        titleLink.appendChild(icon);
+        contentTitle.appendChild(titleLink);
+      } else {
+        contentTitle.textContent = resortDisplayName;
+      }
       contentSection.appendChild(contentTitle);
 
       mainContent.appendChild(contentSection);
@@ -1925,9 +1940,15 @@ document.addEventListener('DOMContentLoaded', async function () {
           });
           webcamSection.appendChild(webcamTitle);
 
-          const resortLabel = document.createElement('span');
+          const resortLabel = document.createElement(resort.homepage ? 'a' : 'span');
           resortLabel.textContent = resortDisplayName;
           resortLabel.className = 'resort-label';
+          if (resort.homepage) {
+            resortLabel.href = resort.homepage;
+            resortLabel.target = '_blank';
+            resortLabel.rel = 'noopener noreferrer';
+            resortLabel.title = t('weather.openHomepage');
+          }
           webcamSection.appendChild(resortLabel);
 
           const videoContainer = document.createElement('div');
