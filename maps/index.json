@@ -12,20 +12,20 @@
   "lifts": 0
  },
  "bearstown": {
-  "runs": 10,
+  "runs": 11,
   "lifts": 8
  },
  "begaebong": {
-  "runs": 1,
+  "runs": 2,
   "lifts": 1
  },
  "bukpotaesan": {
-  "runs": 3,
+  "runs": 7,
   "lifts": 2
  },
  "eaglevalley": {
-  "runs": 5,
-  "lifts": 0
+  "runs": 6,
+  "lifts": 3
  },
  "edenvalley": {
   "runs": 7,
@@ -40,19 +40,19 @@
   "lifts": 9
  },
  "jisan": {
-  "runs": 9,
-  "lifts": 5
+  "runs": 11,
+  "lifts": 6
  },
  "kanggye": {
   "runs": 1,
   "lifts": 0
  },
  "konjiam": {
-  "runs": 9,
+  "runs": 10,
   "lifts": 5
  },
  "masikryong": {
-  "runs": 26,
+  "runs": 24,
   "lifts": 8
  },
  "mona": {
@@ -60,11 +60,11 @@
   "lifts": 12
  },
  "muju": {
-  "runs": 40,
+  "runs": 41,
   "lifts": 13
  },
  "o2resort": {
-  "runs": 13,
+  "runs": 12,
   "lifts": 3
  },
  "oakvalley": {
@@ -76,12 +76,12 @@
   "lifts": 7
  },
  "pine": {
-  "runs": 7,
-  "lifts": 4
+  "runs": 10,
+  "lifts": 5
  },
  "seoul": {
-  "runs": 2,
-  "lifts": 0
+  "runs": 3,
+  "lifts": 3
  },
  "skijump": {
   "runs": 6,
@@ -89,7 +89,7 @@
  },
  "starhill": {
   "runs": 6,
-  "lifts": 0
+  "lifts": 6
  },
  "vivaldi": {
   "runs": 13,
@@ -100,7 +100,7 @@
   "lifts": 9
  },
  "yangdok": {
-  "runs": 7,
+  "runs": 4,
   "lifts": 4
  }
 }

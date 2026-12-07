@@ -33,6 +33,14 @@ class GeometryTests(unittest.TestCase):
     def test_distance_is_in_metres(self):
         self.assertTrue(math.isclose(maps.distance_m((37.0, 128.0), (37.01, 128.0)), 1113.2, rel_tol=0.01))
 
+    def test_traced_runs_replace_dropped_osm_ways(self):
+        traced = {'pine': {'only': True, 'runs': [{'id': 1, 'name': 'A', 'points': [[37.0, 127.0], [37.001, 127.0]]}],
+                           'lifts': [{'id': 2, 'name': 'B', 'points': [[37.001, 127.0], [37.0, 127.0]]}]}}
+        sources = maps.Sources({'pine': [(37.0, 127.0)]}, {'pine': 'Pine'}, {}, traced, {}, {})
+        runs, lifts = maps.collect('pine', sources)
+        self.assertEqual((runs[0]['coords'], runs[0]['area']), ([(37.0, 127.0), (37.001, 127.0)], False))
+        self.assertEqual(lifts[0]['type'], 'chair_lift')
+
 
 if __name__ == '__main__':
     unittest.main()

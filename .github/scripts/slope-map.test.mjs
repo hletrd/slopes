@@ -54,10 +54,17 @@ test('the SVG escapes run names and shows closed runs dashed', () => {
   assert.equal((svg.match(/stroke-dasharray/g) || []).length, 1 + meta.lifts.length);
 });
 
-test('labels rotate for a camera that is not north-up', () => {
-  const svg = buildSvg(meta, [], { labelAngle: 180 });
-  assert.match(svg, /transform="rotate\(180\.0 /);
-  assert.ok(!buildSvg(meta, []).includes('transform='));
+test('runs with an outline draw and pick as areas, cropped to the focus', () => {
+  const ring = (x, y, size) => [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]];
+  const outlined = {
+    ...meta, focus: [10, 0, 60, 50], lifts: [],
+    runs: [{ id: 1, name: '알파', points: [[30, 10], [30, 40]], outline: [ring(15, 5, 40), ring(40, 20, 8)] }],
+  };
+  const svg = buildSvg(outlined, [null]);
+  assert.match(svg, /viewBox="10 0 50 50"/);
+  assert.match(svg, /fill-rule="evenodd"/);
+  assert.deepEqual(nearestFeature(outlined, 18, 8, 2), { kind: 'run', index: 0 });
+  assert.equal(nearestFeature(outlined, 44, 24, 2), null);
 });
 
 test('resolveDifficulty falls back to official Korean difficulty level when OSM lacks difficulty', () => {

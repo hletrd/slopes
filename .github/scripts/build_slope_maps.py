@@ -6,40 +6,49 @@ For each Korean resort with ski runs in OSM, it writes
   maps/<id>.png   the Terrarium-encoded elevation crop under them (height = R*256 + G + B/256 - 32768 m)
 and maps/index.json listing the resorts that have a map. The page draws the runs as SVG and drapes that
 over the elevation mesh for the 3D view. OSM and the elevation model change rarely, so this runs by hand
-and the output is committed.
+and the output is committed. Next to this script, slope_maps/ holds what OSM lacks:
+  traced.json    runs and lifts missing from OSM, and OSM ways to drop; "only" ignores the resort's OSM ways
+  outlines.json  the real shape of each run, from trace_slope_outlines.py
+  specs.json     official lift data (seats, speed, length, maker, ...) by lift id
 
 Data: (c) OpenStreetMap contributors, ODbL. Elevation: AWS Terrain Tiles (Mapzen/Tilezen), SRTM in Korea.
 """
 import argparse
-import io
+import collections
 import json
 import math
 import pathlib
 import sys
 import time
+import xml.etree.ElementTree as ElementTree
 
 import requests
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+DATA = pathlib.Path(__file__).resolve().parent / 'slope_maps'
 # The main server first: mirrors can lag by days, and some runs (Oak Valley) were mapped only recently.
 OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter',
             'https://overpass.private.coffee/api/interpreter']
 TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 UA = {'User-Agent': 'slopes-map-builder (https://github.com/hletrd/slopes)'}
 TILE = 256
-MAX_GRID = 320          # Largest heightmap side; the source is ~30 m SRTM, so finer grids add nothing.
-MARGIN_M = 350          # Terrain shown around the outermost run or lift.
+MAX_ZOOM = 13           # About 15 m a pixel in Korea; the source is ~30 m SRTM, so finer grids add nothing.
+MAX_GRID = 680          # Largest heightmap side.
+FOCUS_M = 220           # Around the outermost run or lift: the 2D map and the detailed 3D texture.
+MARGIN_M = 2000         # Terrain shown around them in 3D, plus MARGIN_SHARE of the resort's size.
+MARGIN_SHARE = 0.3
+HEIGHT_STEP = 16        # Heights are rounded to 16/256 m, which halves the PNG size.
 SEARCH_M = 3500         # How far from a resort's points to look for runs.
 LIFT_TYPES = {'cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter',
               'rope_tow', 'magic_carpet', 'zip_line'}
 DIFFICULTIES = {'novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme'}
 # Regions in links.json that hold several Japanese resorts have no single point to map.
 SKIP = {'hokkaido', 'chubu', 'kanto', 'tohoku', 'kansai'}
-# Maps made by hand because OSM has no ski runs tagged there; a full rebuild would find none and delete them.
-HAND_MADE = {'skijump', 'kanggye'}
 CREDIT = '© OpenStreetMap contributors | SRTM, GMTED2010: U.S. Geological Survey'
-TRACED_CREDIT = 'Sentinel-2 cloudless by EOX (modified Copernicus Sentinel data 2016 & 2017)'
+SNOW_CREDIT = 'Contains modified Copernicus Sentinel data'
+LANDSAT_CREDIT = 'Landsat: U.S. Geological Survey'
+Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs')
 
 
 def mercator(lat, lon, zoom):
@@ -92,11 +101,64 @@ out tags geom;"""
     return overpass(query)['elements']
 
 
-def traced_features(runs):
-    """Runs of closed resorts missing from OSM, traced along clearings in maps/traced.json, shaped like Overpass ways."""
-    return [{'id': run['id'], 'geometry': [{'lat': lat, 'lon': lon} for lat, lon in run['points']],
-             'tags': {'piste:type': 'downhill', 'name': run['name'], 'name:en': run['name_en'],
-                      'piste:difficulty': run.get('difficulty')}} for run in runs]
+def saved_features(path):
+    """Ways of an extract saved from the OSM API (/api/0.6/map?bbox=...), shaped like Overpass ways."""
+    root = ElementTree.parse(path).getroot()
+    nodes = {node.get('id'): {'lat': float(node.get('lat')), 'lon': float(node.get('lon'))} for node in root.iter('node')}
+    elements = []
+    for way in root.iter('way'):
+        tags = {tag.get('k'): tag.get('v') for tag in way.iter('tag')}
+        if tags.get('piste:type') == 'downhill' or 'aerialway' in tags:
+            elements.append({'id': int(way.get('id')), 'tags': tags, 'geometry': [nodes[nd.get('ref')] for nd in way.iter('nd') if nd.get('ref') in nodes]})
+    return elements
+
+
+def load_sources():
+    def read(path):
+        return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    catalog = read(ROOT / 'links.json')
+    return Sources(
+        {r['id']: [(c['latitude'], c['longitude']) for c in r.get('coordinates') or []]
+         for r in catalog if r['id'] not in SKIP and r.get('coordinates')},
+        {r['id']: r['name'] for r in catalog}, read(ROOT / 'maps' / 'aliases.json'),
+        read(DATA / 'traced.json'), read(DATA / 'outlines.json'), read(DATA / 'specs.json'))
+
+
+def collect(resort_id, sources, osm_dir=None):
+    """A resort's runs and lifts: its OSM ways with the corrections in aliases.json, plus the traced ones."""
+    traced = sources.traced.get(resort_id) or {}
+    elements = []
+    if not traced.get('only'):
+        saved = osm_dir and pathlib.Path(osm_dir) / f'{resort_id}.xml'
+        elements = saved_features(saved) if saved else features_near(sources.resorts[resort_id])
+    dropped = set(traced.get('drop') or [])
+    way_overrides = (sources.aliases.get(resort_id) or {}).get('_ways') or {}
+    runs, lifts = [], []
+    for element in elements:
+        tags = element.get('tags', {})
+        coords = [(node['lat'], node['lon']) for node in element.get('geometry', []) if node]
+        if len(coords) < 2 or element['id'] in dropped:
+            continue
+        owner, distance = nearest_resort(coords, sources.resorts)
+        if owner != resort_id or distance > SEARCH_M:
+            continue
+        override = way_overrides.get(str(element['id'])) or {}
+        feature = {'id': element['id'], 'coords': coords,
+                   'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
+                   'name_en': override.get('name_en') or tags.get('name:en')}
+        if tags.get('piste:type') == 'downhill':
+            difficulty = override.get('difficulty') or tags.get('piste:difficulty')
+            runs.append({**feature, 'ref': tags.get('piste:ref') or tags.get('ref'),
+                         'difficulty': difficulty if difficulty in DIFFICULTIES else None,
+                         'area': tags.get('area') == 'yes' and coords[0] == coords[-1]})
+        elif tags.get('aerialway') in LIFT_TYPES:
+            lifts.append({**feature, 'type': tags['aerialway']})
+    if any(run['name'] for run in runs):
+        # Drop unnamed snowfield outline polygons (area=yes without name/difficulty) that sit under named runs.
+        runs = [run for run in runs if not (run['area'] and not run['name'] and not run['difficulty'])]
+    runs += [{'area': False, **run, 'coords': [tuple(p) for p in run['points']]} for run in traced.get('runs', [])]
+    lifts += [{'type': 'chair_lift', **lift, 'coords': [tuple(p) for p in lift['points']]} for lift in traced.get('lifts', [])]
+    return runs, lifts
 
 
 def nearest_resort(coords, resorts):
@@ -156,83 +218,83 @@ def terrain(bounds, zoom, cache):
     return canvas, (left, top)
 
 
-def elevation_range(image):
+def round_heights(image):
+    """Rounds the sub-metre channel so the PNG compresses; returns the image and its lowest and highest metres."""
+    image = image.copy()
+    red, green, blue = image.split()
+    image = Image.merge('RGB', (red, green, blue.point(lambda value: value // HEIGHT_STEP * HEIGHT_STEP)))
     data = image.tobytes()
     heights = [data[i] * 256 + data[i + 1] + data[i + 2] / 256 - 32768 for i in range(0, len(data), 3)]
-    return min(heights), max(heights)
+    return image, min(heights), max(heights)
 
 
-def build(resort_id, name, resorts, elements, cache, way_overrides=None):
-    own = resorts[resort_id]
-    way_overrides = way_overrides or {}
-    runs, lifts = [], []
-    for element in elements:
-        tags = element.get('tags', {})
-        coords = [(node['lat'], node['lon']) for node in element.get('geometry', []) if node]
-        if len(coords) < 2:
-            continue
-        owner, distance = nearest_resort(coords, resorts)
-        if owner != resort_id or distance > SEARCH_M:
-            continue
-        override = way_overrides.get(str(element['id'])) or {}
-        if tags.get('piste:type') == 'downhill':
-            difficulty = override.get('difficulty') or tags.get('piste:difficulty')
-            runs.append({'id': element['id'], 'coords': coords, 'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
-                         'name_en': override.get('name_en') or tags.get('name:en'), 'ref': tags.get('piste:ref') or tags.get('ref'),
-                         'difficulty': difficulty if difficulty in DIFFICULTIES else None,
-                         'area': tags.get('area') == 'yes' and coords[0] == coords[-1]})
-        elif tags.get('aerialway') in LIFT_TYPES:
-            lifts.append({'id': element['id'], 'coords': coords, 'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
-                          'name_en': override.get('name_en') or tags.get('name:en'), 'type': tags['aerialway']})
-    if any(run['name'] for run in runs):
-        # Drop unnamed snowfield outline polygons (area=yes without name/difficulty) that sit under named runs.
-        runs = [run for run in runs if not (run['area'] and not run['name'] and not run['difficulty'])]
+def padded(coords, metres, lat_mid):
+    pad_lat = metres / 111_320
+    pad_lon = metres / (111_320 * math.cos(math.radians(lat_mid)))
+    return (min(c[0] for c in coords) - pad_lat, min(c[1] for c in coords) - pad_lon,
+            max(c[0] for c in coords) + pad_lat, max(c[1] for c in coords) + pad_lon)
+
+
+def build(resort_id, sources, cache, osm_dir=None):
+    runs, lifts = collect(resort_id, sources, osm_dir)
     if not runs:
         return None
-
-    every = [c for feature in runs + lifts for c in feature['coords']] + own
+    every = [c for feature in runs + lifts for c in feature['coords']]
     lat_mid = sum(c[0] for c in every) / len(every)
-    pad_lat = MARGIN_M / 111_320
-    pad_lon = MARGIN_M / (111_320 * math.cos(math.radians(lat_mid)))
-    bounds = (min(c[0] for c in every) - pad_lat, min(c[1] for c in every) - pad_lon,
-              max(c[0] for c in every) + pad_lat, max(c[1] for c in every) + pad_lon)
-    zoom = 14
+    lats, lons = zip(*every)
+    extent = max(distance_m((min(lats), lons[0]), (max(lats), lons[0])), distance_m((lats[0], min(lons)), (lats[0], max(lons))))
+    bounds = padded(every, MARGIN_M + MARGIN_SHARE * extent, lat_mid)
+    zoom = MAX_ZOOM
     while zoom > 11:
         (x0, y0), (x1, y1) = mercator(bounds[2], bounds[1], zoom), mercator(bounds[0], bounds[3], zoom)
         if max(x1 - x0, y1 - y0) <= MAX_GRID:
             break
         zoom -= 1
     image, (left, top) = terrain(bounds, zoom, cache)
-    low, high = elevation_range(image)
+    image, low, high = round_heights(image)
 
-    def project(coords):
-        points = [(round(x - left, 2), round(y - top, 2)) for x, y in (mercator(lat, lon, zoom) for lat, lon in coords)]
-        return [[round(x, 1), round(y, 1)] for x, y in simplify(points, 0.35)]
+    def project(coords, tolerance):
+        points = [(x - left, y - top) for x, y in (mercator(lat, lon, zoom) for lat, lon in coords)]
+        return [[round(x, 2), round(y, 2)] for x, y in simplify(points, tolerance)]
 
-    def clean(feature, kind):
-        out = {'id': feature['id'], 'points': project(feature['coords'])}
-        for key in ('name', 'name_en', 'ref', 'difficulty', 'type'):
+    outlines = sources.outlines.get(resort_id) or {}
+    specs = sources.specs.get(resort_id) or {}
+
+    def clean(feature):
+        out = {'id': feature['id'], 'points': project(feature['coords'], 0.12)}
+        for key in ('name', 'name_en', 'ref', 'difficulty', 'type', 'area', 'official'):
             if feature.get(key):
                 out[key] = feature[key]
-        if kind == 'run' and feature.get('area'):
-            out['area'] = True
+        if outlines.get(str(feature['id'])):
+            out['outline'] = [project(ring, 0) for ring in outlines[str(feature['id'])]]
+        if specs.get(str(feature['id'])):
+            out['specs'] = specs[str(feature['id'])]
         return out
 
+    focus = padded(every, FOCUS_M, lat_mid)
+    (x0, y0), (x1, y1) = mercator(focus[2], focus[1], zoom), mercator(focus[0], focus[3], zoom)
     runs.sort(key=lambda run: (run['area'] is False, run['id']))
+    credit = [CREDIT]
+    if any('width' not in run and str(run['id']) in outlines for run in runs):
+        credit.append(SNOW_CREDIT)
+    if (sources.traced.get(resort_id) or {}).get('landsat'):
+        credit.append(LANDSAT_CREDIT)
     return image, {
-        'id': resort_id, 'name': name, 'zoom': zoom, 'width': image.width, 'height': image.height,
+        'id': resort_id, 'name': sources.names[resort_id], 'zoom': zoom, 'width': image.width, 'height': image.height,
         'origin': [left, top], 'bounds': [round(b, 6) for b in bounds],
+        'focus': [math.floor(x0 - left), math.floor(y0 - top), math.ceil(x1 - left), math.ceil(y1 - top)],
         'metersPerPixel': round(40075016.686 * math.cos(math.radians(lat_mid)) / (TILE * 2 ** zoom), 4),
         'elevation': [round(low, 1), round(high, 1)],
-        'runs': [clean(run, 'run') for run in runs],
-        'lifts': [clean(lift, 'lift') for lift in sorted(lifts, key=lambda lift: lift['id'])],
-        'attribution': CREDIT,
+        'runs': [clean(run) for run in runs],
+        'lifts': [clean(lift) for lift in sorted(lifts, key=lambda lift: lift['id'])],
+        'attribution': ' | '.join(credit),
     }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--only', nargs='*', help='resort ids to rebuild (default: every Korean resort except hand-made maps)')
+    parser.add_argument('--only', nargs='*', help='resort ids to rebuild (default: every Korean resort)')
+    parser.add_argument('--osm', help='directory of <resort id>.xml extracts saved from the OSM API, read instead of Overpass')
     parser.add_argument('--out', default=str(ROOT / 'maps'))
     parser.add_argument('--cache', default=str(ROOT / '.cache' / 'terrarium'))
     args = parser.parse_args()
@@ -241,31 +303,22 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     cache.mkdir(parents=True, exist_ok=True)
 
-    catalog = json.loads((ROOT / 'links.json').read_text(encoding='utf-8'))
-    resorts = {r['id']: [(c['latitude'], c['longitude']) for c in r.get('coordinates') or []]
-               for r in catalog if r['id'] not in SKIP and r.get('coordinates')}
-    names = {r['id']: r['name'] for r in catalog}
+    sources = load_sources()
     index_path = out / 'index.json'
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
-    wanted = args.only or [resort_id for resort_id in resorts if resort_id not in HAND_MADE]
-    unknown = [resort_id for resort_id in wanted if resort_id not in resorts]
+    wanted = args.only or list(sources.resorts)
+    unknown = [resort_id for resort_id in wanted if resort_id not in sources.resorts]
     if unknown:
         parser.error(f'unknown resort ids: {", ".join(unknown)}')
-    aliases_path = out / 'aliases.json'
-    aliases = json.loads(aliases_path.read_text(encoding='utf-8')) if aliases_path.exists() else {}
-    traced = json.loads((ROOT / 'maps' / 'traced.json').read_text(encoding='utf-8'))
     for resort_id in wanted:
         try:
-            way_overrides = (aliases.get(resort_id) or {}).get('_ways')
-            result = build(resort_id, names[resort_id], resorts,
-                           features_near(resorts[resort_id]) + traced_features(traced.get(resort_id, [])), cache, way_overrides)
-            if result and resort_id in traced:
-                result[1]['attribution'] = f'{CREDIT} | {TRACED_CREDIT}'
+            result = build(resort_id, sources, cache, args.osm)
         except (requests.RequestException, OSError, RuntimeError) as error:
             print(f'{resort_id}: failed, kept the previous map: {error}', file=sys.stderr)
             continue
         finally:
-            time.sleep(5)
+            if not args.osm:
+                time.sleep(5)
         if result is None:
             print(f'{resort_id}: no ski runs in OSM, skipped', file=sys.stderr)
             index.pop(resort_id, None)

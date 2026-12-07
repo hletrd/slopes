@@ -1,6 +1,7 @@
 // Slope map: a resort's OpenStreetMap runs and lifts drawn as SVG, shown flat over shaded relief (2D)
 // or draped over the elevation model (3D). Built data comes from .github/scripts/build_slope_maps.py:
-// maps/<id>.json holds geometry in heightmap pixels and maps/<id>.png the Terrarium-encoded elevation.
+// maps/<id>.json holds geometry in heightmap pixels and maps/<id>.png the Terrarium-encoded elevation. `focus` is
+// the part of the grid around the runs: 2D shows only that, 3D shows the mountains around it too.
 // Three.js loads only when a 3D view opens; both builds below are the same jsDelivr module, so OrbitControls
 // shares the one Three.js instance.
 import { SLOPE_SESSIONS, currentOperatingPhase } from './slope-status.mjs';
@@ -30,7 +31,8 @@ const LEVEL_TO_DIFFICULTY = [
 
 export function resolveDifficulty(run, match) {
   if (run?.difficulty && Object.hasOwn(DIFFICULTY_COLORS, run.difficulty)) return run.difficulty;
-  const level = match?.level || '';
+  // Some OSM names carry the level: "에코 E1 (최상급)".
+  const level = match?.level || run?.name || '';
   return LEVEL_TO_DIFFICULTY.find(([pattern]) => pattern.test(level))?.[1] || null;
 }
 
@@ -157,6 +159,18 @@ function pathData(points, closed) {
   return points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('') + (closed ? 'Z' : '');
 }
 
+// A run's outline rings (with holes), or the polygon of an area run; null for a bare line.
+function runRings(run) {
+  if (run.outline?.length) return run.outline;
+  return run.area && run.points.length >= 3 ? [run.points] : null;
+}
+
+const ringsPath = rings => rings.map(ring => pathData(ring, true)).join('');
+
+function pointInRings(x, y, rings) {
+  return rings.reduce((inside, ring) => inside !== pointInPolygon(x, y, ring), false);
+}
+
 function polylineLength(points) {
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
@@ -188,8 +202,8 @@ function pointInPolygon(x, y, points) {
   return inside;
 }
 
-function midpoint(points) {
-  const half = polylineLength(points) / 2;
+function pointAlong(points, fraction) {
+  const half = polylineLength(points) * fraction;
   let walked = 0;
   for (let i = 1; i < points.length; i++) {
     const step = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
@@ -264,6 +278,9 @@ export function nearestFeature(meta, x, y, maxRunDistance, maxLiftDistance = max
     const d = pointToPolylineDistance(x, y, lift.points);
     if (d < maxLiftDistance && d < bestNamedDist * 0.85) { bestNamedDist = d; bestNamed = { kind: 'lift', index }; }
   });
+  // Inside an outline the run wins over a lift passing overhead, unless the pointer is right on the cable.
+  const outlined = meta.runs.findIndex(run => run.outline && pointInRings(x, y, run.outline));
+  if (outlined >= 0 && !(bestNamed?.kind === 'lift' && bestNamedDist < maxLiftDistance * 0.35)) return { kind: 'run', index: outlined };
   if (bestNamed) return bestNamed;
   // Area polygons: pick the smallest containing named polygon first, then fall back to unnamed connectors.
   let bestArea = Infinity;
@@ -288,9 +305,9 @@ export function nearestFeature(meta, x, y, maxRunDistance, maxLiftDistance = max
 
 // The official name wins in Korean, since OSM often names Korean runs in English ("Alpha" for 알파).
 function runLabel(run, language, match) {
-  if (language === 'en') return run.name_en || (/[a-z]/i.test(run.name || '') ? run.name : '') || match?.name || run.name || '';
+  if (language === 'en') return run.name_en || (/[a-z]/i.test(run.name || '') ? run.name : '') || match?.name || run.name || run.ref || '';
   if (match?.merged) return match.label || run.name || match.name;
-  return match?.name || run.name || run.name_en || '';
+  return match?.name || run.name || run.name_en || (run.ref ? `${run.ref}번` : '');
 }
 
 function liftLabel(lift, language, match) {
@@ -298,71 +315,82 @@ function liftLabel(lift, language, match) {
   return match?.name || lift.name || lift.name_en || '';
 }
 
-// Builds the map as an SVG string in heightmap pixel units. `matches` comes from matchRuns.
+// Labels in order of importance: one per run name on its longest run, then the lifts. `spots` lists the places to
+// try, best first, and `weight` is the feature's length in pixels.
+function mapLabels(meta, matches, liftMatches, language, osmNames) {
+  const longest = new Map();
+  meta.runs.forEach((run, i) => {
+    const label = osmNames ? runLabel(run, language, matches[i]) : matches[i]?.name;
+    if (!label) return;
+    const weight = run.area ? Math.sqrt(polygonArea(run.points)) : polylineLength(run.points);
+    if (longest.get(label)?.weight >= weight) return;
+    const spots = run.area ? [polygonCentroid(run.points)] : [0.5, 0.35, 0.65, 0.2, 0.8].map(t => pointAlong(run.points, t));
+    longest.set(label, { kind: 'run', label, weight, spots, closed: Boolean(matches[i] && !matches[i].open) });
+  });
+  const lifts = meta.lifts.map((lift, i) => ({
+    kind: 'lift', label: liftLabel(lift, language, liftMatches[i]), weight: polylineLength(lift.points),
+    spots: [0.5, 0.3, 0.7, 0.9, 0.1].map(t => pointAlong(lift.points, t)), closed: Boolean(liftMatches[i] && !liftMatches[i].open),
+  })).filter(({ label }) => label);
+  const byWeight = (x, y) => y.weight - x.weight;
+  return [...[...longest.values()].sort(byWeight), ...lifts.sort(byWeight)];
+}
+
+const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+// Builds the map as an SVG string in heightmap pixel units, cropped to meta.focus. `matches` comes from matchRuns.
 // `size` sets the intrinsic pixel size, so the SVG rasterizes sharply when drawn into a large texture.
 // Widths are in metres (divided by the grid's metres per pixel), so every zoom level draws runs alike.
 // Open runs are bold; closed runs keep their difficulty colour but fade and dash.
-// `labelAngle` (degrees, clockwise) turns labels to read upright from a camera that is not north-up.
-export function buildSvg(meta, matches, { language = 'ko', labels = true, size = [meta.width, meta.height], labelAngle = 0, osmNames = true, liftMatches = [] } = {}) {
+export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [] } = {}) {
   const m = metres => metres / meta.metersPerPixel;
-  const parts = [`<svg xmlns="${SVG_NS}" viewBox="0 0 ${meta.width} ${meta.height}" width="${size[0]}" height="${size[1]}">`];
-  const color = (run, match) => {
-    const diff = resolveDifficulty(run, match);
-    return diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;
-  };
-  const state = match => (match ? (match.open ? 'open' : 'closed') : 'unknown');
-
-  meta.runs.forEach((run, i) => {
-    if (!run.area || run.points.length < 3) return;
-    const s = state(matches[i]);
-    const c = color(run, matches[i]);
-    const closed = s === 'closed';
-    parts.push(`<path d="${pathData(run.points, true)}" fill="${c}" fill-opacity="${closed ? 0.14 : 0.36}" stroke="#fff" stroke-opacity="${closed ? 0.3 : 0.85}" stroke-width="${m(10)}" stroke-linejoin="round"/>`);
-    parts.push(`<path d="${pathData(run.points, true)}" fill="none" stroke="${c}" stroke-opacity="${closed ? 0.45 : 0.9}" stroke-width="${m(6)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(32)} ${m(22)}"` : ''}/>`);
+  const [left, top, right, bottom] = meta.focus || [0, 0, meta.width, meta.height];
+  const [width, height] = size || [right - left, bottom - top];
+  const parts = [`<svg xmlns="${SVG_NS}" viewBox="${left} ${top} ${right - left} ${bottom - top}" width="${width}" height="${height}">`];
+  const runs = meta.runs.map((run, i) => {
+    const difficulty = resolveDifficulty(run, matches[i]);
+    return { run, rings: runRings(run), color: difficulty ? DIFFICULTY_COLORS[difficulty] : UNKNOWN_COLOR, state: matches[i] ? (matches[i].open ? 'open' : 'closed') : 'unknown' };
   });
-  const lines = meta.runs.map((run, i) => ({ run, match: matches[i], state: state(matches[i]) })).filter(({ run }) => !run.area);
   // Closed runs first so open ones draw on top where they share a trail.
-  lines.sort((a, b) => (a.state === 'closed') - (b.state === 'closed')).reverse();
-  for (const { run, match, state: s } of lines) {
-    const width = { open: 26, unknown: 20, closed: 14 }[s];
-    const c = color(run, match);
-    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${s === 'closed' ? 0.5 : 0.9}" stroke-width="${m(width + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
-    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${c}" stroke-opacity="${s === 'closed' ? 0.55 : 1}" stroke-width="${m(width)}" stroke-linecap="round" stroke-linejoin="round"${s === 'closed' ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
+  runs.sort((a, b) => (b.state === 'closed') - (a.state === 'closed'));
+
+  for (const { run, rings, color, state } of runs) {
+    if (!rings) continue;
+    const closed = state === 'closed';
+    parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${closed ? 0.35 : 0.9}" stroke="#fff" stroke-opacity="${closed ? 0.5 : 0.95}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
+    parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="${closed ? 0.22 : 0.62}" stroke="${color}" stroke-opacity="${closed ? 0.5 : 0.95}" stroke-width="${m(3)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(24)} ${m(16)}"` : ''}/>`);
+    if (!run.area) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${closed ? 0.4 : 0.9}" stroke-width="${m(closed ? 5 : 7)}" stroke-linecap="round" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(32)} ${m(22)}"` : ''}/>`);
+  }
+  for (const { run, rings, color, state } of runs) {
+    if (rings || run.area) continue;
+    const strokeWidth = { open: 26, unknown: 20, closed: 14 }[state];
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${state === 'closed' ? 0.5 : 0.9}" stroke-width="${m(strokeWidth + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${state === 'closed' ? 0.55 : 1}" stroke-width="${m(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"${state === 'closed' ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
   }
   meta.lifts.forEach((lift, i) => {
     const closed = liftMatches[i] && !liftMatches[i].open;
     const opacity = closed ? '0.45' : '1';
-    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#fff" stroke-opacity="${closed ? 0.4 : 0.8}" stroke-width="${m(16)}"/>`);
-    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#202124" stroke-opacity="${opacity}" stroke-width="${m(7)}" stroke-dasharray="${m(30)} ${m(14)}"/>`);
+    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#fff" stroke-opacity="${closed ? 0.4 : 0.8}" stroke-width="${m(13)}"/>`);
+    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#202124" stroke-opacity="${opacity}" stroke-width="${m(6)}" stroke-dasharray="${m(30)} ${m(14)}"/>`);
     for (const [x, y] of [lift.points[0], lift.points[lift.points.length - 1]]) {
-      parts.push(`<circle cx="${x}" cy="${y}" r="${m(14)}" fill="#202124" fill-opacity="${opacity}" stroke="#fff" stroke-opacity="${opacity}" stroke-width="${m(5)}"/>`);
+      parts.push(`<circle cx="${x}" cy="${y}" r="${m(12)}" fill="#202124" fill-opacity="${opacity}" stroke="#fff" stroke-opacity="${opacity}" stroke-width="${m(5)}"/>`);
     }
   });
   if (labels) {
-    // One label per name on its largest feature; longer/larger runs claim space first and overlapping labels drop.
-    const longest = new Map();
-    meta.runs.forEach((run, i) => {
-      if (run.area && run.points.length < 3) return;
-      const label = osmNames ? runLabel(run, language, matches[i]) : matches[i]?.name;
-      if (!label) return;
-      const weight = run.area ? Math.sqrt(polygonArea(run.points)) : polylineLength(run.points);
-      if (!longest.has(label) || longest.get(label).weight < weight) longest.set(label, { run, weight, match: matches[i] });
-    });
     // Text height scales with the resort so small ski areas do not drown in labels.
-    const extent = Math.max(meta.width, meta.height) * meta.metersPerPixel;
-    const font = m(Math.min(65, Math.max(30, extent / 55)));
+    const extent = Math.max(right - left, bottom - top) * meta.metersPerPixel;
+    const runFont = m(Math.min(65, Math.max(26, extent / 60)));
     const placed = [];
-    for (const [label, { run, match }] of [...longest].sort((a, b) => b[1].weight - a[1].weight)) {
-      const [x, y] = run.area ? polygonCentroid(run.points) : midpoint(run.points);
-      const width = [...label].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.62), 0) * font;
-      const angle = labelAngle * Math.PI / 180;
-      const corners = [[-width / 2, -font * 1.6], [width / 2, -font * 1.6], [width / 2, -font * 0.4], [-width / 2, -font * 0.4]]
-        .map(([dx, dy]) => [x + dx * Math.cos(angle) - dy * Math.sin(angle), y + dx * Math.sin(angle) + dy * Math.cos(angle)]);
-      const box = [Math.min(...corners.map(c => c[0])), Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[0])), Math.max(...corners.map(c => c[1]))];
-      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      placed.push(box);
+    for (const { kind, label, spots, closed } of mapLabels(meta, matches, liftMatches, language, osmNames)) {
+      const font = kind === 'lift' ? runFont * 0.8 : runFont;
+      const half = [...label].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.62), 0) * font / 2;
+      const spot = spots.map(([x, y]) => [Math.min(Math.max(x, left + half), right - half), y])
+        .find(([x, y]) => !placed.some(box => overlaps([x - half, y - font * 0.6, x + half, y + font * 0.6], box)));
+      if (!spot) continue;
+      const [x, y] = spot;
+      placed.push([x - half, y - font * 0.6, x + half, y + font * 0.6]);
       const escaped = label.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-      parts.push(`<text x="${x.toFixed(1)}" y="${(y - font * 0.6).toFixed(1)}"${labelAngle ? ` transform="rotate(${labelAngle.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"` : ''} font-size="${font.toFixed(2)}" font-weight="700" text-anchor="middle" fill="${match && !match.open ? '#4b535e' : '#111'}" stroke="#fff" stroke-width="${(font * 0.24).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" font-family="Pretendard Variable, Pretendard, Apple SD Gothic Neo, Noto Sans KR, sans-serif">${escaped}</text>`);
+      const fill = kind === 'lift' ? '#5b3a8c' : closed ? '#4b535e' : '#111';
+      parts.push(`<text x="${x.toFixed(2)}" y="${(y + font * 0.35).toFixed(2)}" font-size="${font.toFixed(2)}" font-weight="700" text-anchor="middle" fill="${fill}" stroke="#fff" stroke-width="${(font * 0.24).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" font-family="Pretendard Variable, Pretendard, Apple SD Gothic Neo, Noto Sans KR, sans-serif">${escaped}</text>`);
     }
   }
   parts.push('</svg>');
@@ -371,11 +399,12 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size =
 
 // --- relief -----------------------------------------------------------------------------------------------
 
-// Shaded relief with a light elevation tint, lit from the north-west like printed trail maps.
-function reliefCanvas(data, scale, dark) {
+// Shaded relief with a light elevation tint, lit from the north-west like printed trail maps. `fade` is the width in
+// grid pixels of the rim that turns transparent, so the 3D terrain melts into the sky instead of ending in a cliff.
+function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, data.meta.width, data.meta.height], fade = 0) {
   const { meta } = data;
-  const width = Math.round(meta.width * scale);
-  const height = Math.round(meta.height * scale);
+  const width = Math.round((right - left) * scale);
+  const height = Math.round((bottom - top) * scale);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -387,7 +416,7 @@ function reliefCanvas(data, scale, dark) {
   const light = [-0.5, -0.5, 0.707];
   for (let py = 0; py < height; py++) {
     for (let px = 0; px < width; px++) {
-      const x = (px + 0.5) / scale, y = (py + 0.5) / scale;
+      const x = left + (px + 0.5) / scale, y = top + (py + 0.5) / scale;
       const step = 1 / scale;
       const dzdx = (heightAt(data, x + step, y) - heightAt(data, x - step, y)) / (2 * cell);
       const dzdy = (heightAt(data, x, y + step) - heightAt(data, x, y - step)) / (2 * cell);
@@ -402,7 +431,7 @@ function reliefCanvas(data, scale, dark) {
       image.data[i] = Math.min(255, base[0] * k);
       image.data[i + 1] = Math.min(255, base[1] * k);
       image.data[i + 2] = Math.min(255, base[2] * k);
-      image.data[i + 3] = 255;
+      image.data[i + 3] = fade ? 255 * Math.min(1, Math.max(0, Math.min(x - 1, y - 1, meta.width - x - 1, meta.height - y - 1) / fade)) : 255;
     }
   }
   context.putImageData(image, 0, 0);
@@ -470,6 +499,7 @@ export async function mountSlopeMap(container, options) {
   const data = await loadMap(id, base);
   if (destroyed) return null;
   const { meta } = data;
+  const focus = meta.focus || [0, 0, meta.width, meta.height];
 
   const viewport = document.createElement('div');
   viewport.className = 'slope-map-viewport';
@@ -590,10 +620,28 @@ export async function mountSlopeMap(container, options) {
 
     const parts = [head];
     const { lengthM, minM, maxM, dropM, gradeDeg, gradePct } = info.metrics || {};
+    // Official figures win over the ones measured on the map.
+    const official = (info.kind === 'lift' ? info.feature.specs : info.feature.official) || {};
+    const length = official.length || lengthM;
+    const drop = official.vertical || dropM;
+    const number = value => (typeof value === 'number' ? value.toLocaleString() : value);
     const stats = [];
-    if (dropM > 0) stats.push([text.drop || '표고차', `${dropM.toLocaleString()}m`], [text.elevation || '표고', `${minM.toLocaleString()}~${maxM.toLocaleString()}m`]);
-    if (lengthM > 0) stats.push([text.length || '길이', `${lengthM.toLocaleString()}m`]);
-    if (info.kind === 'run' && gradeDeg > 0) stats.push([text.grade || '평균 경사', `${gradeDeg}° (${gradePct}%)`]);
+    if (drop > 0) stats.push([text.drop || '표고차', `${number(drop)}m`]);
+    if (dropM > 0) stats.push([text.elevation || '표고', `${number(minM)}~${number(maxM)}m`]);
+    if (length > 0) stats.push([text.length || '길이', `${number(length)}m`]);
+    if (info.kind === 'run') {
+      if (official.width) stats.push([text.width || '폭', `${official.width}m`]);
+      if (official.angle) stats.push([text.grade || '평균 경사', `${official.angle}°`]);
+      else if (gradeDeg > 0) stats.push([text.grade || '평균 경사', `${gradeDeg}° (${gradePct}%)`]);
+      if (official.maxAngle) stats.push([text.maxGrade || '최대 경사', `${official.maxAngle}°`]);
+    } else {
+      if (official.seats) stats.push([text.seats || '탑승 인원', (text.seatsValue || '{n}인승').replace('{n}', official.seats)]);
+      if (official.speed) stats.push([text.speed || '속도', `${official.speed}m/s`]);
+      if (official.capacity) stats.push([text.capacity || '수송 능력', (text.capacityValue || '시간당 {n}명').replace('{n}', number(official.capacity))]);
+      if (typeof official.detachable === 'boolean') stats.push([text.grip || '방식', official.detachable ? text.detachable || '자동식' : text.fixedGrip || '고정식']);
+      if (official.maker) stats.push([text.maker || '제조사', official.maker]);
+      if (official.year) stats.push([text.year || '설치', String(official.year)]);
+    }
     if (stats.length) {
       const list = node('dl', 'slope-map-info-stats');
       for (const [label, value] of stats) list.append(node('dt', '', label), node('dd', '', value));
@@ -638,24 +686,22 @@ export async function mountSlopeMap(container, options) {
     infoCard.hidden = false;
   }
 
-  // The 3D texture spans the mesh, whose vertices sit at pixel centres (0.5 .. width - 0.5). Relief is computed
-  // at twice the grid and smoothed up; the SVG is rasterized at the full texture size.
-  async function texture(maxSide, labelAngle) {
-    const scale = maxSide / Math.max(meta.width, meta.height);
+  // The runs and lifts, rasterized for the mesh over the focus area, whose vertices sit at pixel centres.
+  async function overlayTexture(maxSide) {
+    const [width, height] = [focus[2] - focus[0], focus[3] - focus[1]];
+    const scale = maxSide / Math.max(width, height);
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round((meta.width - 1) * scale);
-    canvas.height = Math.round((meta.height - 1) * scale);
-    const context = canvas.getContext('2d');
-    context.imageSmoothingQuality = 'high';
-    const [x, y, w, h] = [-0.5 * scale, -0.5 * scale, meta.width * scale, meta.height * scale];
-    context.drawImage(reliefCanvas(data, 2, dark), x, y, w, h);
-    const overlay = await svgImage(buildSvg(meta, matches, { language, size: [Math.round(w), Math.round(h)], labelAngle, osmNames, liftMatches }));
-    context.drawImage(overlay, x, y, w, h);
+    canvas.width = Math.round((width - 1) * scale);
+    canvas.height = Math.round((height - 1) * scale);
+    const overlay = await svgImage(buildSvg(meta, matches, { language, labels: false, size: [Math.round(width * scale), Math.round(height * scale)], osmNames, liftMatches }));
+    canvas.getContext('2d').drawImage(overlay, -0.5 * scale, -0.5 * scale, width * scale, height * scale);
     return canvas;
   }
 
   function show2d() {
-    const relief = reliefCanvas(data, 2, dark);
+    const [left, top, right, bottom] = focus;
+    const [mapWidth, mapHeight] = [right - left, bottom - top];
+    const relief = reliefCanvas(data, 4, dark, focus);
     relief.className = 'slope-map-relief';
     const wrapper = document.createElement('div');
     wrapper.className = 'slope-map-2d';
@@ -671,7 +717,7 @@ export async function mountSlopeMap(container, options) {
     highlight.setAttribute('stroke', '#ffd43b');
     highlight.setAttribute('stroke-linecap', 'round');
     highlight.setAttribute('stroke-linejoin', 'round');
-    highlight.setAttribute('stroke-width', String(36 / meta.metersPerPixel));
+    highlight.setAttribute('fill-rule', 'evenodd');
     highlight.style.display = 'none';
     svg.appendChild(highlight);
 
@@ -679,15 +725,17 @@ export async function mountSlopeMap(container, options) {
       if (!hit) { highlight.style.display = 'none'; return; }
       const feat = hit.kind === 'lift' ? meta.lifts[hit.index] : meta.runs[hit.index];
       if (!feat?.points?.length) { highlight.style.display = 'none'; return; }
-      highlight.setAttribute('d', pathData(feat.points, Boolean(feat.area)));
-      highlight.setAttribute('fill', feat.area ? 'rgba(255, 212, 59, 0.28)' : 'none');
+      const rings = hit.kind === 'run' && runRings(feat);
+      highlight.setAttribute('d', rings ? ringsPath(rings) : pathData(feat.points));
+      highlight.setAttribute('fill', rings ? 'rgba(255, 212, 59, 0.28)' : 'none');
+      highlight.setAttribute('stroke-width', String((rings ? 12 : 30) / meta.metersPerPixel));
       highlight.style.display = '';
     };
 
     const hitAt = event => {
       const box = svg.getBoundingClientRect();
-      const x = (event.clientX - box.left) / box.width * meta.width;
-      const y = (event.clientY - box.top) / box.height * meta.height;
+      const x = left + (event.clientX - box.left) / box.width * mapWidth;
+      const y = top + (event.clientY - box.top) / box.height * mapHeight;
       return nearestFeature(meta, x, y, 45 / meta.metersPerPixel);
     };
 
@@ -708,11 +756,11 @@ export async function mountSlopeMap(container, options) {
 
     stage.replaceChildren(wrapper);
     stage.classList.add('is-2d');
-    stage.style.aspectRatio = `${meta.width} / ${meta.height}`;
+    stage.style.aspectRatio = `${mapWidth} / ${mapHeight}`;
     const fit = () => {
-      const scale = Math.min(stage.clientWidth / meta.width, stage.clientHeight / meta.height);
-      wrapper.style.width = `${Math.floor(meta.width * scale)}px`;
-      wrapper.style.height = `${Math.floor(meta.height * scale)}px`;
+      const scale = Math.min(stage.clientWidth / mapWidth, stage.clientHeight / mapHeight);
+      wrapper.style.width = `${Math.floor(mapWidth * scale)}px`;
+      wrapper.style.height = `${Math.floor(mapHeight * scale)}px`;
     };
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
@@ -749,10 +797,8 @@ export async function mountSlopeMap(container, options) {
         if (!highest || h > highest.h) highest = { x, y, h };
       }
     }
-    const uphill = [highest.x - lowest.x, highest.y - lowest.y];
-    const labelAngle = Math.hypot(...uphill) > 1 ? Math.atan2(uphill[0], -uphill[1]) * 180 / Math.PI : 0;
     const textureSide = TEXTURE_MAX();
-    const firstTexture = await texture(textureSide, labelAngle);
+    const firstOverlay = await overlayTexture(textureSide);
     if (!isCurrent()) return null;
 
     let renderer = null;
@@ -767,7 +813,7 @@ export async function mountSlopeMap(container, options) {
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(dark ? '#1b2230' : '#cfe3f3');
-      scene.fog = new THREE.Fog(scene.background, Math.max(width, depth) * 1.6, Math.max(width, depth) * 4);
+      scene.fog = new THREE.Fog(scene.background);
 
       const geometry = new THREE.PlaneGeometry(width, depth, meta.width - 1, meta.height - 1);
       geometry.rotateX(-Math.PI / 2);
@@ -781,9 +827,33 @@ export async function mountSlopeMap(container, options) {
         map.anisotropy = renderer.capabilities.getMaxAnisotropy();
         return map;
       };
-      const material = new THREE.MeshLambertMaterial({ map: makeTexture(firstTexture) });
+      const rim = 0.45 * Math.min(focus[0], focus[1], meta.width - focus[2], meta.height - focus[3]);
+      const terrainRelief = () => reliefCanvas(data, 2, dark, undefined, Math.max(0, rim));
+      const material = new THREE.MeshLambertMaterial({ map: makeTexture(terrainRelief()), transparent: true });
       const terrainMesh = new THREE.Mesh(geometry, material);
       scene.add(terrainMesh);
+
+      // The runs lie on a second mesh that repeats the terrain's triangles under the focus area, so their texture
+      // stays sharp however far the terrain reaches.
+      const [columns, rows] = [focus[2] - focus[0], focus[3] - focus[1]];
+      const overlayGeometry = new THREE.PlaneGeometry((columns - 1) * mpp, (rows - 1) * mpp, columns - 1, rows - 1);
+      overlayGeometry.rotateX(-Math.PI / 2);
+      const overlayPosition = overlayGeometry.attributes.position;
+      for (let i = 0; i < overlayPosition.count; i++) {
+        const source = (focus[1] + Math.floor(i / columns)) * meta.width + focus[0] + i % columns;
+        overlayPosition.setXYZ(i, position.getX(source), position.getY(source), position.getZ(source));
+      }
+      overlayGeometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(overlayPosition.count * 3), 3));
+      for (let i = 0; i < overlayPosition.count; i++) {
+        const source = (focus[1] + Math.floor(i / columns)) * meta.width + focus[0] + i % columns;
+        overlayGeometry.attributes.normal.setXYZ(i, geometry.attributes.normal.getX(source), geometry.attributes.normal.getY(source), geometry.attributes.normal.getZ(source));
+      }
+      const overlayMaterial = new THREE.MeshLambertMaterial({
+        map: makeTexture(firstOverlay), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      });
+      const overlayMesh = new THREE.Mesh(overlayGeometry, overlayMaterial);
+      overlayMesh.renderOrder = 1;
+      scene.add(overlayMesh);
       scene.add(new THREE.HemisphereLight('#ffffff', '#7d8a96', 1.6));
       const sun = new THREE.DirectionalLight('#ffffff', 1.3);
       sun.position.set(-width, Math.max(width, depth), -depth);
@@ -805,13 +875,15 @@ export async function mountSlopeMap(container, options) {
       const highlightMaterial = new THREE.LineBasicMaterial({ color: '#ffd43b' });
       let highlightLine = null;
 
-      const defaultTarget = new THREE.Vector3(0, (high - low) * EXAGGERATION * 0.45, 0);
+      const defaultTarget = toWorld((focus[0] + focus[2]) / 2, (focus[1] + focus[3]) / 2);
+      defaultTarget.y = ((lowest.h + highest.h) / 2 - low) * EXAGGERATION;
       const downhill = new THREE.Vector3(lowest.x - highest.x, 0, lowest.y - highest.y);
       if (downhill.lengthSq() < 1e-6) downhill.set(0, 0, 1);
       downhill.normalize();
-      const reach = Math.max(width, depth);
+      const reach = Math.max(columns, rows) * mpp;
+      const span = Math.max(width, depth);
       const defaultPos = defaultTarget.clone().addScaledVector(downhill, reach * 0.8).add(new THREE.Vector3(0, reach * 0.5, 0));
-      const camera = new THREE.PerspectiveCamera(42, 1, 10, reach * 10);
+      const camera = new THREE.PerspectiveCamera(42, 1, 10, span * 4);
       camera.position.copy(defaultPos);
 
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -819,18 +891,69 @@ export async function mountSlopeMap(container, options) {
       controls.enableDamping = true;
       controls.maxPolarAngle = Math.PI * 0.47;
       controls.minDistance = reach * 0.12;
-      controls.maxDistance = reach * 2.6;
+      controls.maxDistance = span;
       controls.update();
 
       let frame = 0;
       let visible = true;
       let disposed = false;
+
+      // Labels are HTML over the canvas, so they face the viewer and stay sharp from every angle.
+      const labelLayer = document.createElement('div');
+      labelLayer.className = 'slope-map-labels';
+      let labels = [];
+      const buildLabels = () => {
+        labels = mapLabels(meta, matches, liftMatches, language, osmNames).map(({ kind, label, spots, closed }) => {
+          const node = document.createElement('span');
+          node.className = `is-${kind}${closed ? ' is-closed' : ''}`;
+          node.textContent = label;
+          return { node, spots: spots.map(([x, y]) => toWorld(x, y, kind === 'lift' ? LIFT_CLEARANCE : 4)) };
+        });
+        labelLayer.replaceChildren(...labels.map(({ node }) => node));
+        for (const label of labels) label.size = [label.node.offsetWidth, label.node.offsetHeight];
+      };
+      const step = new THREE.Vector3();
+      const hiddenByTerrain = point => {
+        for (let t = 0.04; t < 0.7; t += 0.04) {
+          step.lerpVectors(point, camera.position, t);
+          const [x, y] = [step.x / mpp + meta.width / 2, step.z / mpp + meta.height / 2];
+          if (x < 0 || y < 0 || x > meta.width || y > meta.height) return false;
+          if ((heightAt(data, x, y) - low) * EXAGGERATION > step.y + 12) return true;
+        }
+        return false;
+      };
+      const projected = new THREE.Vector3();
+      const placeLabels = () => {
+        const { clientWidth, clientHeight } = stage;
+        const placed = [];
+        for (const { node, spots, size } of labels) {
+          let box = null;
+          for (const spot of spots) {
+            projected.copy(spot).project(camera);
+            if (projected.z > 1 || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1) continue;
+            const x = (projected.x + 1) / 2 * clientWidth, y = (1 - projected.y) / 2 * clientHeight;
+            const candidate = [x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2];
+            if (placed.some(other => overlaps(candidate, other)) || hiddenByTerrain(spot)) continue;
+            box = candidate;
+            break;
+          }
+          node.style.visibility = box ? 'visible' : 'hidden';
+          if (!box) continue;
+          placed.push(box);
+          node.style.transform = `translate(${box[0].toFixed(1)}px, ${box[1].toFixed(1)}px)`;
+        }
+      };
       const requestRender = () => { if (!frame && !disposed) frame = requestAnimationFrame(render); };
       function render() {
         frame = 0;
         if (!visible || disposed) return;
         controls.update();
+        // The fog starts behind the resort at any zoom and hides the edge of the terrain.
+        const distance = camera.position.distanceTo(controls.target);
+        scene.fog.near = distance + span * 0.12;
+        scene.fog.far = distance + span * 0.6;
         renderer.render(scene, camera);
+        placeLabels();
       }
       controls.addEventListener('change', requestRender);
 
@@ -844,15 +967,17 @@ export async function mountSlopeMap(container, options) {
           const feat = hit.kind === 'lift' ? meta.lifts[hit.index] : meta.runs[hit.index];
           if (feat?.points?.length >= 2) {
             const clearance = hit.kind === 'lift' ? LIFT_CLEARANCE + 4 : 8;
-            const pts = feat.points.map(([x, y]) => toWorld(x, y, clearance));
-            highlightLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), highlightMaterial);
+            const rings = (hit.kind === 'run' && runRings(feat)) || [feat.points];
+            const pts = rings.flatMap(ring => ring.slice(1).flatMap((point, i) => [toWorld(...ring[i], clearance), toWorld(...point, clearance)]));
+            highlightLine = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), highlightMaterial);
             scene.add(highlightLine);
           }
         }
         requestRender();
       };
 
-      stage.replaceChildren(renderer.domElement);
+      stage.replaceChildren(renderer.domElement, labelLayer);
+      buildLabels();
       const resize = () => {
         const { clientWidth, clientHeight } = stage;
         if (!clientWidth || !clientHeight) return;
@@ -876,7 +1001,7 @@ export async function mountSlopeMap(container, options) {
         for (let step = 0; step < 18; step++) {
           camera.lookAt(defaultTarget);
           camera.updateMatrixWorld();
-          if (corners.every(point => { const p = point.clone().project(camera); return Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.85; })) break;
+          if (corners.every(point => { const p = point.clone().project(camera); return Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.72; })) break;
           camera.position.sub(defaultTarget).multiplyScalar(1.06).add(defaultTarget);
         }
       };
@@ -926,6 +1051,7 @@ export async function mountSlopeMap(container, options) {
       controls.addEventListener('start', () => { tooltip.hidden = true; });
 
       let refreshes = 0;
+      let reliefDark = dark;
       return {
         setHighlight,
         resetView() {
@@ -936,11 +1062,16 @@ export async function mountSlopeMap(container, options) {
         },
         async refresh() {
           const mine = ++refreshes;
-          const canvas = await texture(textureSide, labelAngle);
+          const canvas = await overlayTexture(textureSide);
           if (disposed || mine !== refreshes) return null;
-          material.map.dispose();
-          material.map = makeTexture(canvas);
-          material.needsUpdate = true;
+          overlayMaterial.map.dispose();
+          overlayMaterial.map = makeTexture(canvas);
+          if (reliefDark !== dark) {
+            reliefDark = dark;
+            material.map.dispose();
+            material.map = makeTexture(terrainRelief());
+          }
+          buildLabels();
           scene.background.set(dark ? '#1b2230' : '#cfe3f3');
           scene.fog.color.copy(scene.background);
           cableMaterial.color.set(dark ? '#f1f3f4' : '#202124');
@@ -960,11 +1091,15 @@ export async function mountSlopeMap(container, options) {
           geometry.dispose();
           material.map.dispose();
           material.dispose();
+          overlayGeometry.dispose();
+          overlayMaterial.map.dispose();
+          overlayMaterial.dispose();
           lifts.children.forEach(line => line.geometry.dispose());
           cableMaterial.dispose();
           renderer.dispose();
           renderer.forceContextLoss();
           renderer.domElement.remove();
+          labelLayer.remove();
         },
       };
     } catch (error) {

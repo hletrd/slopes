@@ -7,24 +7,30 @@
     "에코": ["Echo", "Eco"],
     "폭스트롯": "Foxtrot",
     "_ways": {
-      "477491141": { "name": "알파", "name_en": "Alpha" },
-      "477491142": { "name": "브라보", "name_en": "Bravo" },
-      "477491143": { "name": "에코", "name_en": "Eco" }
+      "477491141": {"name": "알파", "name_en": "Alpha"},
+      "477491142": {"name": "브라보", "name_en": "Bravo"},
+      "477491143": {"name": "에코", "name_en": "Eco"},
+      "478695573": {"name": "브라보", "name_en": "Bravo"},
+      "478695574": {"name": "알파", "name_en": "Alpha"},
+      "478695575": {"name": "찰리", "name_en": "Charlie"},
+      "478695576": {"name": "델타", "name_en": "Delta"},
+      "478695577": {"name": "에코", "name_en": "Eco"},
+      "478695578": {"name": "폭스트롯", "name_en": "Foxtrot"}
     }
   },
   "begaebong": {
     "_ways": {
-      "202491785": { "name": "베개봉 슬로프", "name_en": "Begaebong Slope", "difficulty": "intermediate" },
-      "202491787": { "name": "베개봉 리프트", "name_en": "Begaebong Lift" }
+      "202491785": {"name": "베개봉 슬로프", "name_en": "Begaebong Slope", "difficulty": "intermediate"},
+      "202491787": {"name": "베개봉 리프트", "name_en": "Begaebong Lift"}
     }
   },
   "bukpotaesan": {
     "_ways": {
-      "1314286324": { "name": "북포태산 슬로프 1", "name_en": "Bukpotaesan Slope 1", "difficulty": "intermediate" },
-      "1314286346": { "name": "북포태산 슬로프 2", "name_en": "Bukpotaesan Slope 2", "difficulty": "intermediate" },
-      "1314286347": { "name": "북포태산 슬로프 3", "name_en": "Bukpotaesan Slope 3", "difficulty": "easy" },
-      "1328217746": { "name": "북포태산 리프트 1", "name_en": "Bukpotaesan Lift 1" },
-      "1328217747": { "name": "북포태산 리프트 2", "name_en": "Bukpotaesan Lift 2" }
+      "1314286324": {"name": "북포태산 슬로프 1", "name_en": "Bukpotaesan Slope 1", "difficulty": "intermediate"},
+      "1314286346": {"name": "북포태산 슬로프 2", "name_en": "Bukpotaesan Slope 2", "difficulty": "intermediate"},
+      "1314286347": {"name": "북포태산 슬로프 3", "name_en": "Bukpotaesan Slope 3", "difficulty": "easy"},
+      "1328217746": {"name": "북포태산 리프트 1", "name_en": "Bukpotaesan Lift 1"},
+      "1328217747": {"name": "북포태산 리프트 2", "name_en": "Bukpotaesan Lift 2"}
     }
   },
   "elysian": {
@@ -35,56 +41,79 @@
     "호스/페가수스": "Pegasus",
     "디어": "Deer",
     "퓨마": "Puma",
-    "레퍼드": "Leopard"
+    "레퍼드": "Leopard",
+    "_ways": {
+      "1466352385": {"name": "드래곤", "name_en": "Dragon"},
+      "1466355709": {"name": "래빗", "name_en": "Rabbit"},
+      "1466355725": {"name": "디어", "name_en": "Deer"},
+      "1466355935": {"name": "호스", "name_en": "Horse"},
+      "1466355948": {"name": "페가수스", "name_en": "Pegasus"},
+      "1466355967": {"name": "제브라", "name_en": "Zebra"},
+      "1466356118": {"name": "팬더", "name_en": "Panda"},
+      "1466356189": {"name": "퓨마", "name_en": "Puma"},
+      "1466356348": {"name": "레퍼드", "name_en": "Leopard"},
+      "1466356400": {"name": "재규어", "name_en": "Jaguar"},
+      "1047299734": {"name": "E 리프트", "name_en": "Lift E"},
+      "1047299735": {"name": "B 리프트", "name_en": "Lift B"},
+      "1047299736": {"name": "A 리프트", "name_en": "Lift A"},
+      "1047299737": {"name": "C 리프트", "name_en": "Lift C"},
+      "1047299738": {"name": "D 리프트", "name_en": "Lift D"},
+      "1466356818": {"name": "A1 리프트", "name_en": "Lift A1"}
+    }
   },
   "high1": {
     "팰리스 곤돌라": "하이원 곤돌라"
   },
   "jisan": {
     "_ways": {
-      "535726780": { "name": "슬로프 1", "name_en": "Slope 1", "difficulty": "easy" },
-      "535718855": { "name": "슬로프 2", "name_en": "Slope 2", "difficulty": "intermediate" },
-      "535718856": { "name": "슬로프 3(어린이 전용)", "name_en": "Slope 3", "difficulty": "intermediate" },
-      "535718864": { "name": "슬로프 5", "name_en": "Slope 5", "difficulty": "advanced" },
-      "535718862": { "name": "슬로프 5", "name_en": "Slope 5", "difficulty": "advanced" },
-      "535718861": { "name": "슬로프 6", "name_en": "Slope 6", "difficulty": "expert" },
-      "535718863": { "name": "슬로프 6", "name_en": "Slope 6", "difficulty": "expert" },
-      "535718866": { "name": "슬로프 7", "name_en": "Slope 7", "difficulty": "advanced" },
-      "535718865": { "name": "슬로프 7", "name_en": "Slope 7", "difficulty": "advanced" },
-      "535718871": { "name": "레몬", "name_en": "Lemon" },
-      "535718870": { "name": "오렌지", "name_en": "Orange" },
-      "535718869": { "name": "뉴 오렌지", "name_en": "New Orange" },
-      "535718868": { "name": "블루", "name_en": "Blue" },
-      "535718867": { "name": "실버", "name_en": "Silver" }
+      "535726780": {"name": "슬로프 1", "name_en": "Slope 1", "difficulty": "easy"},
+      "535718855": {"name": "슬로프 2", "name_en": "Slope 2", "difficulty": "intermediate"},
+      "535718856": {"name": "슬로프 3(어린이 전용)", "name_en": "Slope 3", "difficulty": "intermediate"},
+      "535718864": {"name": "슬로프 5", "name_en": "Slope 5", "difficulty": "advanced"},
+      "535718862": {"name": "슬로프 5", "name_en": "Slope 5", "difficulty": "advanced"},
+      "535718861": {"name": "슬로프 6", "name_en": "Slope 6", "difficulty": "expert"},
+      "535718863": {"name": "슬로프 6", "name_en": "Slope 6", "difficulty": "expert"},
+      "535718866": {"name": "슬로프 7", "name_en": "Slope 7", "difficulty": "advanced"},
+      "535718865": {"name": "슬로프 7", "name_en": "Slope 7", "difficulty": "advanced"},
+      "535718871": {"name": "레몬", "name_en": "Lemon"},
+      "535718870": {"name": "오렌지", "name_en": "Orange"},
+      "535718869": {"name": "뉴 오렌지", "name_en": "New Orange"},
+      "535718868": {"name": "블루", "name_en": "Blue"},
+      "535718867": {"name": "실버", "name_en": "Silver"}
     }
   },
   "konjiam": {
     "_ways": {
-      "469518154": { "name": "씽큐 2 (구 제타)", "name_en": "ThinQ 2", "difficulty": "intermediate" },
-      "826463999": { "name": "씽큐 1 (구 제타)", "name_en": "ThinQ 1", "difficulty": "advanced" },
-      "826463998": { "name": "익시오(구 휘슬)", "name_en": "Ixio", "difficulty": "novice" },
-      "469518155": { "name": "홈봇 1/2(구 윈디)", "name_en": "Hom-Bot 2", "difficulty": "advanced" },
-      "826464001": { "name": "홈봇 1/2(구 윈디)", "name_en": "Hom-Bot 1", "difficulty": "advanced" },
-      "469518151": { "name": "홈봇 3(구 윈디)", "name_en": "Hom-Bot 3", "difficulty": "novice" },
-      "826464000": { "name": "홈봇 4(구 윈디)", "name_en": "Hom-Bot 4", "difficulty": "intermediate" },
-      "469518152": { "name": "CNP 1(구 게일)", "name_en": "CNP 1", "difficulty": "novice" },
-      "469518153": { "name": "CNP 2(구 게일)", "name_en": "CNP 2", "difficulty": "advanced" },
-      "486063094": { "name": "그램(구 하늬)", "name_en": "Gram" },
-      "945151678": { "name": "익시오(구 휘슬)", "name_en": "Ixio" },
-      "945151681": { "name": "씽큐(구 제타)", "name_en": "ThinQ" },
-      "945151680": { "name": "홈봇(구 윈디)", "name_en": "Hom-Bot" },
-      "945151682": { "name": "CNP(구 게일)", "name_en": "CNP" }
+      "469518154": {"name": "씽큐 2 (구 제타)", "name_en": "ThinQ 2", "difficulty": "intermediate"},
+      "826463999": {"name": "씽큐 1 (구 제타)", "name_en": "ThinQ 1", "difficulty": "advanced"},
+      "826463998": {"name": "익시오(구 휘슬)", "name_en": "Ixio", "difficulty": "novice"},
+      "469518155": {"name": "홈봇 1/2(구 윈디)", "name_en": "Hom-Bot 2", "difficulty": "advanced"},
+      "826464001": {"name": "홈봇 1/2(구 윈디)", "name_en": "Hom-Bot 1", "difficulty": "advanced"},
+      "469518151": {"name": "홈봇 3(구 윈디)", "name_en": "Hom-Bot 3", "difficulty": "novice"},
+      "826464000": {"name": "홈봇 4(구 윈디)", "name_en": "Hom-Bot 4", "difficulty": "intermediate"},
+      "469518152": {"name": "CNP 1(구 게일)", "name_en": "CNP 1", "difficulty": "novice"},
+      "469518153": {"name": "CNP 2(구 게일)", "name_en": "CNP 2", "difficulty": "advanced"},
+      "486063094": {"name": "그램(구 하늬)", "name_en": "Gram"},
+      "945151678": {"name": "익시오(구 휘슬)", "name_en": "Ixio"},
+      "945151681": {"name": "씽큐(구 제타)", "name_en": "ThinQ"},
+      "945151680": {"name": "홈봇(구 윈디)", "name_en": "Hom-Bot"},
+      "945151682": {"name": "CNP(구 게일)", "name_en": "CNP"}
     }
   },
   "mona": {
-    "골드밸리": "골드계곡",
     "레드골드브릿지": "Red to Gold",
     "레드파라다이스": ["레드 파라다이스", "Red Paradise"],
     "_lifts": {
       "뉴그린(6인승)": "메가그린"
     },
     "_ways": {
-      "376364815": { "name": "발왕산케이블카", "name_en": "Balwangsan Cable Car" }
+      "376364815": {"name": "발왕산케이블카", "name_en": "Balwangsan Cable Car"},
+      "533196094": {"name": "레드 파라다이스", "name_en": "Red Paradise"},
+      "533196095": {"name": "레드골드브릿지", "name_en": "Red to Gold"},
+      "533192155": {"name": "골드밸리", "name_en": "Gold Valley"},
+      "533192156": {"name": "골드밸리", "name_en": "Gold Valley"},
+      "533406248": {"name": "뉴옐로우", "name_en": "New Yellow"},
+      "533401531": {"name": "메가그린", "name_en": "Mega Green"}
     }
   },
   "muju": {
@@ -99,26 +128,6 @@
       "곤도라": "곤돌라"
     }
   },
-  "o2resort": {
-    "_ways": {
-      "791217768": { "name": "글로리2", "name_en": "Glory 2", "difficulty": "advanced" },
-      "791217769": { "name": "드림2", "name_en": "Dream 2", "difficulty": "easy" },
-      "791217773": { "name": "해피", "name_en": "Happy", "difficulty": "intermediate" },
-      "791217777": { "name": "글로리1", "name_en": "Glory 1", "difficulty": "advanced" },
-      "791217778": { "name": "첼린지2", "name_en": "Challenge 2", "difficulty": "expert" },
-      "791217779": { "name": "첼린지3", "name_en": "Challenge 3", "difficulty": "expert" },
-      "823362865": { "name": "글로리3", "name_en": "Glory 3", "difficulty": "advanced" },
-      "823362866": { "name": "드림1", "name_en": "Dream 1", "difficulty": "easy" },
-      "823362867": { "name": "글로리3", "name_en": "Glory 3", "difficulty": "advanced" },
-      "823362868": { "name": "헤드", "name_en": "Head", "difficulty": "intermediate" },
-      "823362869": { "name": "첼린지3", "name_en": "Challenge 3", "difficulty": "expert" },
-      "823362870": { "name": "해피", "name_en": "Happy", "difficulty": "intermediate" },
-      "823362871": { "name": "글로리2", "name_en": "Glory 2", "difficulty": "advanced" },
-      "791217770": { "name": "토마토", "name_en": "Tomato" },
-      "791217774": { "name": "곤돌라", "name_en": "Gondola" },
-      "791217775": { "name": "체리", "name_en": "Cherry" }
-    }
-  },
   "phoenix": {
     "챔피온": "챔피언",
     "호크": ["호크1", "호크2"],
@@ -126,10 +135,32 @@
       "곤돌라": "Phoenix Pyeongchang Gondola"
     },
     "_ways": {
-      "535362939": { "name": "이글", "name_en": "Eagle" },
-      "535362940": { "name": "콘돌", "name_en": "Condor" },
-      "535362941": { "name": "스패로우", "name_en": "Sparrow" },
-      "535363648": { "name": "호크", "name_en": "Hawk" }
+      "535362939": {"name": "이글", "name_en": "Eagle"},
+      "535362940": {"name": "콘돌", "name_en": "Condor"},
+      "535362941": {"name": "스패로우", "name_en": "Sparrow"},
+      "535363648": {"name": "호크", "name_en": "Hawk"},
+      "535362943": {"name": "곤돌라", "name_en": "Phoenix Pyeongchang Gondola"},
+      "334275339": {"name": "파노라마", "name_en": "Panorama"},
+      "334275340": {"name": "스패로우", "name_en": "Sparrow"},
+      "334275341": {"name": "파라다이스", "name_en": "Paradise"},
+      "334275342": {"name": "챔피언", "name_en": "Champion"},
+      "334275676": {"name": "디지", "name_en": "Dizzy"},
+      "334275677": {"name": "환타지", "name_en": "Fantasy"},
+      "334275678": {"name": "펭귄", "name_en": "Penguin"},
+      "334275679": {"name": "밸리", "name_en": "Valley"},
+      "334275681": {"name": "호크2", "name_en": "Hawk 2"},
+      "531574385": {"name": "호크1", "name_en": "Hawk 1"},
+      "334275682": {"name": "익스트림 파크", "name_en": "Extreme Park"},
+      "334275684": {"name": "듀크", "name_en": "Duke"},
+      "334275685": {"name": "도도", "name_en": "Dodo"},
+      "334275689": {"name": "모글", "name_en": "Mogul"},
+      "334275690": {"name": "마스터즈", "name_en": "Masters"},
+      "1420120398": {"name": "이상호", "name_en": "Lee Sang-ho"},
+      "1420120399": {"name": "듀크", "name_en": "Duke"},
+      "1420120608": {"name": "하프파이프", "name_en": "Halfpipe"},
+      "1420121130": {"name": "보드크로스", "name_en": "Board Cross"},
+      "535362938": {"name": "펭귄", "name_en": "Penguin"},
+      "535363647": {"name": "팔콘", "name_en": "Falcon"}
     }
   },
   "vivaldi": {
@@ -145,30 +176,56 @@
     "테크노Ⅱ": "Techno",
     "락": "Rock",
     "_ways": {
-      "1427700383": { "name": "곤돌라", "name_en": "Gondola" },
-      "1427700386": { "name": "락", "name_en": "Rock" },
-      "1427700387": { "name": "테크노", "name_en": "Techno" },
-      "1427700388": { "name": "힙합 1", "name_en": "Hip-hop 1" },
-      "1427700389": { "name": "힙합 2", "name_en": "Hip-hop 2" },
-      "1427700390": { "name": "발라드 1", "name_en": "Ballad 1" },
-      "1427700391": { "name": "발라드 2", "name_en": "Ballad 2" },
-      "1427700392": { "name": "재즈", "name_en": "Jazz" },
-      "1427700393": { "name": "스노위랜드 곤돌라", "name_en": "Snowyland Gondola" }
+      "1427700383": {"name": "곤돌라", "name_en": "Gondola"},
+      "1427700386": {"name": "락", "name_en": "Rock"},
+      "1427700387": {"name": "테크노", "name_en": "Techno"},
+      "1427700388": {"name": "힙합 1", "name_en": "Hip-hop 1"},
+      "1427700389": {"name": "힙합 2", "name_en": "Hip-hop 2"},
+      "1427700390": {"name": "발라드 1", "name_en": "Ballad 1"},
+      "1427700391": {"name": "발라드 2", "name_en": "Ballad 2"},
+      "1427700392": {"name": "재즈", "name_en": "Jazz"},
+      "1427700393": {"name": "스노위랜드 곤돌라", "name_en": "Snowyland Gondola"},
+      "739049321": {"name": "블루스", "name_en": "Blues"},
+      "996683268": {"name": "락", "name_en": "Rock"},
+      "996683269": {"name": "클래식", "name_en": "Classic"},
+      "996683270": {"name": "클래식", "name_en": "Classic"},
+      "996683271": {"name": "클래식", "name_en": "Classic"},
+      "996683272": {"name": "레게", "name_en": "Reggae"},
+      "996683273": {"name": "재즈", "name_en": "Jazz"},
+      "996683274": {"name": "테크노", "name_en": "Techno"},
+      "996683275": {"name": "펑키", "name_en": "Funky"},
+      "996683276": {"name": "힙합", "name_en": "Hip-hop"},
+      "996683277": {"name": "발라드", "name_en": "Ballad"},
+      "996685261": {"name": "발라드", "name_en": "Ballad"}
     }
   },
   "wellihilli": {
     "D+": "델타플러스 D+",
     "_ways": {
-      "1036272167": { "name": "델타 무빙워크", "name_en": "Delta Moving Walk" }
+      "1036272167": {"name": "델타 무빙워크", "name_en": "Delta Moving Walk"}
     }
   },
-  "pine": {
+  "edenvalley": {
     "_ways": {
-      "535722644": { "name": "북쪽 초급 슬로프", "name_en": "North Novice Run" },
-      "535722640": { "name": "북쪽 서편 슬로프", "name_en": "North West Run" },
-      "535722639": { "name": "북쪽 연결 슬로프", "name_en": "North Link" },
-      "535722641": { "name": "북동쪽 외곽 슬로프", "name_en": "Northeast Outer Run" },
-      "535722638": { "name": "북동쪽 상급 슬로프", "name_en": "Northeast Advanced Run" }
+      "295407261": {"name": "우라누스", "name_en": "Uranus"},
+      "295407266": {"name": "메인", "name_en": "Main"},
+      "295407271": {"name": "머큐리", "name_en": "Mercury"},
+      "295407273": {"name": "비너스", "name_en": "Venus"},
+      "295407275": {"name": "주피터", "name_en": "Jupiter"},
+      "295407277": {"name": "새턴", "name_en": "Saturn"},
+      "295407278": {"name": "베이직", "name_en": "Basic"}
+    }
+  },
+  "masikryong": {
+    "_ways": {
+      "437500542": {"name": "초보자 주로", "name_en": "Beginners Slope"}
+    }
+  },
+  "o2resort": {
+    "_ways": {
+      "791217770": {"name": "토마토", "name_en": "Tomato"},
+      "791217774": {"name": "곤돌라", "name_en": "Gondola"},
+      "791217775": {"name": "체리", "name_en": "Cherry"}
     }
   }
 }

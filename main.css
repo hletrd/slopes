@@ -2825,6 +2825,36 @@ body.light-mode .location-name.clickable:hover {
   height: 100%;
 }
 
+.slope-map-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.slope-map-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 2px;
+  color: #111;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 1px 1px 1px #fff, -1px -1px 1px #fff;
+  visibility: hidden;
+}
+
+.slope-map-labels .is-closed {
+  color: #4b535e;
+}
+
+.slope-map-labels .is-lift {
+  color: #5b3a8c;
+  font-size: 11px;
+}
+
 .slope-map-2d {
   position: relative;
   margin: 0 auto;
