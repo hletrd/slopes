@@ -112,9 +112,9 @@ async function minifyCssFile(sourcePath, destPath) {
   }
 }
 
-async function addCommitHash(htmlFilePath) {
-  let content = await readFile(htmlFilePath, 'utf8');
-  if (htmlFilePath.includes('index.html') && content.includes('{commit}')) {
+async function addCommitHash(sourcePath, destPath) {
+  let content = await readFile(sourcePath, 'utf8');
+  if (path.basename(sourcePath) === 'index.html' && content.includes('{commit}')) {
     try {
       const gitCommit = execSync('git rev-parse HEAD').toString().trim();
       const shortCommit = gitCommit.substring(0, 7);
@@ -130,19 +130,19 @@ async function addCommitHash(htmlFilePath) {
       console.error('Error getting git commit hash:', error);
     }
   }
-  await writeFile(htmlFilePath, content, 'utf8');
+  await writeFile(destPath, content, 'utf8');
 }
 
 async function minifyHtmlFile(sourcePath, destPath) {
   try {
-    await addCommitHash(sourcePath);
-    execSync(`"${HTML_MINIFIER_PATH}" --collapse-whitespace --remove-comments --remove-optional-tags --remove-redundant-attributes --remove-script-type-attributes --remove-tag-whitespace --use-short-doctype --minify-css true --minify-js true -o "${destPath}" "${sourcePath}"`);
+    await addCommitHash(sourcePath, destPath);
+    execSync(`"${HTML_MINIFIER_PATH}" --collapse-whitespace --remove-comments --remove-optional-tags --remove-redundant-attributes --remove-script-type-attributes --remove-tag-whitespace --use-short-doctype --minify-css true --minify-js true -o "${destPath}" "${destPath}"`);
     console.log(`  Minified HTML: ${path.basename(sourcePath)}`);
 
     await addCacheBusting(destPath);
   } catch (error) {
     console.error(`Error minifying HTML ${sourcePath}:`, error);
-    await copyFile(sourcePath, destPath);
+    await addCommitHash(sourcePath, destPath);
     await addCacheBusting(destPath);
     console.log(`  (Fallback) Copied HTML without minification: ${path.basename(sourcePath)}`);
   }
@@ -153,10 +153,10 @@ async function addCacheBusting(htmlFilePath) {
     let content = await readFile(htmlFilePath, 'utf8');
 
     // Only apply cache busting to local JS files (not starting with http://, https:// or //)
-    content = content.replace(/(src=["'])(?!https?:\/\/|\/\/)([^"']*\.js)(["'])/g, `$1$2?v=${CACHE_BUSTER}$3`);
+    content = content.replace(/(src=["'])(?!https?:\/\/|\/\/)([^"'?]*\.js)(?:\?v=[^"']*)?(["'])/g, `$1$2?v=${CACHE_BUSTER}$3`);
 
     // Only apply cache busting to local CSS files (not starting with http://, https:// or //)
-    content = content.replace(/(href=["'])(?!https?:\/\/|\/\/)([^"']*\.css)(["'])/g, `$1$2?v=${CACHE_BUSTER}$3`);
+    content = content.replace(/(href=["'])(?!https?:\/\/|\/\/)([^"'?]*\.css)(?:\?v=[^"']*)?(["'])/g, `$1$2?v=${CACHE_BUSTER}$3`);
 
     await writeFile(htmlFilePath, content, 'utf8');
     console.log(`  Added cache busting to local files in: ${path.basename(htmlFilePath)}`);
