@@ -22,15 +22,54 @@ UA = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
 TIMEOUT = 20
 # Session keys shared by every resort: 새벽 dawn, 주간 day, 야간 night, 심야/백야 late.
 SESSIONS = ('dawn', 'day', 'night', 'late')
+HOUR_KEYS = ('dawn', 'day', 'grooming', 'night', 'late')
+TIME_RANGE_RE = re.compile(r'(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})')
+GROOMING_RE = re.compile(r'정설|정비|브레이크')
 
 
 def clean(text):
     return re.sub(r'\s+', ' ', text or '').strip()
 
 
-def item(name, sessions, level=None, note=None, group=None, is_open=None):
+def normalize_hhmm(value):
+    text = clean(value)
+    if re.fullmatch(r'\d{4}', text):
+        return f'{text[:2]}:{text[2:]}'
+    match = re.fullmatch(r'(\d{1,2}):(\d{2})', text)
+    return f'{int(match.group(1)):02d}:{match.group(2)}' if match else None
+
+
+def format_range(start, end):
+    a, b = normalize_hhmm(start), normalize_hhmm(end)
+    return f'{a}~{b}' if a and b else None
+
+
+def find_range(text):
+    match = TIME_RANGE_RE.search(text or '')
+    return format_range(match.group(1), match.group(2)) if match else None
+
+
+def to_minutes(hhmm):
+    h, m = (int(part) for part in hhmm.split(':'))
+    return h * 60 + m
+
+
+def finalize_hours(hours):
+    out = {key: value for key, value in (hours or {}).items() if key in HOUR_KEYS and value}
+    if 'grooming' not in out and out.get('day') and out.get('night'):
+        day_end = out['day'].split('~')[1]
+        night_start = out['night'].split('~')[0]
+        gap = to_minutes(night_start) - to_minutes(day_end)
+        if 30 <= gap <= 180:
+            out['grooming'] = f'{day_end}~{night_start}'
+    return out
+
+
+def item(name, sessions, level=None, note=None, group=None, is_open=None, grooming=False):
     sessions = {key: bool(value) for key, value in sessions.items() if key in SESSIONS and value is not None}
     entry = {'name': clean(name), 'open': any(sessions.values()) if is_open is None else bool(is_open), 'sessions': sessions}
+    if grooming:
+        entry['grooming'] = True
     if level:
         entry['level'] = clean(level)
     if note:
@@ -62,6 +101,17 @@ def html_of(response):
 # 모나 용평: server-rendered tables, OPEN/CLOSE per day and night.
 def parse_mona(html):
     page = soup(html)
+    hours = {}
+    slope_body = page.select_one('tbody#slopeStatus')
+    table = slope_body.find_parent('table') if slope_body else None
+    if table and table.thead:
+        header_rows = table.thead.find_all('tr')
+        if len(header_rows) >= 2:
+            times = [find_range(cell.get_text(' ', strip=True)) for cell in header_rows[1].find_all(['th', 'td'])]
+            if len(times) >= 1 and times[0]:
+                hours['day'] = times[0]
+            if len(times) >= 2 and times[1]:
+                hours['night'] = times[1]
 
     def rows(body):
         out, level = [], None
@@ -72,36 +122,55 @@ def parse_mona(html):
             cells = row.find_all('td')
             if len(cells) < 3:
                 continue
-            sessions = {'day': cells[1].get_text(strip=True) == 'OPEN', 'night': cells[2].get_text(strip=True) == 'OPEN'}
-            out.append(item(cells[0].get_text(), sessions, level, cells[-1].get_text() if len(cells) > 3 else None))
+            day_text, night_text = cells[1].get_text(strip=True), cells[2].get_text(strip=True)
+            note = cells[-1].get_text() if len(cells) > 3 else None
+            sessions = {'day': day_text == 'OPEN', 'night': night_text == 'OPEN'}
+            grooming = bool(GROOMING_RE.search(f'{day_text} {night_text} {note or ""}'))
+            out.append(item(cells[0].get_text(), sessions, level, note, grooming=grooming))
         return out
-    return {'slopes': rows('slopeStatus'), 'lifts': rows('liftStatus')}
+    result = {'slopes': rows('slopeStatus'), 'lifts': rows('liftStatus')}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 # 알펜시아: the page embeds each slope's season date ranges and its own script compares them with today.
 def parse_alpensia(html, today):
     match = re.search(r"\$\.parseJSON\('(.*?)'\);", html, re.S)
     rows = json.loads(match.group(1).replace('\\\\', '\\'))
-    slopes = {}
+    slopes, hours = {}, {}
     for row in rows:
         parts = [part.strip() for part in row['ski700ConditionStatusTitle'].split(' - ')]
-        if len(parts) < 2 or parts[0] == '구분':
+        if len(parts) < 2:
+            continue
+        if parts[0] == '구분':
+            text_value = (row.get('ski700ConditionStatusData') or '').strip()
+            if parts[-1] == '주간':
+                hours['day'] = find_range(text_value)
+            elif parts[-1] == '야간':
+                hours['night'] = find_range(text_value)
             continue
         slopes.setdefault(parts[0], {})['-'.join(parts[1:])] = (row.get('ski700ConditionStatusData') or '').strip()
     day = today.isoformat()
 
     def within(fields, start, end):
         return bool(fields.get(start) and fields.get(end) and fields[start] <= day <= fields[end])
-    return {'scheduled': True, 'slopes': [
+    result = {'scheduled': True, 'slopes': [
         item(name, {'day': within(fields, '주간-오픈일', '주간-종료일'), 'night': within(fields, '야간-오픈일', '야간-종료일')},
              fields.get('난이도'))
         for name, fields in slopes.items()]}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 # 하이원: one table, the first row of each slope group carries the group name in a rowspan cell.
 def parse_high1(html):
+    page = soup(html)
     out, group = [], None
-    for row in soup(html).select('table.p-table tbody tr'):
+    for row in page.select('table.p-table tbody tr'):
         cells = row.find_all('td')
         if not cells:
             continue
@@ -110,8 +179,10 @@ def parse_high1(html):
             cells = cells[1:]
         if len(cells) < 4:
             continue
-        sessions = {'day': cells[1].get_text(strip=True) == 'OPEN', 'night': cells[2].get_text(strip=True) == 'OPEN'}
-        out.append(item(f'{group} {cells[0].get_text(strip=True)}', sessions, cells[3].get_text()))
+        day_text, night_text = cells[1].get_text(strip=True), cells[2].get_text(strip=True)
+        sessions = {'day': day_text == 'OPEN', 'night': night_text == 'OPEN'}
+        grooming = bool(GROOMING_RE.search(f'{day_text} {night_text}'))
+        out.append(item(f'{group} {cells[0].get_text(strip=True)}', sessions, cells[3].get_text(), grooming=grooming))
     return {'slopes': out}
 
 
@@ -134,18 +205,42 @@ def parse_o2resort(html):
             states.append(match.group(1) == 'open' if match else None)
         out.append(item(name, {'day': states[0] if states else None, 'night': states[1] if len(states) > 1 else None},
                         level if len(cells) >= 6 else None))
-    return {'slopes': out}
+    hours = {}
+    for li in page.select('ul.commentList li'):
+        line = clean(li.get_text(' '))
+        if '슬 로 프' in line or '슬로프' in line:
+            am = re.search(r'오전\)\s*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', line)
+            pm = re.search(r'오후\)\s*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', line)
+            if am and pm:
+                hours['day'] = format_range(am.group(1), pm.group(2))
+            elif am:
+                hours['day'] = format_range(am.group(1), am.group(2))
+            night = re.search(r'야간\s*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', line)
+            if night:
+                hours['night'] = format_range(night.group(1), night.group(2))
+    result = {'slopes': out}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 # 휘닉스: JSON with one row per slope and open session; a slope with no open session has a single bare row.
 def parse_phoenix(rows):
-    slopes = {}
+    slopes, hours = {}, {}
     for row in rows:
         entry = slopes.setdefault(row['slopeNm'], {'level': row.get('dfflyNm'), 'sessions': {'day': False, 'night': False}})
         session = {'주간': 'day', '야간': 'night', '심야': 'late'}.get(row.get('slopeOpenDivNm'))
         if session:
             entry['sessions'][session] = row.get('slopeOpenYn') == 'Y'
-    return {'slopes': [item(name, entry['sessions'], entry['level']) for name, entry in slopes.items()]}
+            rng = find_range(row.get('slopeOpenTime'))
+            if rng and session not in hours:
+                hours[session] = rng
+    result = {'slopes': [item(name, entry['sessions'], entry['level']) for name, entry in slopes.items()]}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 # 웰리힐리: JSON keyed by slope code; zone names and levels live in the site's own script.
@@ -162,20 +257,38 @@ def welli_sessions(row):
 
 
 def parse_wellihilli(slopes, lifts):
-    out = []
+    out, hours = [], {}
     for row in slopes:
+        if not hours.get('day'):
+            hours['day'] = format_range(row.get('aftnStrt'), row.get('aftnEnd'))
+        if not hours.get('night'):
+            hours['night'] = format_range(row.get('mngtStrt'), row.get('mngtEnd'))
+        if not hours.get('late') and row.get('angt') == 'Y':
+            hours['late'] = format_range(row.get('angtStrt'), row.get('angtEnd'))
         code = row['dtlTp']
         if code not in WELLI_LEVELS:  # The site hides codes it has no name for (E+, Z1).
             continue
         name = 'A1 (펀파크)' if code == 'A1' else code
-        out.append(item(name, welli_sessions(row), WELLI_LEVELS[code], row.get('rmrk'), WELLI_ZONES.get(code[0])))
+        note = row.get('rmrk')
+        out.append(item(name, welli_sessions(row), WELLI_LEVELS[code], note, WELLI_ZONES.get(code[0]),
+                        grooming=bool(GROOMING_RE.search(note or ''))))
     lift_out = [item(WELLI_LIFTS.get(row['dtlTp'], row['dtlTp']), welli_sessions(row), note=row.get('rmrk')) for row in lifts]
-    return {'slopes': out, 'lifts': lift_out}
+    result = {'slopes': out, 'lifts': lift_out}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 # 무주: lists with five session cells (새벽, 오전, 오후, 야간, 자정); an open cell has class "on".
 def parse_muju(html):
     page = soup(html)
+    hours = {}
+    text = clean(page.get_text(' '))
+    for label, key in (('새벽', 'dawn'), ('주간', 'day'), ('야간', 'night'), ('자정', 'late')):
+        match = re.search(rf'{label}\s*(\d{{1,2}}:\d{{2}})\s*[~-]\s*(\d{{1,2}}:\d{{2}})', text)
+        if match:
+            hours[key] = format_range(match.group(1), match.group(2))
 
     def block(root):
         out = []
@@ -189,22 +302,44 @@ def parse_muju(html):
             name = texts[1] if len(texts) >= 3 else texts[0]
             out.append(item(name, {'dawn': on[0], 'day': on[1] or on[2], 'night': on[3], 'late': on[4]}))
         return out
-    return {'slopes': block(page.select_one('#slope')), 'lifts': block(page.select_one('#lift'))}
+    result = {'slopes': block(page.select_one('#slope')), 'lifts': block(page.select_one('#lift'))}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 # 비발디파크: per-course entries line up with the day, night and late-night time zones in order.
 def parse_vivaldi(data):
     body = data.get('body') or {}
     zones = body.get('dateTimezoneList') or []
-    keys = [{'DAY': 'day', 'NIGHT': 'night', 'ALL_NIGHT': 'late'}.get(zone.get('statusTimezoneCd')) for zone in zones]
+    zone_map = {'DAY': 'day', 'NIGHT': 'night', 'ALL_NIGHT': 'late'}
+    keys = [zone_map.get(zone.get('statusTimezoneCd')) for zone in zones]
+    hours = {}
+    for key, zone in zip(keys, zones):
+        if not key:
+            continue
+        # Inactive ALL_NIGHT rows carry placeholder daytime hours (0900~1800) on off-peak days.
+        if key == 'late' and zone.get('openYn') != 'Y':
+            continue
+        rng = format_range(zone.get('bgnTime'), zone.get('endTime'))
+        if rng:
+            hours[key] = rng
     out = []
     for course in (zones[0].get('courseList') or []) if zones else []:
         sessions = {}
+        grooming = False
         for key, state in zip(keys, course.get('dateCourseTimezoneList') or []):
             if key:
                 sessions[key] = state.get('openCd') == 'OPEN'
-        out.append(item(course['courseNm'], sessions, course.get('courseCdNm')))
-    return {'slopes': out}
+                if GROOMING_RE.search(state.get('openCdNm') or ''):
+                    grooming = True
+        out.append(item(course['courseNm'], sessions, course.get('courseCdNm'), grooming=grooming))
+    result = {'slopes': out}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 # 엘리시안 강촌: JSON rows with "1"/"0" flags per session.
@@ -226,8 +361,9 @@ def parse_konjiam(html):
         cells = [cell.get_text(strip=True) for cell in row.find_all(['th', 'td'])]
         if len(cells) < 5:
             continue
+        grooming = any(GROOMING_RE.search(cell) for cell in cells[2:5])
         slopes.append(item(cells[0], {'day': cells[2].lower() == 'open', 'night': cells[3].lower() == 'open',
-                                      'late': cells[4].lower() == 'open'}, cells[1]))
+                                      'late': cells[4].lower() == 'open'}, cells[1], grooming=grooming))
     lifts = []
     if len(tables) > 1:
         rows = tables[1].find_all('tr')
@@ -239,6 +375,8 @@ def parse_konjiam(html):
 
 # 지산: one column per slope, one row per session, status as an icon image.
 def parse_jisan(html):
+    hours = {}
+
     def table(node, with_level):
         rows = node.find_all('tr')
         names = [cell.get_text(strip=True) for cell in rows[0].find_all('th')][1:]
@@ -250,27 +388,50 @@ def parse_jisan(html):
                 cells = row.find_all(['th', 'td'])
                 if index + 1 >= len(cells):
                     continue
-                key = {'주간': 'day', '야간': 'night', '심야': 'late'}.get(cells[0].get_text(strip=True).split('(')[0])
+                header_text = cells[0].get_text(' ', strip=True)
+                key = {'주간': 'day', '야간': 'night', '심야': 'late'}.get(header_text.split('(')[0].strip())
                 image = cells[index + 1].img
                 if key:
+                    if key not in hours:
+                        hours[key] = find_range(header_text)
                     sessions[key] = bool(image) and image.get('src', '').endswith('slope_open.png')
             # Jisan numbers most slopes ("1-1", "3(어린이 전용)"), which reads better with a noun in front.
             label = f'슬로프 {name}' if with_level and name[:1].isdigit() else name
             out.append(item(label, sessions, levels[index] if index < len(levels) else None))
         return out
     tables = soup(html).select('table.slope_table')
-    return {'slopes': table(tables[0], True), 'lifts': table(tables[1], False) if len(tables) > 1 else []}
+    result = {'slopes': table(tables[0], True), 'lifts': table(tables[1], False) if len(tables) > 1 else []}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
-# 오크밸리: JSON grouped by level; open1-open5 are the 09-13, 13-17, 17-18:30, 18:30-22 and 18:30-23 sessions.
-# Each slope also has its own `open` flag, which the site sets even when no session flag is on.
+# 오크밸리: JSON grouped by level; open1/2 are morning/afternoon (day), open3 is grooming (정설시간),
+# open4 is night, and open5 is extended night (late). Each slope also has its own `open` flag.
 def parse_oakvalley(data):
     data = data['data']
-    slopes = [item(entry['name'], {'day': entry.get('open1') or entry.get('open2'), 'night': entry.get('open3') or entry.get('open4'),
+    hours = {}
+    day_start = data.get('startTime1') if data.get('open1') else data.get('startTime2')
+    day_end = data.get('endTime2') if data.get('open2') else data.get('endTime1')
+    if data.get('open1') or data.get('open2'):
+        hours['day'] = format_range(day_start, day_end)
+    if data.get('open3'):
+        hours['grooming'] = format_range(data.get('startTime3'), data.get('endTime3'))
+    if data.get('open4'):
+        hours['night'] = format_range(data.get('startTime4'), data.get('endTime4'))
+    if data.get('open5'):
+        hours['late'] = format_range(data.get('startTime5'), data.get('endTime5'))
+    slopes = [item(entry['name'], {'day': entry.get('open1') or entry.get('open2'), 'night': entry.get('open4'),
                                    'late': entry.get('open5')}, group.get('levelCategoryValue'),
-                   is_open=bool(entry.get('open')) or any(entry.get(f'open{index}') for index in range(1, 6)))
+                   is_open=bool(entry.get('open')) or any(entry.get(f'open{index}') for index in (1, 2, 4, 5)),
+                   grooming=bool(entry.get('open3')))
               for group in data.get('groups') or [] for entry in group.get('items') or []]
-    return {'slopes': slopes, 'note': clean(data.get('description'))}
+    result = {'slopes': slopes, 'note': clean(data.get('description'))}
+    hours = finalize_hours(hours)
+    if hours:
+        result['hours'] = hours
+    return result
 
 
 def fetch(resort, now):

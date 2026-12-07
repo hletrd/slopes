@@ -48,7 +48,7 @@ const filesToCopy = {
   json: ['manifest.json'],
   resources: ['preview.png', 'favicon.ico'],
   xml: ['sitemap.xml', 'robots.txt'],
-  modules: ['stream-routing.mjs', 'weather-data.mjs', 'slope-map.mjs']
+  modules: ['stream-routing.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-status.mjs']
 };
 
 const screenshots = [

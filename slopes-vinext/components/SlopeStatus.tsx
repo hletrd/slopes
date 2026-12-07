@@ -2,49 +2,52 @@
 
 import React, { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import type { ResortSlopeStatus, SlopeStatusItem } from "@/lib/types";
+import type { ResortSlopeHours, ResortSlopeStatus, SlopeStatusItem } from "@/lib/types";
+import {
+  SLOPE_SESSIONS,
+  currentOperatingPhase,
+  formatStatusTime,
+  isStatusVisible,
+  itemDisplayName,
+  levelClass,
+  scheduleSlots,
+  sortStatusItems,
+} from "../../slope-status.mjs";
 
-// Mirrors renderSlopeStatus in main.js: a one-line summary that expands to the slope and lift lists.
-const SESSIONS = ["dawn", "day", "night", "late"] as const;
-const LEVEL_CLASSES: [RegExp, string][] = [
-  [/익스트림|파크|park/i, "park"], [/최상/, "expert"], [/중상/, "advanced"], [/상급/, "advanced"],
-  [/초중|초\/중/, "novice"], [/중급/, "intermediate"], [/초/, "beginner"],
-];
 const OPEN_KEY = "slopeStatusOpen";
-const MAX_AGE = 3 * 60 * 60 * 1000;
 
-function levelClass(level: string) {
-  return LEVEL_CLASSES.find(([pattern]) => pattern.test(level))?.[1] ?? "other";
-}
-
-function formatTime(value?: string) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const dayOf = (d: Date) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }).format(d);
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(date).map((part) => [part.type, part.value]));
-  const time = `${parts.hour}:${parts.minute}`;
-  return dayOf(date) === dayOf(new Date()) ? time : `${parts.month}/${parts.day} ${time}`;
-}
-
-function StatusList({ items, kind }: { items: SlopeStatusItem[]; kind: string }) {
+function StatusList({
+  items,
+  kind,
+  hours,
+  inGrooming,
+}: {
+  items: SlopeStatusItem[];
+  kind: string;
+  hours?: ResortSlopeHours;
+  inGrooming: boolean;
+}) {
   const { t } = useI18n();
-  const sorted = items.map((item, index) => ({ item, index }))
-    .sort((a, b) => Number(b.item.open) - Number(a.item.open) || a.index - b.index);
   return (
     <ul className={`slope-status-list slope-status-${kind}`}>
-      {sorted.map(({ item, index }) => {
-        const sessions = SESSIONS.filter((key) => item.sessions?.[key]);
-        const name = item.group && !item.name.includes(item.group) ? `${item.group} ${item.name}` : item.name;
+      {sortStatusItems(items).map(({ item, index }) => {
+        const sessions = SLOPE_SESSIONS.filter((key) => item.sessions?.[key]);
+        const isGrooming = Boolean(item.grooming || (inGrooming && item.open));
+        const rowClass = isGrooming ? "is-grooming" : item.open ? "is-open" : "is-closed";
         return (
-          <li key={`${index}-${item.name}`} className={item.open ? "is-open" : "is-closed"}>
+          <li key={`${index}-${item.name}`} className={rowClass}>
             <span className="slope-status-dot" />
-            <span className="slope-status-name">{name}</span>
+            <span className="slope-status-name">{itemDisplayName(item)}</span>
             {item.level && <span className={`slope-level slope-level-${levelClass(item.level)}`}>{item.level}</span>}
+            {isGrooming && <span className="slope-status-grooming">{t("slopeStatus.groomingNow")}</span>}
             {sessions.length > 0 && (
-              <span className="slope-status-sessions">{sessions.map((key) => t(`slopeStatus.sessions.${key}`)).join(" · ")}</span>
+              <span className="slope-status-sessions">
+                {sessions.map((key) => {
+                  const label = t(`slopeStatus.sessions.${key}`);
+                  const range = hours?.[key];
+                  return range ? `${label} ${range}` : label;
+                }).join(" · ")}
+              </span>
             )}
             {item.note && <span className="slope-status-note">{item.note}</span>}
           </li>
@@ -60,14 +63,15 @@ export function SlopeStatus({ status, officialUrl }: { status?: ResortSlopeStatu
   useEffect(() => {
     try { setOpen(localStorage.getItem(OPEN_KEY) === "1"); } catch { /* Storage can be unavailable. */ }
   }, []);
-  const slopes = status?.slopes ?? [];
-  if (!status || slopes.length === 0) return null;
-  // A site that keeps failing would otherwise go on showing its last open slopes overnight.
-  if (status.ok === false && !(Date.now() - new Date(status.updatedAt ?? "").getTime() < MAX_AGE)) return null;
-  const lifts = status.lifts ?? [];
+  if (!isStatusVisible(status)) return null;
+  const slopes = status!.slopes!;
+  const lifts = status!.lifts ?? [];
   const openSlopes = slopes.filter((slope) => slope.open).length;
-  const time = formatTime(status.updatedAt);
-  const meta = status.scheduled ? t("slopeStatus.scheduled") : time ? t("slopeStatus.asOf", { time }) : "";
+  const time = formatStatusTime(status!.updatedAt);
+  const meta = status!.scheduled ? t("slopeStatus.scheduled") : time ? t("slopeStatus.asOf", { time }) : "";
+  const phase = currentOperatingPhase(status);
+  const slots = scheduleSlots(status);
+  const inGrooming = phase?.kind === "grooming";
 
   return (
     <details
@@ -89,19 +93,37 @@ export function SlopeStatus({ status, officialUrl }: { status?: ResortSlopeStatu
             {t("slopeStatus.liftsOpen", { open: lifts.filter((lift) => lift.open).length, total: lifts.length })}
           </span>
         )}
+        {phase && (
+          <span className={phase.kind === "grooming" ? "slope-status-phase is-grooming" : "slope-status-phase is-open"}>
+            {phase.kind === "grooming" ? t("slopeStatus.groomingNow") : t(`slopeStatus.sessions.${phase.slot}`)} {phase.range}
+          </span>
+        )}
         {meta && <span className="slope-status-meta">{meta}</span>}
-        {status.ok === false && <span className="slope-status-stale">{t("slopeStatus.stale")}</span>}
+        {status!.ok === false && <span className="slope-status-stale">{t("slopeStatus.stale")}</span>}
       </summary>
       <div className="slope-status-body">
+        {slots.length > 0 && (
+          <div className="slope-status-hours" aria-label={t("slopeStatus.hours")}>
+            {slots.map((slot) => (
+              <span
+                key={slot.key}
+                className={`slope-hours-chip${slot.grooming ? " is-grooming" : ""}${slot.active ? " is-active" : ""}${!slot.hasOpen && !slot.grooming ? " is-closed" : ""}`}
+              >
+                <span className="slope-hours-label">{t(`slopeStatus.sessions.${slot.key}`)}</span>
+                <span className="slope-hours-range">{slot.range}</span>
+              </span>
+            ))}
+          </div>
+        )}
         <h4 className="slope-status-heading">{t("slopeStatus.slopes")}</h4>
-        <StatusList items={slopes} kind="slopes" />
+        <StatusList items={slopes} kind="slopes" hours={status!.hours} inGrooming={inGrooming} />
         {lifts.length > 0 && (
           <>
             <h4 className="slope-status-heading">{t("slopeStatus.lifts")}</h4>
-            <StatusList items={lifts} kind="lifts" />
+            <StatusList items={lifts} kind="lifts" hours={status!.hours} inGrooming={inGrooming} />
           </>
         )}
-        {status.note && <p className="slope-status-notice">{status.note}</p>}
+        {status!.note && <p className="slope-status-notice">{status!.note}</p>}
         {officialUrl && (
           <a className="slope-status-source" href={officialUrl} target="_blank" rel="noopener noreferrer">
             {t("slopeStatus.official")}

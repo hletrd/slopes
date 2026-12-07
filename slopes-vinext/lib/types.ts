@@ -9,6 +9,7 @@ export interface WebcamLink {
   name: string;
   video?: string;
   video_type?: "youtube" | "vivaldi" | "iframe" | "link" | "image";
+  offline?: boolean;
 }
 
 export interface Resort {
@@ -78,10 +79,19 @@ export interface TranslationData {
 export interface SlopeStatusItem {
   name: string;
   open: boolean;
+  grooming?: boolean;
   sessions?: Partial<Record<"dawn" | "day" | "night" | "late", boolean>>;
   level?: string;
   note?: string;
   group?: string;
+}
+
+export interface ResortSlopeHours {
+  dawn?: string;
+  day?: string;
+  grooming?: string;
+  night?: string;
+  late?: string;
 }
 
 export interface ResortSlopeStatus {
@@ -91,6 +101,7 @@ export interface ResortSlopeStatus {
   error?: string;
   scheduled?: boolean;
   note?: string;
+  hours?: ResortSlopeHours;
   slopes?: SlopeStatusItem[];
   lifts?: SlopeStatusItem[];
 }

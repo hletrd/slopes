@@ -31,6 +31,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(len(result['slopes']), 21)
         self.assertEqual(opened(result['slopes']), ['옐로우', '핑크', '뉴레드', '레드'])
         self.assertEqual(result['slopes'][0], {'name': '옐로우', 'open': True, 'sessions': {'day': True, 'night': True}, 'level': '초급'})
+        self.assertEqual(result['hours'], {'day': '08:30~16:30', 'grooming': '16:30~18:00', 'night': '18:00~22:00'})
         self.assertEqual({entry['name']: entry.get('note') for entry in result['slopes']}['실버'], '미운영')
         self.assertIn('발왕산케이블카(8인승)', opened(result['lifts']))
 
@@ -111,6 +112,24 @@ class ParserTests(unittest.TestCase):
         # F and G are open with every session flag off at this hour; I is open in a day session.
         self.assertEqual(opened(result['slopes']), ['I', 'F', 'G'])
         self.assertEqual(result['slopes'][0]['sessions'], {'day': True, 'night': False, 'late': False})
+        # open3 is grooming time (정설시간), not night.
+        sample = json.loads(text('oakvalley.json'))
+        sample['data']['groups'][0]['items'][0].update(open=False, open1=False, open2=False, open3=True, open4=False, open5=False)
+        grooming_only = status.parse_oakvalley(sample)
+        self.assertFalse(grooming_only['slopes'][0]['open'])
+        self.assertFalse(grooming_only['slopes'][0]['sessions']['night'])
+        self.assertTrue(grooming_only['slopes'][0]['grooming'])
+        self.assertEqual(result['hours'], {'day': '09:00~17:00', 'grooming': '17:00~18:30', 'night': '18:30~22:00', 'late': '18:30~23:00'})
+
+    def test_operating_hours_and_grooming_are_extracted(self):
+        self.assertEqual(status.parse_alpensia(text('alpensia.html'), NOW.date())['hours'],
+                         {'day': '09:00~17:00', 'grooming': '17:00~18:30', 'night': '18:30~21:30'})
+        self.assertEqual(status.parse_phoenix(data('phoenix.json'))['hours'],
+                         {'day': '09:00~16:00', 'grooming': '16:00~18:00', 'night': '18:00~22:00'})
+        self.assertEqual(status.parse_muju(text('muju.html'))['hours'],
+                         {'dawn': '07:00~09:00', 'day': '09:00~16:00', 'grooming': '16:00~18:00', 'night': '18:00~22:00', 'late': '22:00~24:00'})
+        self.assertEqual(status.parse_jisan(text('jisan.html'))['hours'],
+                         {'day': '09:00~17:00', 'grooming': '17:00~18:30', 'night': '18:30~24:00', 'late': '24:00~02:00'})
 
 
 class CollectTests(unittest.TestCase):
