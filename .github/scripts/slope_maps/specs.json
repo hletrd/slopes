@@ -134,6 +134,9 @@
     "900000138": {"seats": 4, "speed": 1.8, "length": 500, "vertical": 139, "capacity": 2000, "maker": "Doppelmayr", "detachable": false},
     "900000142": {"seats": 4, "speed": 5.0, "length": 510, "vertical": 139, "capacity": 2400, "maker": "Nippon Cable", "year": 2009, "detachable": true}
   },
+  "samjiyon": {
+    "900000413": {"seats": 2, "speed": 2, "capacity": 800, "detachable": false}
+  },
   "seoul": {
     "900000116": {"seats": 4, "speed": 4, "length": 925, "capacity": 2400, "detachable": true},
     "900000117": {"seats": 3, "speed": 1.8, "length": 202, "capacity": 1542, "detachable": false},

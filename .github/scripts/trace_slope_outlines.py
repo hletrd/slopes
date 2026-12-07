@@ -38,7 +38,8 @@ MAX_HALF_WIDTH_M = 95
 MIN_HALF_WIDTH_M = 9
 FALLBACK_HALF_WIDTH_M = 14          # For runs without snow in the scenes.
 # First and last winter (by its December) to read; closed resorts need the years they still made snow.
-WINTERS = {'starhill': (2016, 2020), 'pine': (2016, 2018), 'bearstown': (2016, 2021), 'alpine': (2016, 2017)}
+WINTERS = {'starhill': (2016, 2020), 'pine': (2016, 2018), 'bearstown': (2016, 2021), 'alpine': (2016, 2017),
+           'bukpotaesan': (2025, 2025)}   # Three runs were cut there in 2024.
 DEFAULT_WINTERS = (2021, 2025)
 
 
@@ -90,15 +91,14 @@ def winter_composite(resort_id, bounds, size, cache):
 
 
 def outlines(resort_id, runs, cache):
-    lines = {run['id']: LineString([mercator_m(*c) for c in run['coords']]) for run in runs if not run['area']}
+    runs = [run for run in runs if not run['area'] and not run.get('outline')]
+    lines = {run['id']: LineString([mercator_m(*c) for c in run['coords']]) for run in runs}
     if not lines:
         return {}
     metre = 1 / math.cos(math.radians(runs[0]['coords'][0][0]))   # Mercator units per ground metre.
     result = {}
     snowy = {}
     for run in runs:
-        if run['area']:
-            continue
         if run.get('width'):
             band = lines[run['id']].buffer(run['width'] / 2 * metre, cap_style='flat')
             for other in result.values():   # Where two runs share a trail, the first one listed keeps it.

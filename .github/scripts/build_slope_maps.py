@@ -36,7 +36,8 @@ UA = {'User-Agent': 'slopes-map-builder (https://github.com/hletrd/slopes)'}
 TILE = 256
 MAX_ZOOM = 13           # About 15 m a pixel in Korea; the source is ~30 m SRTM, so finer grids add nothing.
 MAX_GRID = 680          # Largest heightmap side.
-FOCUS_M = 220           # Around the outermost run or lift: the 2D map and the detailed 3D texture.
+FOCUS_SHARE = 0.2       # Around the outermost run or lift, as a share of the resort's size and up to FOCUS_M:
+FOCUS_M = 220           # the 2D map and the detailed 3D texture.
 MARGIN_M = 2000         # Terrain shown around them in 3D, plus MARGIN_SHARE of the resort's size.
 MARGIN_SHARE = 0.3
 HEIGHT_STEP = 16        # Heights are rounded to 16/256 m, which halves the PNG size.
@@ -271,13 +272,14 @@ def build(resort_id, sources, cache, osm_dir=None):
         for key in ('name', 'name_en', 'ref', 'difficulty', 'type', 'area', 'official'):
             if feature.get(key):
                 out[key] = feature[key]
-        if outlines.get(str(feature['id'])):
-            out['outline'] = [project(ring, 0) for ring in outlines[str(feature['id'])]]
+        rings = feature.get('outline') or outlines.get(str(feature['id']))
+        if rings:
+            out['outline'] = [project(ring, 0) for ring in rings]
         if specs.get(str(feature['id'])):
             out['specs'] = specs[str(feature['id'])]
         return out
 
-    focus = padded(every, FOCUS_M, lat_mid)
+    focus = padded(every, min(FOCUS_M, FOCUS_SHARE * extent), lat_mid)
     (x0, y0), (x1, y1) = mercator(focus[2], focus[1], zoom), mercator(focus[0], focus[3], zoom)
     runs.sort(key=lambda run: (run['area'] is False, run['id']))
     credit = [CREDIT]
