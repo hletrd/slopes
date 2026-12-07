@@ -78,6 +78,22 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(opened(result['slopes']), ['스패로우', '도도(강습전용)', '호크', '챔피온'])
         self.assertEqual(result['slopes'][0]['sessions'], {'day': True, 'night': True})
 
+    def test_phoenix_parses_live_lifts_and_maintenance(self):
+        lift_rows = [
+            {'timeDiv': 'D', 'liftCd': '11', 'liftOpenDivNm': '09:00-16:00', 'liftOpenYn': '09:00-16:00'},
+            {'timeDiv': 'D', 'liftCd': '14', 'liftOpenDivNm': '09:00-16:00', 'liftOpenYn': '09:00-16:00'},
+            {'timeDiv': 'E', 'liftCd': '14', 'liftOpenDivNm': '18:00-22:00', 'liftOpenYn': '18:00-22:00'},
+            {'timeDiv': 'D', 'liftCd': '31', 'liftOpenDivNm': '점검중', 'liftOpenYn': '점검중'},
+            {'timeDiv': 'D', 'liftCd': '13', 'liftOpenDivNm': '09:00-14:30'},
+        ]
+        result = status.parse_phoenix(data('phoenix.json'), lift_rows)
+        self.assertEqual(len(result['lifts']), 9)
+        self.assertEqual(opened(result['lifts']), ['도도', '호크'])
+        by_name = {entry['name']: entry for entry in result['lifts']}
+        self.assertEqual(by_name['호크']['sessions'], {'day': True, 'night': True})
+        self.assertFalse(by_name['곤돌라']['open'])
+        self.assertTrue(by_name['곤돌라']['grooming'])
+
     def test_wellihilli_names_codes_and_skips_hidden_ones(self):
         result = status.parse_wellihilli(data('wellihilli.json')['data'], data('wellihilli_lift.json')['data'])
         names = [entry['name'] for entry in result['slopes']]

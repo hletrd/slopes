@@ -271,7 +271,22 @@ def parse_o2resort(html):
 
 
 # 휘닉스: JSON with one row per slope and open session; a slope with no open session has a single bare row.
-def parse_phoenix(rows):
+# Lifts come from /api/snowpark/lift keyed by liftCd; active schedules carry a non-empty liftOpenYn value.
+PHOENIX_DEFAULT_HOURS = {'day': '09:00~16:00', 'grooming': '16:00~18:00', 'night': '18:00~22:00'}
+PHOENIX_LIFTS = (
+    ('13', '펭귄', '초급'),
+    ('15', '스패로우', '초급'),
+    ('11', '도도', '초급'),
+    ('14', '호크', '초/중급'),
+    ('21', '도브', '중급'),
+    ('12', '팔콘', '중상급'),
+    ('22', '이글', '중상급'),
+    ('31', '곤돌라', '중상급'),
+    ('23', '콘돌', '중상급'),
+)
+
+
+def parse_phoenix(rows, lift_rows=None):
     slopes, hours = {}, {}
     for row in rows:
         entry = slopes.setdefault(row['slopeNm'], {'level': row.get('dfflyNm'), 'sessions': {'day': False, 'night': False}})
@@ -281,10 +296,38 @@ def parse_phoenix(rows):
             rng = find_range(row.get('slopeOpenTime'))
             if rng and session not in hours:
                 hours[session] = rng
-    result = {'slopes': [item(name, entry['sessions'], entry['level']) for name, entry in slopes.items()]}
-    hours = finalize_hours(hours)
-    if hours:
-        result['hours'] = hours
+
+    lifts = []
+    if lift_rows:
+        by_code = {}
+        for row in lift_rows:
+            state = clean(row.get('liftOpenYn'))
+            if not state:
+                continue
+            code = str(row.get('liftCd') or '')
+            slot = 'day' if row.get('timeDiv') == 'D' else 'night'
+            info = by_code.setdefault(code, {'sessions': {'day': False, 'night': False}, 'grooming': False, 'notes': []})
+            if GROOMING_RE.search(state) or '점검' in state:
+                info['grooming'] = True
+                if state not in info['notes']:
+                    info['notes'].append(state)
+            else:
+                info['sessions'][slot] = True
+                rng = find_range(state)
+                if rng and slot not in hours:
+                    hours[slot] = rng
+        for code, name, level in PHOENIX_LIFTS:
+            info = by_code.get(code)
+            sessions = info['sessions'] if info else {'day': False, 'night': False}
+            note = ', '.join(info['notes']) if info and info['notes'] else None
+            lifts.append(item(name, sessions, level, note=note, grooming=bool(info and info['grooming'])))
+
+    merged_hours = dict(PHOENIX_DEFAULT_HOURS)
+    merged_hours.update(hours)
+    result = {'slopes': [item(name, entry['sessions'], entry['level']) for name, entry in slopes.items()],
+              'hours': finalize_hours(merged_hours)}
+    if lifts:
+        result['lifts'] = lifts
     return result
 
 
@@ -536,8 +579,13 @@ def fetch(resort, now):
     if resort == 'o2resort':
         return parse_o2resort(html_of(get('https://www.o2resort.com/SKI/slopeOpen.jsp')))
     if resort == 'phoenix':
-        return parse_phoenix(get('https://phoenixhnr.co.kr/api/snowpark/slope', headers={
-            'Accept': 'application/json', 'Referer': 'https://phoenixhnr.co.kr/static/pyeongchang/snowpark/slope-lift?tabId=2'}).json())
+        headers = {'Accept': 'application/json', 'Referer': 'https://phoenixhnr.co.kr/static/pyeongchang/snowpark/slope-lift?tabId=2'}
+        slope_rows = get('https://phoenixhnr.co.kr/api/snowpark/slope', headers=headers).json()
+        try:
+            lift_rows = get('https://phoenixhnr.co.kr/api/snowpark/lift', headers=headers).json()
+        except (requests.RequestException, ValueError):
+            lift_rows = None
+        return parse_phoenix(slope_rows, lift_rows)
     if resort == 'wellihilli':
         base = 'https://m.wellihillipark.com:8060/api/facilities/'
         lists = []
