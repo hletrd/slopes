@@ -1080,6 +1080,24 @@
   {
     "coordinates": [
       {
+        "latitude": 37.661194,
+        "longitude": 128.67883,
+        "name": "스키하우스"
+      },
+      {
+        "latitude": 37.662942,
+        "longitude": 128.681041,
+        "name": "정상"
+      }
+    ],
+    "homepage": "https://www.alpensia.com/",
+    "hide_preview": true,
+    "id": "skijump",
+    "name": "알펜시아 스키점프센터"
+  },
+  {
+    "coordinates": [
+      {
         "latitude": 37.474014,
         "longitude": 128.60972,
         "name": "스키하우스"
@@ -1174,6 +1192,24 @@
     "id": "samjiyon",
     "is_north_korea": true,
     "name": "삼지연 스키장"
+  },
+  {
+    "coordinates": [
+      {
+        "latitude": 40.985398,
+        "longitude": 126.600614,
+        "name": "스키하우스"
+      },
+      {
+        "latitude": 40.987849,
+        "longitude": 126.595266,
+        "name": "정상"
+      }
+    ],
+    "hide_preview": true,
+    "id": "kanggye",
+    "is_north_korea": true,
+    "name": "강계 스키장"
   },
   {
     "id": "hokkaido",
