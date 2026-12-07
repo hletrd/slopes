@@ -20,7 +20,7 @@
   },
   "begaebong": {
     "_ways": {
-      "202491785": {"name": "베개봉 슬로프", "name_en": "Begaebong Slope", "difficulty": "intermediate"},
+      "202491785": {"name": "직선 코스", "name_en": "Straight Course", "difficulty": "intermediate", "official": {"length": 690}},
       "202491787": {"name": "베개봉 리프트", "name_en": "Begaebong Lift"}
     }
   },
@@ -222,7 +222,33 @@
   },
   "masikryong": {
     "_ways": {
-      "437500542": {"name": "초보자 주로", "name_en": "Beginners Slope"}
+      "437500542": {"name": "10주로", "name_en": "Slope 10", "official": {"length": 682, "width": 52, "maxAngle": 25.1}},
+      "1266591320": {"name": "1주로", "name_en": "Slope 1"},
+      "1266591319": {"name": "1주로", "name_en": "Slope 1"},
+      "397436573": {"name": "1주로", "name_en": "Slope 1"},
+      "1266591315": {"name": "1주로", "name_en": "Slope 1"},
+      "781582733": {"name": "2주로", "name_en": "Slope 2"},
+      "1266591318": {"name": "2주로", "name_en": "Slope 2"},
+      "781582734": {"name": "3주로", "name_en": "Slope 3"},
+      "1266591317": {"name": "3주로", "name_en": "Slope 3"},
+      "1266591316": {"name": "3주로", "name_en": "Slope 3"},
+      "437500538": {"name": "4주로", "name_en": "Slope 4", "official": {"length": 1622, "width": 28, "maxAngle": 27.2}},
+      "397436572": {"name": "5주로", "name_en": "Slope 5"},
+      "1266591321": {"name": "5주로", "name_en": "Slope 5"},
+      "1266591322": {"name": "5주로", "name_en": "Slope 5"},
+      "516484308": {"name": "6주로", "name_en": "Slope 6"},
+      "241550921": {"name": "6주로", "name_en": "Slope 6"},
+      "241550919": {"name": "7주로", "name_en": "Slope 7", "official": {"length": 771, "width": 27, "maxAngle": 20}},
+      "241550923": {"name": "8주로", "name_en": "Slope 8", "official": {"length": 1674, "width": 29, "maxAngle": 27.7}},
+      "241550922": {"name": "9주로", "name_en": "Slope 9"},
+      "1266591313": {"name": "9주로", "name_en": "Slope 9"},
+      "1266591314": {"name": "9주로", "name_en": "Slope 9"},
+      "781582709": {"name": "초급스키주로", "name_en": "Beginner's Slope"},
+      "781582710": {"name": "초급스키주로", "name_en": "Beginner's Slope"},
+      "781582731": {"name": "곤돌라", "name_en": "Gondola"},
+      "437500543": {"name": "4인용 리프트", "name_en": "Quad Chair"},
+      "781582730": {"name": "2인용 리프트", "name_en": "Double Chair"},
+      "781582717": {"name": "끌림식 리프트", "name_en": "Drag Lift"}
     }
   },
   "o2resort": {
@@ -235,6 +261,15 @@
   "bearstown": {
     "_ways": {
       "229137503": {"name": "익스프레스", "name_en": "Express"}
+    }
+  },
+  "yangdok": {
+    "_ways": {
+      "1227706967": {"name": "슬로프 1", "name_en": "Slope 1"},
+      "1227706968": {"name": "슬로프 2", "name_en": "Slope 2"},
+      "1227706969": {"name": "슬로프 3", "name_en": "Slope 3"},
+      "1227706970": {"name": "슬로프 4", "name_en": "Slope 4"},
+      "1227795933": {"name": "4인용 리프트", "name_en": "Quad Chair"}
     }
   }
 }

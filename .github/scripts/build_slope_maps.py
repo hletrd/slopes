@@ -147,7 +147,7 @@ def collect(resort_id, sources, osm_dir=None):
         override = way_overrides.get(str(element['id'])) or {}
         feature = {'id': element['id'], 'coords': coords,
                    'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
-                   'name_en': override.get('name_en') or tags.get('name:en')}
+                   'name_en': override.get('name_en') or tags.get('name:en'), 'official': override.get('official')}
         # Wellihilli names carry the level: "에코 E1 (최상급)".
         level = re.search(r'\s*\((초급|초중급|중급|상급|최상급)\)$', feature['name'] or '')
         if level:

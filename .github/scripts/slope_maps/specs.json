@@ -4,6 +4,18 @@
     "477491142": {"seats": 6, "speed": 5.0, "length": 678, "vertical": 194, "capacity": 3085, "maker": "Doppelmayr", "year": 2009, "detachable": true},
     "477491143": {"seats": 6, "speed": 5.0, "length": 687, "vertical": 193, "capacity": 3085, "maker": "Doppelmayr", "year": 2009, "detachable": true}
   },
+  "alpine": {
+    "900000320": {"seats": 8, "speed": 5, "length": 3548, "vertical": 952, "capacity": 1600, "maker": "Doppelmayr", "year": 2015, "detachable": true},
+    "900000322": {"seats": 4, "speed": 5, "length": 1515, "vertical": 445, "capacity": 1600, "maker": "Doppelmayr", "year": 2016, "detachable": true},
+    "900000321": {"seats": 4, "speed": 5, "length": 523, "vertical": 104, "capacity": 1800, "maker": "Doppelmayr", "year": 2016, "detachable": true}
+  },
+  "alps": {
+    "900000314": {"seats": 2, "speed": 1.8, "length": 556, "capacity": 900},
+    "900000313": {"seats": 2, "speed": 1.75, "length": 724, "capacity": 890},
+    "900000311": {"seats": 4, "speed": 2, "length": 476, "capacity": 2214},
+    "900000310": {"seats": 4, "speed": 2, "length": 536, "capacity": 2254},
+    "900000312": {"seats": 4, "speed": 1.65, "length": 323, "capacity": 1600}
+  },
   "bearstown": {
     "229137502": {"seats": 4, "speed": 5.0, "length": 928, "vertical": 153, "capacity": 2400, "maker": "Felix Wopfner", "year": 1994, "detachable": true},
     "229137503": {"seats": 4, "speed": 5.0, "length": 1198, "vertical": 264, "capacity": 2400, "maker": "Poma", "detachable": true},
@@ -13,6 +25,9 @@
     "229137507": {"seats": 4, "speed": 2.0, "length": 486, "vertical": 65, "capacity": 1800, "maker": "Felix Wopfner", "year": 1994, "detachable": false},
     "229137508": {"seats": 4, "speed": 2.0, "length": 326, "capacity": 1800, "maker": "Felix Wopfner", "detachable": false},
     "229137509": {"seats": 4, "speed": 2.0, "length": 559, "capacity": 1800, "maker": "Felix Wopfner", "detachable": false}
+  },
+  "begaebong": {
+    "202491787": {"seats": 2, "speed": 2, "capacity": 800, "detachable": false}
   },
   "eaglevalley": {
     "900000125": {"length": 336, "vertical": 74, "capacity": 1000},
@@ -56,6 +71,13 @@
     "945151681": {"seats": 6, "speed": 5.0, "length": 853, "vertical": 229, "capacity": 3600, "maker": "Poma", "year": 2007, "detachable": true},
     "945151680": {"seats": 6, "speed": 5.0, "length": 1325, "vertical": 320, "capacity": 3600, "maker": "Poma", "year": 2007, "detachable": true},
     "945151682": {"seats": 6, "speed": 5.0, "length": 1306, "vertical": 317, "capacity": 3600, "maker": "Poma", "year": 2007, "detachable": true}
+  },
+  "masikryong": {
+    "781582731": {"seats": 4, "length": 2226},
+    "437500543": {"seats": 4, "speed": 2.5, "length": 1798, "capacity": 2000, "year": 2013, "detachable": false},
+    "781582730": {"seats": 2, "length": 765},
+    "781582717": {"speed": 2.5, "length": 637, "capacity": 600, "year": 2013},
+    "781582712": {"seats": 4}
   },
   "mona": {
     "477491147": {"seats": 6, "speed": 5.0, "length": 1689, "vertical": 334, "capacity": 3200, "maker": "Poma", "year": 2004, "detachable": true},
@@ -145,5 +167,8 @@
     "1036250234": {"seats": 4, "speed": 4.0, "length": 765, "vertical": 250, "capacity": 2400, "maker": "Nippon Cable", "year": 1996, "detachable": true},
     "1036240367": {"seats": 4, "speed": 4.0, "length": 743, "capacity": 2000, "maker": "Nippon Cable", "detachable": true},
     "1036250236": {"seats": 8, "speed": 5.0, "length": 1302, "vertical": 310, "capacity": 2400, "maker": "Nippon Cable", "year": 1995, "detachable": true}
+  },
+  "yangdok": {
+    "1227795933": {"seats": 4, "detachable": false}
   }
 }
