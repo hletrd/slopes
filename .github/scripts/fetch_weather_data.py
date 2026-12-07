@@ -75,7 +75,60 @@ def parse_kma_weather(content, now=None):
 def format_datetime(dt):
   return dt.strftime("%Y%m%d%H%M")
 
+def fetch_open_meteo_current(lat, lon, location_name, resort_name):
+  """Fetches current weather from Open-Meteo for coordinates outside South Korea's KMA grid (e.g. North Korea)."""
+  kst = pytz.timezone('Asia/Seoul')
+  now = datetime.now(kst)
+  url = 'https://api.open-meteo.com/v1/forecast'
+  params = {
+    'latitude': lat,
+    'longitude': lon,
+    'current': 'temperature_2m,relative_humidity_2m,wind_speed_10m,rain,snowfall,snow_depth',
+    'wind_speed_unit': 'ms',
+    'timezone': 'Asia/Seoul',
+  }
+  try:
+    response = requests.get(url, params=params, timeout=20)
+    if response.status_code != 200:
+      print(f"Open-Meteo request failed for {location_name} with status code {response.status_code}")
+      return None
+    current = (response.json() or {}).get('current') or {}
+    time_str = current.get('time')
+    if not time_str:
+      return None
+    observed = kst.localize(datetime.fromisoformat(time_str)) if datetime.fromisoformat(time_str).tzinfo is None else datetime.fromisoformat(time_str)
+    snow_depth_m = weather_value('snow_cover', current.get('snow_depth'))
+    row = {
+      'time': observed.isoformat(),
+      'temperature': current.get('temperature_2m'),
+      'humidity': current.get('relative_humidity_2m'),
+      'wind_speed': current.get('wind_speed_10m'),
+      'rainfall': current.get('rain'),
+      'snow_cover': round(snow_depth_m * 100, 1) if snow_depth_m is not None else None,
+      'snowfall_3hr': current.get('snowfall'),
+    }
+    data_rows = clean_weather_rows([row], now)
+    if not data_rows:
+      print(f"No valid Open-Meteo observations for {location_name}")
+      return None
+    return {
+      "name": location_name,
+      "resort": resort_name,
+      "location": {
+        "latitude": lat,
+        "longitude": lon
+      },
+      "timestamp": now.isoformat(),
+      "data": data_rows
+    }
+  except Exception as e:
+    print(f"Error fetching Open-Meteo weather for {location_name}: {type(e).__name__}")
+    return None
+
+
 def fetch_weather_data_for_location(lat, lon, location_name, resort_name, auth_key, is_north_korea=False):
+  if is_north_korea:
+    return fetch_open_meteo_current(lat, lon, location_name, resort_name)
   kst = pytz.timezone('Asia/Seoul')
   now = datetime.now(kst)
   # Five-minute analysis products can arrive late. Stay within the API's 60-minute window.
@@ -84,10 +137,7 @@ def fetch_weather_data_for_location(lat, lon, location_name, resort_name, auth_k
   tm1 = format_datetime(end - timedelta(hours=HOURS))
   tm2 = format_datetime(end)
 
-  if is_north_korea:
-    base_url = "https://apihub.kma.go.kr/api/typ01/url/nko_sfctm.php"
-  else:
-    base_url = "https://apihub.kma.go.kr/api/typ01/url/sfc_nc_var.php"
+  base_url = "https://apihub.kma.go.kr/api/typ01/url/sfc_nc_var.php"
   params = {'tm1': tm1, 'tm2': tm2, 'lon': lon, 'lat': lat,
             'obs': 'ta,hm,ws_10m,rn_60m,sd_tot,sd_3hr',
             'itv': INTERVAL, 'help': 0, 'authKey': auth_key}
@@ -679,17 +729,17 @@ def main():
         print(f"Invalid coordinates for {full_name}, skipping")
         continue
 
-      fetch_tasks.append((resort_name, location_name, lat, lon, full_name))
+      fetch_tasks.append((resort_name, location_name, lat, lon, full_name, is_north_korea))
 
   lock = Lock()
 
-  def fetch_location_data(resort_name, location_name, lat, lon, full_name):
+  def fetch_location_data(resort_name, location_name, lat, lon, full_name, is_north_korea=False):
     print(f"Fetching weather data for {full_name}")
 
     result = None
     for attempt in range(2):
       result = fetch_weather_data_for_location(
-        lat, lon, location_name, resort_name, auth_key
+        lat, lon, location_name, resort_name, auth_key, is_north_korea=is_north_korea
       )
 
       if result:
@@ -712,8 +762,8 @@ def main():
 
   with ThreadPoolExecutor(max_workers=40) as executor:
     for task in fetch_tasks:
-      resort_name, location_name, lat, lon, full_name = task
-      executor.submit(fetch_location_data, resort_name, location_name, lat, lon, full_name)
+      resort_name, location_name, lat, lon, full_name, is_north_korea = task
+      executor.submit(fetch_location_data, resort_name, location_name, lat, lon, full_name, is_north_korea)
       time.sleep(0.1)
 
   updated_weather_data = []

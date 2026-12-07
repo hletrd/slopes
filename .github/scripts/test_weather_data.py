@@ -93,6 +93,26 @@ TM,-999,-999,-999,-999,-999,-999
             finally:
                 os.chdir(previous_dir)
 
+    def test_north_korea_locations_use_open_meteo_current_weather(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            'current': {
+                'time': '2026-11-21T04:15',
+                'temperature_2m': -5.4,
+                'relative_humidity_2m': 82,
+                'wind_speed_10m': 3.2,
+                'rain': 0.0,
+                'snowfall': 0.8,
+                'snow_depth': 0.25,
+            }
+        }
+        with patch.object(weather.requests, 'get', return_value=response) as get:
+            result = weather.fetch_weather_data_for_location(39.06, 127.25, '스키하우스', '마식령 스키장', 'unused', is_north_korea=True)
+        self.assertIn('api.open-meteo.com', get.call_args.args[0])
+        self.assertEqual(result['data'][0]['temperature'], -5.4)
+        self.assertEqual(result['data'][0]['snow_cover'], 25.0)
+        self.assertEqual(result['data'][0]['snowfall_3hr'], 0.8)
+
     def test_recent_forecasts_are_reused_without_api_requests(self):
         now = datetime.now(pytz.timezone('Asia/Seoul'))
         data = {'last_fetch_time': now.isoformat(), 'weathers': [{'forecasts': [{'timestamp': now.timestamp() + 3600}]}]}
