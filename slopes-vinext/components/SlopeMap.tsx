@@ -94,6 +94,7 @@ export function SlopeMap({ resortId, status, darkMode }: { resortId: string; sta
       });
     return () => {
       controller.abort();
+      view.current?.destroy();
       view.current = null;
       mount.remove();
     };

@@ -686,11 +686,14 @@ document.addEventListener('DOMContentLoaded', async function () {
         const playerId = `favorite-player-${idx}`;
         const currentResort = data.find(resort => resort.id === favorite.resortId);
         const currentWebcam = (currentResort?.links || currentResort?.webcams || [])[favorite.webcamIndex];
+        const offline = isOfflineWebcam(currentWebcam);
+        if (offline) videoCard.classList.add('is-offline');
         const player = createVideoPlayer(
           currentWebcam?.video || currentWebcam?.link || favorite.videoUrl,
           videoContainer,
           playerId,
-          currentWebcam ? currentWebcam.video_type : favorite.videoType
+          currentWebcam ? currentWebcam.video_type : favorite.videoType,
+          offline ? false : null
         );
         if (player) activePlayers.push(player);
       }
@@ -1240,9 +1243,11 @@ document.addEventListener('DOMContentLoaded', async function () {
                     if (resort) {
                       const webcams = resort.links || resort.webcams || [];
                       if (webcams[webcamIndex]) {
-                        const videoUrl = webcams[webcamIndex].video || webcams[webcamIndex].link;
+                        const webcam = webcams[webcamIndex];
+                        const videoUrl = webcam.video || webcam.link;
                         if (videoUrl) {
-                          const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-${webcamIndex}`, webcams[webcamIndex].video_type);
+                          const offline = isOfflineWebcam(webcam);
+                          const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-${webcamIndex}`, webcam.video_type, offline ? false : null);
                           if (player) activePlayers.push(player);
 
                           addBookmarkButton(
@@ -1422,7 +1427,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       const hoursBar = element('div', 'slope-status-hours');
       hoursBar.setAttribute('aria-label', t('slopeStatus.hours'));
       slots.forEach(slot => {
-        const cls = `slope-hours-chip${slot.grooming ? ' is-grooming' : ''}${slot.active ? ' is-active' : ''}${!slot.hasOpen && !slot.grooming ? ' is-closed' : ''}`;
+        const cls = `slope-hours-chip${slot.grooming ? ' is-grooming' : ''}${slot.active ? ' is-active' : ''}${!slot.hasOpen ? ' is-closed' : ''}`;
         const chip = element('span', cls);
         chip.appendChild(element('span', 'slope-hours-label', t(`slopeStatus.sessions.${slot.key}`)));
         chip.appendChild(element('span', 'slope-hours-range', slot.range));
@@ -1959,9 +1964,11 @@ document.addEventListener('DOMContentLoaded', async function () {
 
               const videoContainer = targetSection.querySelector('.video-container');
               if (videoContainer && webcams[webcamIndex]) {
-                const videoUrl = webcams[webcamIndex].video || webcams[webcamIndex].link;
+                const webcam = webcams[webcamIndex];
+                const videoUrl = webcam.video || webcam.link;
                 if (videoUrl) {
-                  const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-${webcamIndex}`, webcams[webcamIndex].video_type);
+                  const offline = isOfflineWebcam(webcam);
+                  const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-${webcamIndex}`, webcam.video_type, offline ? false : null);
                   if (player) activePlayers.push(player);
 
                   updateWeatherDisplay(resortId);

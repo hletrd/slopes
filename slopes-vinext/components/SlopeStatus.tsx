@@ -107,7 +107,7 @@ export function SlopeStatus({ status, officialUrl }: { status?: ResortSlopeStatu
             {slots.map((slot) => (
               <span
                 key={slot.key}
-                className={`slope-hours-chip${slot.grooming ? " is-grooming" : ""}${slot.active ? " is-active" : ""}${!slot.hasOpen && !slot.grooming ? " is-closed" : ""}`}
+                className={`slope-hours-chip${slot.grooming ? " is-grooming" : ""}${slot.active ? " is-active" : ""}${!slot.hasOpen ? " is-closed" : ""}`}
               >
                 <span className="slope-hours-label">{t(`slopeStatus.sessions.${slot.key}`)}</span>
                 <span className="slope-hours-range">{slot.range}</span>

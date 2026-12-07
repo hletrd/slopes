@@ -1383,12 +1383,13 @@ export function App({
                     onClick={() => navigateToWebcam(activeResort.id, activeWebcamIndex)}
                   >
                     {wcName}
+                    {wc.offline && <span className="webcam-offline-badge">{t("camera.offlineBadge")}</span>}
                   </h2>
                   <span className="resort-label">{resName}</span>
                   <VideoPlayer
                     webcam={wc}
                     playerId={`${activeResort.id}-${activeWebcamIndex}`}
-                    autoplay={autoplay}
+                    autoplay={wc.offline ? false : autoplay}
                     resortId={activeResort.id}
                     webcamIndex={activeWebcamIndex}
                     resortName={resName}
