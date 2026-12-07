@@ -869,6 +869,19 @@ export async function mountSlopeMap(container, options) {
       });
       visibility.observe(stage);
       resize();
+      // Tall, narrow screens need more distance before every run fits.
+      const corners = [...meta.runs, ...meta.lifts].flatMap(({ points }) => points.map(([x, y]) => toWorld(x, y, 0)));
+      const frameView = () => {
+        camera.position.copy(defaultPos);
+        for (let step = 0; step < 18; step++) {
+          camera.lookAt(defaultTarget);
+          camera.updateMatrixWorld();
+          if (corners.every(point => { const p = point.clone().project(camera); return Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.85; })) break;
+          camera.position.sub(defaultTarget).multiplyScalar(1.06).add(defaultTarget);
+        }
+      };
+      frameView();
+      controls.update();
       setHighlight(selected || hovered);
 
       const raycaster = new THREE.Raycaster();
@@ -916,7 +929,7 @@ export async function mountSlopeMap(container, options) {
       return {
         setHighlight,
         resetView() {
-          camera.position.copy(defaultPos);
+          frameView();
           controls.target.copy(defaultTarget);
           controls.update();
           requestRender();
@@ -1027,6 +1040,15 @@ export async function mountSlopeMap(container, options) {
       else container.requestFullscreen().catch(() => {});
     });
     toolbar.append(full);
+  }
+
+  if (options.standaloneUrl) {
+    const link = document.createElement('a');
+    link.href = options.standaloneUrl;
+    link.title = text.standalone || '슬로프 맵만 열기';
+    link.setAttribute('aria-label', link.title);
+    link.innerHTML = '<i class="bi bi-house-add"></i>';
+    toolbar.append(link);
   }
 
   renderLegend();

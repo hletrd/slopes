@@ -2851,6 +2851,7 @@ body.light-mode .location-name.clickable:hover {
   gap: 4px;
 }
 
+.slope-map-toolbar a,
 .slope-map-toolbar button {
   min-width: 36px;
   height: 32px;
@@ -2862,6 +2863,13 @@ body.light-mode .location-name.clickable:hover {
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.slope-map-toolbar a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 
 .slope-map-toolbar button[aria-pressed="true"] {
@@ -3062,6 +3070,95 @@ body.light-mode .slope-map-mount:fullscreen {
   height: 100%;
   max-height: none;
   aspect-ratio: auto !important;
+}
+
+/* Stand-alone slope map page (slope-map.html) */
+.slope-map-app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background-color: #1b2230;
+}
+
+.slope-map-app-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+  background-color: #1e1e1e;
+}
+
+.slope-map-app-bar select {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #444;
+  border-radius: 6px;
+  background-color: #2a2a2a;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.slope-map-app-bar a,
+.slope-map-app-bar button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 6px;
+  background-color: #2a2a2a;
+  color: #fff;
+  font-size: 1.1rem;
+}
+
+.slope-map-app-bar [hidden] {
+  display: none;
+}
+
+.slope-map-app .slope-map-mount {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.slope-map-app .slope-map-viewport {
+  flex: 1;
+  min-height: 0;
+}
+
+.slope-map-app .slope-map-stage,
+.slope-map-app .slope-map-stage.is-2d {
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto !important;
+}
+
+.slope-map-app .slope-map-footer {
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+body.light-mode.slope-map-app {
+  background-color: #cfe3f3;
+}
+
+body.light-mode .slope-map-app-bar {
+  background-color: #fff;
+}
+
+body.light-mode .slope-map-app-bar select,
+body.light-mode .slope-map-app-bar a,
+body.light-mode .slope-map-app-bar button {
+  border-color: #e1e6ef;
+  background-color: #f3f4f6;
+  color: #0f172a;
 }
 
 /* Soft-deleted / offline webcams sunk to bottom */
