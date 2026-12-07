@@ -1554,31 +1554,16 @@ document.addEventListener('DOMContentLoaded', async function () {
       const controller = new AbortController();
       const entry = { controller, element: mount, view: null };
       slopeMap = entry;
-      entry.view = import('./slope-map.mjs')
-        .then(({ mountSlopeMap }) => mountSlopeMap(mount, {
+      entry.view = Promise.all([import('./slope-map.mjs'), import('./slope-map-text.mjs')])
+        .then(([{ mountSlopeMap }, { slopeMapText }]) => mountSlopeMap(mount, {
           id: resortId,
           status: visibleStatus(slopeStatus?.resorts?.[resortId]),
           aliases: aliases[resortId] || {},
           language: i18n.getLanguage(),
           dark: !document.body.classList.contains('light-mode'),
           signal: controller.signal,
-          text: {
-            easy: t('slopeMap.easy'), intermediate: t('slopeMap.intermediate'), advanced: t('slopeMap.advanced'),
-            expert: t('slopeMap.expert'), open: t('slopeMap.open'), grooming: t('slopeMap.grooming'),
-            closed: t('slopeMap.closed'), unnamed: t('slopeMap.unnamed'), unnamedLift: t('slopeMap.unnamedLift'),
-            fullscreen: t('slopeMap.fullscreen'), resetView: t('slopeMap.resetView'),
-            length: t('slopeMap.length'), drop: t('slopeMap.drop'), elevation: t('slopeMap.elevation'), grade: t('slopeMap.grade'),
-            sessions: {
-              dawn: t('slopeStatus.sessions.dawn'), day: t('slopeStatus.sessions.day'),
-              night: t('slopeStatus.sessions.night'), late: t('slopeStatus.sessions.late'),
-            },
-            liftTypes: {
-              chair_lift: t('slopeMap.liftTypes.chair_lift'), gondola: t('slopeMap.liftTypes.gondola'),
-              cable_car: t('slopeMap.liftTypes.cable_car'), drag_lift: t('slopeMap.liftTypes.drag_lift'),
-              't-bar': t('slopeMap.liftTypes.t-bar'), magic_carpet: t('slopeMap.liftTypes.magic_carpet'),
-              mixed_lift: t('slopeMap.liftTypes.mixed_lift'),
-            },
-          },
+          standaloneUrl: `slope-map.html?resort=${resortId}`,
+          text: slopeMapText(t),
         }))
         .catch(error => {
           console.warn('Slope map failed:', error);

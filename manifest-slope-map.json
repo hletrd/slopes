@@ -1,0 +1,18 @@
+{
+  "id": "/slope-map.html",
+  "name": "슬로프 맵 - Slopes cam",
+  "short_name": "슬로프 맵",
+  "description": "전국 스키장 3D 슬로프 맵",
+  "start_url": "/slope-map.html",
+  "scope": "/slope-map.html",
+  "display": "standalone",
+  "background_color": "#1b2230",
+  "theme_color": "#1b2230",
+  "lang": "ko-KR",
+  "categories": ["sports", "travel", "navigation"],
+  "icons": [
+    { "src": "icons/slope-map-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/slope-map-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/slope-map-maskable-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

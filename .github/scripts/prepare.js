@@ -43,12 +43,12 @@ console.log(`Using cache buster: ${CACHE_BUSTER}`);
 
 const filesToCopy = {
   js: ['analytics.js', 'main.js', 'pwa.js', 'service-worker.js', 'i18n.js', 'vivaldi.js', 'vivaldi-player.js'],
-  html: ['index.html', 'vivaldi.html'],
+  html: ['index.html', 'vivaldi.html', 'slope-map.html'],
   css: ['main.css'],
-  json: ['manifest.json'],
+  json: ['manifest.json', 'manifest-slope-map.json'],
   resources: ['preview.png', 'favicon.ico'],
   xml: ['sitemap.xml', 'robots.txt'],
-  modules: ['stream-routing.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-status.mjs']
+  modules: ['stream-routing.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-map-text.mjs', 'slope-map-app.mjs', 'slope-status.mjs']
 };
 
 const screenshots = [
