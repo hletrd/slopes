@@ -167,7 +167,26 @@ def parse_alpensia(html, today):
 
 
 # 하이원: one table, the first row of each slope group carries the group name in a rowspan cell.
-def parse_high1(html):
+# Operating hours: 공식 이용요금(key=750) 정설시간 16:00~18:00 및 리프트 안내(key=749) 주간/야간 기준.
+HIGH1_DEFAULT_HOURS = {'day': '09:00~16:00', 'grooming': '16:00~18:00', 'night': '18:00~22:00'}
+
+
+def extract_labeled_hours(text):
+    hours = {}
+    for pattern, key in (
+        (r'새벽\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', 'dawn'),
+        (r'주간\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', 'day'),
+        (r'정설(?:시간)?\s*[:：(\s]*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', 'grooming'),
+        (r'야간\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', 'night'),
+        (r'(?:심야|백야)\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})', 'late'),
+    ):
+        match = re.search(pattern, text or '')
+        if match:
+            hours[key] = format_range(match.group(1), match.group(2))
+    return hours
+
+
+def parse_high1(html, lift_html=None):
     page = soup(html)
     out, group = [], None
     for row in page.select('table.p-table tbody tr'):
@@ -183,7 +202,33 @@ def parse_high1(html):
         sessions = {'day': day_text == 'OPEN', 'night': night_text == 'OPEN'}
         grooming = bool(GROOMING_RE.search(f'{day_text} {night_text}'))
         out.append(item(f'{group} {cells[0].get_text(strip=True)}', sessions, cells[3].get_text(), grooming=grooming))
-    return {'slopes': out}
+
+    lifts = []
+    lift_page = soup(lift_html) if lift_html else None
+    if lift_page:
+        category = ''
+        for row in lift_page.select('table.table tbody tr'):
+            headers = row.find_all('th')
+            cells = row.find_all('td')
+            if not headers or len(cells) < 6:
+                continue
+            if len(headers) >= 2:
+                category = clean(headers[0].get_text(' '))
+            raw_name = re.sub(r'\s*\([^)]*\)\s*', '', clean(headers[-1].get_text(' ')))
+            name = f'{raw_name} 곤돌라' if ('곤돌라' in category or '케이블카' in category) and '곤돌라' not in raw_name else raw_name
+            day_text, night_text = cells[4].get_text(strip=True), cells[5].get_text(strip=True)
+            sessions = {'day': day_text == 'OPEN', 'night': night_text == 'OPEN'}
+            grooming = bool(GROOMING_RE.search(f'{day_text} {night_text}'))
+            lifts.append(item(name, sessions, grooming=grooming))
+
+    hours = dict(HIGH1_DEFAULT_HOURS)
+    for doc in (page, lift_page):
+        if doc:
+            hours.update(extract_labeled_hours(clean(doc.get_text(' '))))
+    result = {'slopes': out, 'hours': finalize_hours(hours)}
+    if lifts:
+        result['lifts'] = lifts
+    return result
 
 
 # 오투: names and status icons sit in two side-by-side tables with the same row order.
@@ -343,18 +388,57 @@ def parse_vivaldi(data):
 
 
 # 엘리시안 강촌: JSON rows with "1"/"0" flags per session.
+# Session hours match the official skiSlopStatusModal table headers on elysian.co.kr/about-gangchon/ski.
 ELYSIAN_KEY = '7Ji067mE64OQIOuCmOyLnOuCmOuniA=='  # The public key the official site's own script sends.
+ELYSIAN_HOURS = {
+    'day': '09:00~17:00',
+    'grooming': '17:00~18:30',
+    'night': '18:30~22:00',
+    'late': '22:00~00:00',
+    'dawn': '00:00~03:00',
+}
 
 
 def parse_elysian(data):
-    return {'slopes': [item(row['SLOPE'], {'dawn': row.get('EARLY_DAWN') == '1', 'day': row.get('WEEKLY') == '1',
-                                          'night': row.get('NIGHT_TIME') == '1', 'late': row.get('LATE_AT_NIGHT') == '1'},
-                            row.get('DIVISION'))
-                       for row in data.get('data') or []]}
+    return {
+        'slopes': [item(row['SLOPE'], {'dawn': row.get('EARLY_DAWN') == '1', 'day': row.get('WEEKLY') == '1',
+                                       'night': row.get('NIGHT_TIME') == '1', 'late': row.get('LATE_AT_NIGHT') == '1'},
+                        row.get('DIVISION'))
+                   for row in data.get('data') or []],
+        'hours': finalize_hours(ELYSIAN_HOURS),
+    }
 
 
 # 곤지암: a slope table with Open/Close text per session and a one-row lift table.
-def parse_konjiam(html):
+# Live ski hours are published on /funny/operatingHours.dev once open; fallback matches official 26/27 schedule.
+KONJIAM_DEFAULT_HOURS = {
+    'day': '09:00~18:00',
+    'grooming': '17:00~19:00',
+    'night': '18:00~22:00',
+    'late': '22:00~01:00',
+}
+
+
+def parse_konjiam_hours(hours_html):
+    if not hours_html:
+        return {}
+    page = soup(hours_html)
+    for row in page.select('table tr'):
+        cells = [clean(cell.get_text(' ')) for cell in row.find_all(['th', 'td'])]
+        if len(cells) < 2:
+            continue
+        facility, schedule = cells[0], cells[1]
+        if not re.search(r'스키장|슬로프|리프트', facility) or re.search(r'눈썰매|렌탈|스쿨|샵|락커|보관|의무|휴게', facility):
+            continue
+        if '미운영' in schedule:
+            continue
+        extracted = extract_labeled_hours(schedule)
+        if extracted:
+            return extracted
+    return {}
+
+
+def parse_konjiam(html, hours_html=None):
     tables = soup(html).select('table.chart-a1')
     slopes = []
     for row in tables[0].find_all('tr')[1:]:
@@ -370,7 +454,9 @@ def parse_konjiam(html):
         names = [cell.get_text(strip=True) for cell in rows[0].find_all(['th', 'td'])][1:]
         states = [cell.get_text(strip=True) for cell in rows[1].find_all(['th', 'td'])][1:] if len(rows) > 1 else []
         lifts = [item(name, {'day': state.lower() == 'open'}) for name, state in zip(names, states)]
-    return {'slopes': slopes, 'lifts': lifts}
+    hours = dict(KONJIAM_DEFAULT_HOURS)
+    hours.update(parse_konjiam_hours(hours_html))
+    return {'slopes': slopes, 'lifts': lifts, 'hours': finalize_hours(hours)}
 
 
 # 지산: one column per slope, one row per session, status as an icon image.
@@ -441,7 +527,12 @@ def fetch(resort, now):
     if resort == 'alpensia':
         return parse_alpensia(html_of(get('https://m.alpensia.com/ski/slope-now.do?lang=ko')), today)
     if resort == 'high1':
-        return parse_high1(html_of(get('https://www.high1.com/ski/slopeView.do?key=748&mode=p')))
+        slopes_html = html_of(get('https://www.high1.com/ski/slopeView.do?key=748&mode=p'))
+        try:
+            lift_html = html_of(get('https://www.high1.com/ski/slopeView.do?key=749&mode=g'))
+        except requests.RequestException:
+            lift_html = None
+        return parse_high1(slopes_html, lift_html)
     if resort == 'o2resort':
         return parse_o2resort(html_of(get('https://www.o2resort.com/SKI/slopeOpen.jsp')))
     if resort == 'phoenix':
@@ -469,7 +560,12 @@ def fetch(resort, now):
         response.raise_for_status()
         return parse_elysian(response.json())
     if resort == 'konjiam':
-        return parse_konjiam(html_of(get('https://www.konjiamresort.co.kr/ski/slopeOpenClose.dev')))
+        slopes_html = html_of(get('https://www.konjiamresort.co.kr/ski/slopeOpenClose.dev'))
+        try:
+            hours_html = html_of(get('https://www.konjiamresort.co.kr/funny/operatingHours.dev'))
+        except requests.RequestException:
+            hours_html = None
+        return parse_konjiam(slopes_html, hours_html)
     if resort == 'jisan':
         return parse_jisan(html_of(get('https://www.jisanresort.co.kr/w/ski/slopes/info.asp')))
     if resort == 'oakvalley':

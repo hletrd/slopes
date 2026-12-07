@@ -47,6 +47,20 @@ class ParserTests(unittest.TestCase):
         result = status.parse_high1(text('high1.html'))
         self.assertEqual(len(result['slopes']), 19)
         self.assertEqual(opened(result['slopes']), ['제우스 (Zeus) Ⅲ-1', '아폴로 (Apollo) Ⅵ', '아테나 (Athena) Ⅲ'])
+        self.assertEqual(result['hours'], {'day': '09:00~16:00', 'grooming': '16:00~18:00', 'night': '18:00~22:00'})
+
+    def test_high1_parses_lifts_and_gondolas(self):
+        lift_html = '''
+        <table class="table"><tbody>
+          <tr><th rowspan="2">리프트</th><th>주피터(JUPITER)</th><td>6</td><td>950</td><td>약4분</td><td>초급</td><td>OPEN</td><td>CLOSE</td><td></td><td></td></tr>
+          <tr><th>헤라(HERA)</th><td>6</td><td>1,221</td><td>약5분</td><td>초급</td><td>CLOSE</td><td>CLOSE</td><td></td><td></td></tr>
+          <tr><th rowspan="2">운탄고도케이블카(구.곤돌라)</th><th>밸리(VALLEY)</th><td>8</td><td>1,243</td><td>약6분</td><td>초급</td><td>OPEN</td><td>CLOSE</td><td></td><td></td></tr>
+          <tr><th>팰리스(PALACE)</th><td>8</td><td>2,523</td><td>약10분</td><td>초급</td><td>OPEN</td><td>OPEN</td><td></td><td></td></tr>
+        </tbody></table>'''
+        result = status.parse_high1(text('high1.html'), lift_html)
+        self.assertEqual([entry['name'] for entry in result['lifts']], ['주피터', '헤라', '밸리 곤돌라', '팰리스 곤돌라'])
+        self.assertEqual(opened(result['lifts']), ['주피터', '밸리 곤돌라', '팰리스 곤돌라'])
+        self.assertEqual(result['lifts'][-1]['sessions'], {'day': True, 'night': True})
 
     def test_o2resort_pairs_names_with_icons_by_row(self):
         result = status.parse_o2resort(text('o2resort.html'))
@@ -91,12 +105,25 @@ class ParserTests(unittest.TestCase):
     def test_elysian_reads_flags(self):
         result = status.parse_elysian(data('elysian.json'))
         self.assertEqual(opened(result['slopes']), ['팬더', '래빗'])
+        self.assertEqual(result['hours'], {
+            'day': '09:00~17:00', 'grooming': '17:00~18:30',
+            'night': '18:30~22:00', 'late': '22:00~00:00', 'dawn': '00:00~03:00',
+        })
 
     def test_konjiam_and_jisan_read_closed_boards(self):
         konjiam = status.parse_konjiam(text('konjiam.html'))
         self.assertEqual((len(konjiam['slopes']), len(konjiam['lifts'])), (9, 5))
         self.assertEqual(konjiam['slopes'][0]['name'], '그램(구 하늬)')
         self.assertEqual(opened(konjiam['slopes']), [])
+        self.assertEqual(konjiam['hours'], {
+            'day': '09:00~18:00', 'grooming': '17:00~19:00', 'night': '18:00~22:00', 'late': '22:00~01:00',
+        })
+        live_hours_html = '''
+        <table><tr><td>스키장 (슬로프/리프트)</td><td>주간 08:00~17:00 / 정설 17:00~18:30 / 야간 18:30~22:00 / 백야 22:00~02:00</td></tr></table>'''
+        konjiam_live = status.parse_konjiam(text('konjiam.html'), live_hours_html)
+        self.assertEqual(konjiam_live['hours'], {
+            'day': '08:00~17:00', 'grooming': '17:00~18:30', 'night': '18:30~22:00', 'late': '22:00~02:00',
+        })
         jisan = status.parse_jisan(text('jisan.html'))
         self.assertEqual((len(jisan['slopes']), len(jisan['lifts'])), (8, 6))
         self.assertEqual(jisan['slopes'][0]['name'], '슬로프 1-1')

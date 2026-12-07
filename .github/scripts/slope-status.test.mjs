@@ -57,6 +57,26 @@ test('scheduleSlots marks active slot and open availability', () => {
     ['grooming', true, true],
     ['night', false, false],
   ]);
+
+  // Overnight dawn (00:00~03:00 like Elysian) orders chronologically after late; morning dawn (07:00~09:00 like Muju) stays first.
+  const elysian = {
+    ok: true,
+    hours: { day: '09:00~17:00', grooming: '17:00~18:30', night: '18:30~22:00', late: '22:00~00:00', dawn: '00:00~03:00' },
+    slopes: [{ name: '팬더', open: true, sessions: { day: true, dawn: true } }],
+  };
+  assert.deepEqual(scheduleSlots(elysian, new Date('2026-12-07T01:30:00+09:00')).map(s => [s.key, s.active]), [
+    ['day', false],
+    ['grooming', false],
+    ['night', false],
+    ['late', false],
+    ['dawn', true],
+  ]);
+  const muju = {
+    ok: true,
+    hours: { dawn: '07:00~09:00', day: '09:00~16:00', grooming: '16:00~18:00', night: '18:00~22:00' },
+    slopes: [{ name: '스피츠', open: true, sessions: { dawn: true, day: true } }],
+  };
+  assert.equal(scheduleSlots(muju, new Date('2026-12-07T07:30:00+09:00'))[0].key, 'dawn');
 });
 
 test('sortStatusItems orders open, grooming, then closed while preserving relative order', () => {
