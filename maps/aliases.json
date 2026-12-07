@@ -17,9 +17,44 @@
     "퓨마": "Puma",
     "레퍼드": "Leopard"
   },
+  "high1": {
+    "팰리스 곤돌라": "하이원 곤돌라"
+  },
+  "jisan": {
+    "_ways": {
+      "535726780": { "name": "슬로프 1", "name_en": "Slope 1", "difficulty": "easy" },
+      "535718855": { "name": "슬로프 2", "name_en": "Slope 2", "difficulty": "intermediate" },
+      "535718856": { "name": "슬로프 3(어린이 전용)", "name_en": "Slope 3", "difficulty": "intermediate" },
+      "535718864": { "name": "슬로프 5", "name_en": "Slope 5", "difficulty": "advanced" },
+      "535718862": { "name": "슬로프 5", "name_en": "Slope 5", "difficulty": "advanced" },
+      "535718861": { "name": "슬로프 6", "name_en": "Slope 6", "difficulty": "expert" },
+      "535718863": { "name": "슬로프 6", "name_en": "Slope 6", "difficulty": "expert" },
+      "535718866": { "name": "슬로프 7", "name_en": "Slope 7", "difficulty": "advanced" },
+      "535718865": { "name": "슬로프 7", "name_en": "Slope 7", "difficulty": "advanced" },
+      "535718871": { "name": "레몬", "name_en": "Lemon" },
+      "535718870": { "name": "오렌지", "name_en": "Orange" },
+      "535718869": { "name": "뉴 오렌지", "name_en": "New Orange" },
+      "535718868": { "name": "블루", "name_en": "Blue" },
+      "535718867": { "name": "실버", "name_en": "Silver" }
+    }
+  },
   "konjiam": {
-    "_labels": false,
-    "_match": false
+    "_ways": {
+      "469518154": { "name": "씽큐 2 (구 제타)", "name_en": "ThinQ 2", "difficulty": "intermediate" },
+      "826463999": { "name": "씽큐 1 (구 제타)", "name_en": "ThinQ 1", "difficulty": "advanced" },
+      "826463998": { "name": "익시오(구 휘슬)", "name_en": "Ixio", "difficulty": "novice" },
+      "469518155": { "name": "홈봇 1/2(구 윈디)", "name_en": "Hom-Bot 2", "difficulty": "advanced" },
+      "826464001": { "name": "홈봇 1/2(구 윈디)", "name_en": "Hom-Bot 1", "difficulty": "advanced" },
+      "469518151": { "name": "홈봇 3(구 윈디)", "name_en": "Hom-Bot 3", "difficulty": "novice" },
+      "826464000": { "name": "홈봇 4(구 윈디)", "name_en": "Hom-Bot 4", "difficulty": "intermediate" },
+      "469518152": { "name": "CNP 1(구 게일)", "name_en": "CNP 1", "difficulty": "novice" },
+      "469518153": { "name": "CNP 2(구 게일)", "name_en": "CNP 2", "difficulty": "advanced" },
+      "486063094": { "name": "그램(구 하늬)", "name_en": "Gram" },
+      "945151678": { "name": "익시오(구 휘슬)", "name_en": "Ixio" },
+      "945151681": { "name": "씽큐(구 제타)", "name_en": "ThinQ" },
+      "945151680": { "name": "홈봇(구 윈디)", "name_en": "Hom-Bot" },
+      "945151682": { "name": "CNP(구 게일)", "name_en": "CNP" }
+    }
   },
   "mona": {
     "골드밸리": "골드계곡",
