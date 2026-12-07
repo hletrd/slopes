@@ -4,11 +4,11 @@
   "lifts": 3
  },
  "alpine": {
-  "runs": 1,
+  "runs": 4,
   "lifts": 0
  },
  "alps": {
-  "runs": 1,
+  "runs": 4,
   "lifts": 0
  },
  "bearstown": {
@@ -24,7 +24,7 @@
   "lifts": 2
  },
  "eaglevalley": {
-  "runs": 1,
+  "runs": 5,
   "lifts": 0
  },
  "edenvalley": {
@@ -76,11 +76,11 @@
   "lifts": 7
  },
  "pine": {
-  "runs": 5,
+  "runs": 7,
   "lifts": 4
  },
  "seoul": {
-  "runs": 1,
+  "runs": 2,
   "lifts": 0
  },
  "skijump": {
@@ -88,7 +88,7 @@
   "lifts": 1
  },
  "starhill": {
-  "runs": 1,
+  "runs": 6,
   "lifts": 0
  },
  "vivaldi": {

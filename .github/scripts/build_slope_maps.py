@@ -37,7 +37,9 @@ DIFFICULTIES = {'novice', 'easy', 'intermediate', 'advanced', 'expert', 'freerid
 # Regions in links.json that hold several Japanese resorts have no single point to map.
 SKIP = {'hokkaido', 'chubu', 'kanto', 'tohoku', 'kansai'}
 # Maps made by hand because OSM has no ski runs tagged there; a full rebuild would find none and delete them.
-HAND_MADE = {'seoul', 'starhill', 'eaglevalley', 'alps', 'alpine', 'skijump', 'kanggye'}
+HAND_MADE = {'skijump', 'kanggye'}
+CREDIT = '© OpenStreetMap contributors · SRTM, GMTED2010: U.S. Geological Survey'
+TRACED_CREDIT = 'Sentinel-2 cloudless by EOX (modified Copernicus Sentinel data 2016 & 2017)'
 
 
 def mercator(lat, lon, zoom):
@@ -88,6 +90,13 @@ def features_near(points):
 );
 out tags geom;"""
     return overpass(query)['elements']
+
+
+def traced_features(runs):
+    """Runs of closed resorts missing from OSM, traced along clearings in maps/traced.json, shaped like Overpass ways."""
+    return [{'id': run['id'], 'geometry': [{'lat': lat, 'lon': lon} for lat, lon in run['points']],
+             'tags': {'piste:type': 'downhill', 'name': run['name'], 'name:en': run['name_en'],
+                      'piste:difficulty': run.get('difficulty')}} for run in runs]
 
 
 def nearest_resort(coords, resorts):
@@ -217,7 +226,7 @@ def build(resort_id, name, resorts, elements, cache, way_overrides=None):
         'elevation': [round(low, 1), round(high, 1)],
         'runs': [clean(run, 'run') for run in runs],
         'lifts': [clean(lift, 'lift') for lift in sorted(lifts, key=lambda lift: lift['id'])],
-        'attribution': '© OpenStreetMap contributors · SRTM, GMTED2010: U.S. Geological Survey',
+        'attribution': CREDIT,
     }
 
 
@@ -244,10 +253,14 @@ def main():
         parser.error(f'unknown resort ids: {", ".join(unknown)}')
     aliases_path = out / 'aliases.json'
     aliases = json.loads(aliases_path.read_text(encoding='utf-8')) if aliases_path.exists() else {}
+    traced = json.loads((ROOT / 'maps' / 'traced.json').read_text(encoding='utf-8'))
     for resort_id in wanted:
         try:
             way_overrides = (aliases.get(resort_id) or {}).get('_ways')
-            result = build(resort_id, names[resort_id], resorts, features_near(resorts[resort_id]), cache, way_overrides)
+            result = build(resort_id, names[resort_id], resorts,
+                           features_near(resorts[resort_id]) + traced_features(traced.get(resort_id, [])), cache, way_overrides)
+            if result and resort_id in traced:
+                result[1]['attribution'] = f'{CREDIT} · {TRACED_CREDIT}'
         except (requests.RequestException, OSError, RuntimeError) as error:
             print(f'{resort_id}: failed, kept the previous map: {error}', file=sys.stderr)
             continue

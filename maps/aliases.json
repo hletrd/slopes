@@ -161,5 +161,14 @@
     "_ways": {
       "1036272167": { "name": "델타 무빙워크", "name_en": "Delta Moving Walk" }
     }
+  },
+  "pine": {
+    "_ways": {
+      "535722644": { "name": "북쪽 초급 슬로프", "name_en": "North Novice Run" },
+      "535722640": { "name": "북쪽 서편 슬로프", "name_en": "North West Run" },
+      "535722639": { "name": "북쪽 연결 슬로프", "name_en": "North Link" },
+      "535722641": { "name": "북동쪽 외곽 슬로프", "name_en": "Northeast Outer Run" },
+      "535722638": { "name": "북동쪽 상급 슬로프", "name_en": "Northeast Advanced Run" }
+    }
   }
 }
