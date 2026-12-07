@@ -101,9 +101,15 @@ def nearest_resort(coords, resorts):
 
 
 def simplify(points, tolerance):
-    """Douglas-Peucker in pixel units."""
+    """Douglas-Peucker in pixel units; closed rings split at the farthest vertex first."""
     if len(points) < 3:
         return points
+    if points[0] == points[-1]:
+        x1, y1 = points[0]
+        split = max(range(1, len(points) - 1), key=lambda i: math.hypot(points[i][0] - x1, points[i][1] - y1))
+        if math.hypot(points[split][0] - x1, points[split][1] - y1) <= tolerance:
+            return [points[0], points[-1]]
+        return simplify(points[: split + 1], tolerance)[:-1] + simplify(points[split:], tolerance)
     (x1, y1), (x2, y2) = points[0], points[-1]
     length = math.hypot(x2 - x1, y2 - y1) or 1e-9
     worst, index = 0.0, 0
@@ -145,8 +151,9 @@ def elevation_range(image):
     return min(heights), max(heights)
 
 
-def build(resort_id, name, resorts, elements, cache):
+def build(resort_id, name, resorts, elements, cache, way_overrides=None):
     own = resorts[resort_id]
+    way_overrides = way_overrides or {}
     runs, lifts = [], []
     for element in elements:
         tags = element.get('tags', {})
@@ -156,15 +163,16 @@ def build(resort_id, name, resorts, elements, cache):
         owner, distance = nearest_resort(coords, resorts)
         if owner != resort_id or distance > SEARCH_M:
             continue
+        override = way_overrides.get(str(element['id'])) or {}
         if tags.get('piste:type') == 'downhill':
-            difficulty = tags.get('piste:difficulty')
-            runs.append({'id': element['id'], 'coords': coords, 'name': tags.get('name:ko') or tags.get('name'),
-                         'name_en': tags.get('name:en'), 'ref': tags.get('piste:ref') or tags.get('ref'),
+            difficulty = override.get('difficulty') or tags.get('piste:difficulty')
+            runs.append({'id': element['id'], 'coords': coords, 'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
+                         'name_en': override.get('name_en') or tags.get('name:en'), 'ref': tags.get('piste:ref') or tags.get('ref'),
                          'difficulty': difficulty if difficulty in DIFFICULTIES else None,
                          'area': tags.get('area') == 'yes' and coords[0] == coords[-1]})
         elif tags.get('aerialway') in LIFT_TYPES:
-            lifts.append({'id': element['id'], 'coords': coords, 'name': tags.get('name:ko') or tags.get('name'),
-                          'name_en': tags.get('name:en'), 'type': tags['aerialway']})
+            lifts.append({'id': element['id'], 'coords': coords, 'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
+                          'name_en': override.get('name_en') or tags.get('name:en'), 'type': tags['aerialway']})
     if not runs:
         return None
 
@@ -229,9 +237,12 @@ def main():
     unknown = [resort_id for resort_id in wanted if resort_id not in resorts]
     if unknown:
         parser.error(f'unknown resort ids: {", ".join(unknown)}')
+    aliases_path = out / 'aliases.json'
+    aliases = json.loads(aliases_path.read_text(encoding='utf-8')) if aliases_path.exists() else {}
     for resort_id in wanted:
         try:
-            result = build(resort_id, names[resort_id], resorts, features_near(resorts[resort_id]), cache)
+            way_overrides = (aliases.get(resort_id) or {}).get('_ways')
+            result = build(resort_id, names[resort_id], resorts, features_near(resorts[resort_id]), cache, way_overrides)
         except (requests.RequestException, OSError, RuntimeError) as error:
             print(f'{resort_id}: failed, kept the previous map: {error}', file=sys.stderr)
             continue

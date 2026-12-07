@@ -35,6 +35,26 @@
     "레이더스하단": "레이더스",
     "카덴자": "카텐챠"
   },
+  "o2resort": {
+    "_ways": {
+      "791217768": { "name": "글로리2", "name_en": "Glory 2", "difficulty": "advanced" },
+      "791217769": { "name": "드림2", "name_en": "Dream 2", "difficulty": "easy" },
+      "791217773": { "name": "해피", "name_en": "Happy", "difficulty": "intermediate" },
+      "791217777": { "name": "글로리1", "name_en": "Glory 1", "difficulty": "advanced" },
+      "791217778": { "name": "첼린지2", "name_en": "Challenge 2", "difficulty": "expert" },
+      "791217779": { "name": "첼린지3", "name_en": "Challenge 3", "difficulty": "expert" },
+      "823362865": { "name": "글로리3", "name_en": "Glory 3", "difficulty": "advanced" },
+      "823362866": { "name": "드림1", "name_en": "Dream 1", "difficulty": "easy" },
+      "823362867": { "name": "글로리3", "name_en": "Glory 3", "difficulty": "advanced" },
+      "823362868": { "name": "헤드", "name_en": "Head", "difficulty": "intermediate" },
+      "823362869": { "name": "첼린지3", "name_en": "Challenge 3", "difficulty": "expert" },
+      "823362870": { "name": "해피", "name_en": "Happy", "difficulty": "intermediate" },
+      "823362871": { "name": "글로리2", "name_en": "Glory 2", "difficulty": "advanced" },
+      "791217770": { "name": "토마토", "name_en": "Tomato" },
+      "791217774": { "name": "곤돌라", "name_en": "Gondola" },
+      "791217775": { "name": "체리", "name_en": "Cherry" }
+    }
+  },
   "phoenix": {
     "챔피온": "챔피언",
     "호크": ["호크1", "호크2"]

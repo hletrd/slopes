@@ -18,6 +18,12 @@ class GeometryTests(unittest.TestCase):
         line = [(0, 0), (1, 0.01), (2, 0), (3, 0), (3, 3)]
         self.assertEqual(maps.simplify(line, 0.35), [(0, 0), (3, 0), (3, 3)])
 
+    def test_simplify_preserves_closed_polygon_rings(self):
+        ring = [(0, 0), (5, 0), (10, 0), (10, 5), (10, 10), (5, 10), (0, 10), (0, 5), (0, 0)]
+        simplified = maps.simplify(ring, 0.35)
+        self.assertEqual(simplified[0], simplified[-1])
+        self.assertEqual(simplified, [(0, 0), (10, 0), (10, 10), (0, 10), (0, 0)])
+
     def test_neighbouring_resorts_split_by_their_own_points(self):
         resorts = {'mona': [(37.6445, 128.6799)], 'alpensia': [(37.6569, 128.6723)]}
         owner, distance = maps.nearest_resort([(37.6440, 128.6801), (37.6430, 128.6810)], resorts)
