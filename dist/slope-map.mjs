@@ -165,6 +165,13 @@ function runRings(run) {
   return run.area && run.points.length >= 3 ? [run.points] : null;
 }
 
+// Strokes and dots are sized for an ordinary resort and shrink on smaller ones, down to the ski jumps.
+function drawingScale(meta) {
+  const points = meta.runs.flatMap(run => run.points);
+  const size = axis => Math.max(...points.map(p => p[axis])) - Math.min(...points.map(p => p[axis]));
+  return Math.min(1, Math.max(size(0), size(1)) * meta.metersPerPixel / 1000);
+}
+
 const ringsPath = rings => rings.map(ring => pathData(ring, true)).join('');
 
 function pointInRings(x, y, rings) {
@@ -342,7 +349,8 @@ const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b
 // Widths are in metres (divided by the grid's metres per pixel), so every zoom level draws runs alike.
 // Open runs are bold; closed runs keep their difficulty colour but fade and dash.
 export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [] } = {}) {
-  const m = metres => metres / meta.metersPerPixel;
+  const scale = drawingScale(meta);
+  const m = metres => metres * scale / meta.metersPerPixel;
   const [left, top, right, bottom] = meta.focus || [0, 0, meta.width, meta.height];
   const [width, height] = size || [right - left, bottom - top];
   const parts = [`<svg xmlns="${SVG_NS}" viewBox="${left} ${top} ${right - left} ${bottom - top}" width="${width}" height="${height}">`];
@@ -378,7 +386,7 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   if (labels) {
     // Text height scales with the resort so small ski areas do not drown in labels.
     const extent = Math.max(right - left, bottom - top) * meta.metersPerPixel;
-    const runFont = m(Math.min(65, Math.max(26, extent / 60)));
+    const runFont = Math.min(65, extent / 50) / meta.metersPerPixel;
     const placed = [];
     for (const { kind, label, spots, closed } of mapLabels(meta, matches, liftMatches, language, osmNames)) {
       const font = kind === 'lift' ? runFont * 0.8 : runFont;
@@ -728,7 +736,7 @@ export async function mountSlopeMap(container, options) {
       const rings = hit.kind === 'run' && runRings(feat);
       highlight.setAttribute('d', rings ? ringsPath(rings) : pathData(feat.points));
       highlight.setAttribute('fill', rings ? 'rgba(255, 212, 59, 0.28)' : 'none');
-      highlight.setAttribute('stroke-width', String((rings ? 12 : 30) / meta.metersPerPixel));
+      highlight.setAttribute('stroke-width', String((rings ? 12 : 30) * drawingScale(meta) / meta.metersPerPixel));
       highlight.style.display = '';
     };
 
@@ -736,7 +744,7 @@ export async function mountSlopeMap(container, options) {
       const box = svg.getBoundingClientRect();
       const x = left + (event.clientX - box.left) / box.width * mapWidth;
       const y = top + (event.clientY - box.top) / box.height * mapHeight;
-      return nearestFeature(meta, x, y, 45 / meta.metersPerPixel);
+      return nearestFeature(meta, x, y, 45 * drawingScale(meta) / meta.metersPerPixel);
     };
 
     wrapper.addEventListener('pointermove', event => {
@@ -806,7 +814,8 @@ export async function mountSlopeMap(container, options) {
       const mpp = meta.metersPerPixel;
       const width = (meta.width - 1) * mpp;
       const depth = (meta.height - 1) * mpp;
-      const [low, high] = meta.elevation;
+      const scale = drawingScale(meta);
+      const [low] = meta.elevation;
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -864,10 +873,11 @@ export async function mountSlopeMap(container, options) {
         (heightAt(data, x, y) - low) * EXAGGERATION + lift,
         (y - meta.height / 2) * mpp,
       );
+      const runPoints = meta.runs.flatMap(({ points }) => points.map(([x, y]) => toWorld(x, y)));
       const cableMaterial = new THREE.LineBasicMaterial({ color: dark ? '#f1f3f4' : '#202124' });
       const lifts = new THREE.Group();
       for (const lift of meta.lifts) {
-        const points = lift.points.map(([x, y]) => toWorld(x, y, LIFT_CLEARANCE));
+        const points = lift.points.map(([x, y]) => toWorld(x, y, LIFT_CLEARANCE * scale));
         lifts.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), cableMaterial));
       }
       scene.add(lifts);
@@ -882,8 +892,8 @@ export async function mountSlopeMap(container, options) {
       downhill.normalize();
       const reach = Math.max(columns, rows) * mpp;
       const span = Math.max(width, depth);
-      const defaultPos = defaultTarget.clone().addScaledVector(downhill, reach * 0.8).add(new THREE.Vector3(0, reach * 0.5, 0));
-      const camera = new THREE.PerspectiveCamera(42, 1, 10, span * 4);
+      const defaultPos = defaultTarget.clone().addScaledVector(downhill, reach * 0.8).add(new THREE.Vector3(0, reach * 0.6, 0));
+      const camera = new THREE.PerspectiveCamera(42, 1, Math.min(10, reach * 0.01), span * 4);
       camera.position.copy(defaultPos);
 
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -907,7 +917,7 @@ export async function mountSlopeMap(container, options) {
           const node = document.createElement('span');
           node.className = `is-${kind}${closed ? ' is-closed' : ''}`;
           node.textContent = label;
-          return { node, spots: spots.map(([x, y]) => toWorld(x, y, kind === 'lift' ? LIFT_CLEARANCE : 4)) };
+          return { node, spots: spots.map(([x, y]) => toWorld(x, y, (kind === 'lift' ? LIFT_CLEARANCE : 4) * scale)) };
         });
         labelLayer.replaceChildren(...labels.map(({ node }) => node));
         for (const label of labels) label.size = [label.node.offsetWidth, label.node.offsetHeight];
@@ -948,10 +958,10 @@ export async function mountSlopeMap(container, options) {
         frame = 0;
         if (!visible || disposed) return;
         controls.update();
-        // The fog starts behind the resort at any zoom and hides the edge of the terrain.
-        const distance = camera.position.distanceTo(controls.target);
-        scene.fog.near = distance + span * 0.12;
-        scene.fog.far = distance + span * 0.6;
+        // The fog starts right behind the farthest run, so the mountains beyond stay out of the picture.
+        const farthest = Math.max(...runPoints.map(point => point.distanceTo(camera.position)));
+        scene.fog.near = farthest;
+        scene.fog.far = farthest + reach * 0.3;
         renderer.render(scene, camera);
         placeLabels();
       }
@@ -966,7 +976,7 @@ export async function mountSlopeMap(container, options) {
         if (hit) {
           const feat = hit.kind === 'lift' ? meta.lifts[hit.index] : meta.runs[hit.index];
           if (feat?.points?.length >= 2) {
-            const clearance = hit.kind === 'lift' ? LIFT_CLEARANCE + 4 : 8;
+            const clearance = (hit.kind === 'lift' ? LIFT_CLEARANCE + 4 : 8) * scale;
             const rings = (hit.kind === 'run' && runRings(feat)) || [feat.points];
             const pts = rings.flatMap(ring => ring.slice(1).flatMap((point, i) => [toWorld(...ring[i], clearance), toWorld(...point, clearance)]));
             highlightLine = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), highlightMaterial);
@@ -994,16 +1004,27 @@ export async function mountSlopeMap(container, options) {
       });
       visibility.observe(stage);
       resize();
-      // Tall, narrow screens need more distance before every run fits.
-      const corners = [...meta.runs, ...meta.lifts].flatMap(({ points }) => points.map(([x, y]) => toWorld(x, y, 0)));
+      // Moves and zooms the default camera until the runs fill the screen, whatever the resort's or the screen's shape.
+      // A lift that leads far away from the runs, such as High1's gondola to the casino, does not count.
+      const nearRuns = point => runPoints.some(other => other.distanceTo(point) < reach * 0.25);
+      const framed = [...runPoints, ...meta.lifts.map(({ points }) => points.map(([x, y]) => toWorld(x, y))).filter(points => points.every(nearRuns)).flat()];
       const frameView = () => {
+        const target = defaultTarget.clone();
         camera.position.copy(defaultPos);
-        for (let step = 0; step < 18; step++) {
-          camera.lookAt(defaultTarget);
+        for (let round = 0; round < 12; round++) {
+          camera.lookAt(target);
           camera.updateMatrixWorld();
-          if (corners.every(point => { const p = point.clone().project(camera); return Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.72; })) break;
-          camera.position.sub(defaultTarget).multiplyScalar(1.06).add(defaultTarget);
+          const box = new THREE.Box3().setFromPoints(framed.map(point => point.clone().project(camera)));
+          const distance = camera.position.distanceTo(target);
+          const halfHeight = distance * Math.tan(camera.fov * Math.PI / 360);
+          const shift = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar((box.min.x + box.max.x) / 2 * halfHeight * camera.aspect)
+            .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), (box.min.y + box.max.y) / 2 * halfHeight);
+          const zoom = Math.max((box.max.x - box.min.x) / 2 / 0.84, (box.max.y - box.min.y) / 2 / 0.8);
+          const offset = camera.position.clone().sub(target).multiplyScalar(Math.min(1.6, Math.max(0.7, zoom)));
+          target.add(shift);
+          camera.position.copy(target).add(offset);
         }
+        controls.target.copy(target);
       };
       frameView();
       controls.update();
@@ -1015,7 +1036,7 @@ export async function mountSlopeMap(container, options) {
         raycaster.setFromCamera(new THREE.Vector2((clientX - box.left) / box.width * 2 - 1, -(clientY - box.top) / box.height * 2 + 1), camera);
         const hit = raycaster.intersectObject(terrainMesh)[0];
         if (!hit) return null;
-        return nearestFeature(meta, hit.point.x / mpp + meta.width / 2, hit.point.z / mpp + meta.height / 2, 42 / mpp);
+        return nearestFeature(meta, hit.point.x / mpp + meta.width / 2, hit.point.z / mpp + meta.height / 2, 42 * scale / mpp);
       };
 
       let down = null;
@@ -1056,7 +1077,6 @@ export async function mountSlopeMap(container, options) {
         setHighlight,
         resetView() {
           frameView();
-          controls.target.copy(defaultTarget);
           controls.update();
           requestRender();
         },
