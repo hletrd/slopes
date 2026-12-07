@@ -204,7 +204,7 @@ export const ForecastView = React.memo(function ForecastView() {
           const canvasId = `forecast-chart-${forecast.resort}-${forecast.name}`.replace(/\s+/g, "-");
           return (
             <div key={canvasId} className="forecast-chart-wrapper" style={{ marginBottom: 24 }}>
-              <h4>{forecast.resort} · {forecast.name}</h4>
+              <h4>{forecast.resort} {forecast.name}</h4>
               {forecast.update_time && (
                 <p style={{ fontSize: "0.8em", color: "#999" }}>
                   {t("forecast.updateTime", { date: `${weatherTimeParts(forecast.update_time).month}/${weatherTimeParts(forecast.update_time).day}`, time: `${weatherTimeParts(forecast.update_time).hours}:${weatherTimeParts(forecast.update_time).minutes}` })}

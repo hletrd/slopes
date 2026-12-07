@@ -34,7 +34,7 @@ function WeatherDataRow({ data }: { data: WeatherDataPoint }) {
     <div className="weather-data">
       {metrics.filter(([field]) => data[field] !== null).map(([field, className, icon, unit, decimals], index) => (
         <React.Fragment key={field}>
-          {index > 0 && <span> • </span>}
+          {index > 0 && " "}
           <WeatherMetric className={className} icon={icon} value={data[field]!} unit={unit} decimals={decimals} />
         </React.Fragment>
       ))}
@@ -47,7 +47,7 @@ function WeatherTime({ time, source }: { time: string; source?: string }) {
   return <span className="weather-update-time">
     {t('weather.updateTime', weatherTimeParts(time))}
     {source && ` (${source})`}
-    {isWeatherStale({ time }) && ` • ${t('weather.stale')}`}
+    {isWeatherStale({ time }) && `, ${t('weather.stale')}`}
   </span>;
 }
 

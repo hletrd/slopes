@@ -38,7 +38,7 @@ DIFFICULTIES = {'novice', 'easy', 'intermediate', 'advanced', 'expert', 'freerid
 SKIP = {'hokkaido', 'chubu', 'kanto', 'tohoku', 'kansai'}
 # Maps made by hand because OSM has no ski runs tagged there; a full rebuild would find none and delete them.
 HAND_MADE = {'skijump', 'kanggye'}
-CREDIT = '© OpenStreetMap contributors · SRTM, GMTED2010: U.S. Geological Survey'
+CREDIT = '© OpenStreetMap contributors | SRTM, GMTED2010: U.S. Geological Survey'
 TRACED_CREDIT = 'Sentinel-2 cloudless by EOX (modified Copernicus Sentinel data 2016 & 2017)'
 
 
@@ -260,7 +260,7 @@ def main():
             result = build(resort_id, names[resort_id], resorts,
                            features_near(resorts[resort_id]) + traced_features(traced.get(resort_id, [])), cache, way_overrides)
             if result and resort_id in traced:
-                result[1]['attribution'] = f'{CREDIT} · {TRACED_CREDIT}'
+                result[1]['attribution'] = f'{CREDIT} | {TRACED_CREDIT}'
         except (requests.RequestException, OSError, RuntimeError) as error:
             print(f'{resort_id}: failed, kept the previous map: {error}', file=sys.stderr)
             continue

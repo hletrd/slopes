@@ -46,7 +46,7 @@ function StatusList({
                   const label = t(`slopeStatus.sessions.${key}`);
                   const range = hours?.[key];
                   return range ? `${label} ${range}` : label;
-                }).join(" · ")}
+                }).join(", ")}
               </span>
             )}
             {item.note && <span className="slope-status-note">{item.note}</span>}

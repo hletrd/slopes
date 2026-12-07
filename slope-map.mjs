@@ -546,7 +546,7 @@ export async function mountSlopeMap(container, options) {
     return SLOPE_SESSIONS.filter(key => match.sessions[key]).map(key => {
       const label = names[key] || key;
       return hours[key] ? `${label} ${hours[key]}` : label;
-    }).join(' · ');
+    }).join(', ');
   }
 
   function renderLegend() {

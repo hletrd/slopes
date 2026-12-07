@@ -803,7 +803,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           timeSpan.textContent += ` (${t('weather.kmaProvided')})`;
         }
       }
-      if (isWeatherStale({ time: timestamp })) timeSpan.textContent += ` • ${t('weather.stale')}`;
+      if (isWeatherStale({ time: timestamp })) timeSpan.textContent += `, ${t('weather.stale')}`;
       locationNameDiv.appendChild(timeSpan);
     }
 
@@ -839,7 +839,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     ];
     for (const [field, className, icon, unit, decimals] of metrics) {
       if (data[field] === null) continue;
-      if (weatherDataDiv.childNodes.length) weatherDataDiv.appendChild(document.createTextNode(' • '));
+      if (weatherDataDiv.childNodes.length) weatherDataDiv.appendChild(document.createTextNode(' '));
       weatherDataDiv.appendChild(new WeatherMetric(className, icon, data[field], unit, decimals));
     }
 
@@ -1425,7 +1425,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           const label = t(`slopeStatus.sessions.${key}`);
           const range = hours?.[key];
           return range ? `${label} ${range}` : label;
-        }).join(' · ')));
+        }).join(', ')));
       }
       if (entry.note) row.appendChild(element('span', 'slope-status-note', entry.note));
       list.appendChild(row);
