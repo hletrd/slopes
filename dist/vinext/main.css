@@ -2625,7 +2625,7 @@ body.light-mode .location-name.clickable:hover {
   color: #8a8a8a;
 }
 
-.slope-hours-chip.is-grooming {
+.slope-hours-chip.is-grooming:not(.is-closed) {
   background-color: rgba(245, 158, 11, 0.14);
   color: #fbbf24;
 }
@@ -2988,6 +2988,11 @@ body.light-mode .location-name.clickable:hover {
   vertical-align: middle;
 }
 
+body.light-mode .webcam-offline-badge {
+  background-color: rgba(107, 114, 128, 0.16);
+  color: #4b5563;
+}
+
 .submenu-item.is-offline {
   opacity: 0.55;
 }
@@ -3016,7 +3021,7 @@ body.light-mode .slope-status-phase.is-open {
   color: #15803d;
 }
 
-body.light-mode .slope-hours-chip.is-grooming,
+body.light-mode .slope-hours-chip.is-grooming:not(.is-closed),
 body.light-mode .slope-status-phase.is-grooming {
   background-color: #fef3c7;
   color: #b45309;
