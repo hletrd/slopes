@@ -1441,6 +1441,16 @@ export function App({
                   ) : (
                     getResortNameI18n(activeResort.id, activeResort.name)
                   )}
+                  {activeResort.passes?.includes("X6") && (
+                    <span
+                      className="resort-pass-badge resort-pass-x6"
+                      title={t("weather.passX6Title")}
+                      aria-label={t("weather.passX6Title")}
+                    >
+                      <i className="bi bi-ticket-perforated-fill" aria-hidden="true" />
+                      X6
+                    </span>
+                  )}
                 </h2>
                 <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
                 <SlopeMap resortId={activeResort.id} status={slopeStatus?.resorts[activeResort.id]} darkMode={settings.darkMode} />

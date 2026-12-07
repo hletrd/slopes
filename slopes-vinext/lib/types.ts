@@ -19,7 +19,9 @@ export interface Resort {
   links?: WebcamLink[];
   webcams?: WebcamLink[];
   homepage?: string;
+  passes?: string[];
   status?: string;
+  is_north_korea?: boolean;
   fetch?: boolean;
   fetch_weather?: boolean;
   hide_preview?: boolean;

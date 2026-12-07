@@ -1289,6 +1289,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           const targetSection = document.getElementById(resortId);
           if (targetSection) {
             targetSection.classList.add('active');
+            renderSlopeMapCard(resortId);
           }
         }
 
@@ -1483,7 +1484,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
 
   async function renderSlopeMapCard(resortId) {
-    const section = document.getElementById(`${resortId}-main`);
+    const section = document.getElementById(`${resortId}-main`) || document.getElementById(resortId);
     if (!section) return;
     const { index, aliases } = await loadSlopeMapIndex();
     section.querySelector('.slope-map-card')?.remove();
@@ -1825,7 +1826,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       const webcams = resort.links || resort.webcams || [];
       const hasSubmenu = webcams.length > 0;
 
-      if (webcams.length === 0) {
+      if (webcams.length === 0 && !resort.is_north_korea) {
         return;
       }
 
@@ -1890,6 +1891,14 @@ document.addEventListener('DOMContentLoaded', async function () {
         contentTitle.appendChild(titleLink);
       } else {
         contentTitle.textContent = resortDisplayName;
+      }
+      if (Array.isArray(resort.passes) && resort.passes.includes('X6')) {
+        const badge = document.createElement('span');
+        badge.className = 'resort-pass-badge resort-pass-x6';
+        badge.title = t('weather.passX6Title');
+        badge.setAttribute('aria-label', t('weather.passX6Title'));
+        badge.innerHTML = '<i class="bi bi-ticket-perforated-fill" aria-hidden="true"></i>X6';
+        contentTitle.appendChild(badge);
       }
       contentSection.appendChild(contentTitle);
 
@@ -2061,6 +2070,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           const targetSection = document.getElementById(target);
           if (targetSection) {
             targetSection.classList.add('active');
+            renderSlopeMapCard(target);
           }
         }
 
