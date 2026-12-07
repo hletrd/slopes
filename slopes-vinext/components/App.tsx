@@ -8,7 +8,7 @@ import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { useI18n } from "@/lib/i18n";
 import { getResortWebcams } from "@/lib/utils";
-import type { Resort, SlopeStatusData, WeatherLocation } from "@/lib/types";
+import type { Resort, SlopeStatusData, WeatherLocation, WebcamLink } from "@/lib/types";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { WeatherDisplay, AllResortsWeather } from "@/components/WeatherDisplay";
 import { SlopeStatus } from "@/components/SlopeStatus";
@@ -647,6 +647,12 @@ interface SidebarProps {
   onWebcamClick: (resortId: string, webcamIndex: number) => void;
 }
 
+function orderedWebcams(webcams: WebcamLink[]) {
+  return webcams
+    .map((wc, idx) => ({ wc, idx }))
+    .sort((a, b) => (Number(Boolean(a.wc.offline)) - Number(Boolean(b.wc.offline))) || (a.idx - b.idx));
+}
+
 const Sidebar = React.memo(function Sidebar({
   resorts,
   activeResortId,
@@ -718,18 +724,18 @@ const Sidebar = React.memo(function Sidebar({
             </div>
             {webcams.length > 0 && (
               <div className={`submenu${isSubmenuOpen ? " active" : ""}`}>
-                {webcams.map((wc, idx) => (
-                  <div
-                    key={idx}
-                    className={`submenu-item${isActive && activeWebcamIndex === idx ? " active" : ""}`}
-                    role="button"
-                    tabIndex={isSubmenuOpen ? 0 : -1}
-                    onClick={() => onWebcamClick(resort.id, idx)}
-                    onKeyDown={(e) => handleKeyDown(e, () => onWebcamClick(resort.id, idx))}
-                  >
-                    {getWebcamNameI18n(resort.id, idx, wc.name)}
-                  </div>
-                ))}
+                {orderedWebcams(webcams).map(({ wc, idx }) => (
+                    <div
+                      key={idx}
+                      className={`submenu-item${isActive && activeWebcamIndex === idx ? " active" : ""}${wc.offline ? " is-offline" : ""}`}
+                      role="button"
+                      tabIndex={isSubmenuOpen ? 0 : -1}
+                      onClick={() => onWebcamClick(resort.id, idx)}
+                      onKeyDown={(e) => handleKeyDown(e, () => onWebcamClick(resort.id, idx))}
+                    >
+                      {getWebcamNameI18n(resort.id, idx, wc.name)}
+                    </div>
+                  ))}
               </div>
             )}
           </div>
@@ -1413,43 +1419,44 @@ export function App({
                 <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
                 <SlopeMap resortId={activeResort.id} status={slopeStatus?.resorts[activeResort.id]} darkMode={settings.darkMode} />
                 <div className="videos-grid">
-                  {getResortWebcams(activeResort).map((wc, idx) => {
-                    const videoUrl = wc.video || wc.link || "";
-                    if (!videoUrl) return null;
-                    const wcName = getWebcamNameI18n(activeResort.id, idx, wc.name);
-                    const resName = getResortNameI18n(activeResort.id, activeResort.name);
-                    const bookmarked = isFavorite(activeResort.id, idx);
-                    return (
-                      <div key={idx} className="video-card">
-                        <h3
-                          className="cursor-pointer"
-                          onClick={() => navigateToWebcam(activeResort.id, idx)}
-                        >
-                          {wcName}
-                        </h3>
-                        <VideoPlayer
-                          webcam={wc}
-                          playerId={`${activeResort.id}-grid-${idx}`}
-                          autoplay={autoplay}
-                          resortId={activeResort.id}
-                          webcamIndex={idx}
-                          resortName={resName}
-                          webcamName={wcName}
-                          isBookmarked={bookmarked}
-                          onBookmark={() =>
-                            toggleFavorite(
-                              activeResort.id,
-                              idx,
-                              wcName,
-                              resName,
-                              videoUrl,
-                              wc.video_type
-                            )
-                          }
-                        />
-                      </div>
-                    );
-                  })}
+                  {orderedWebcams(getResortWebcams(activeResort)).map(({ wc, idx }) => {
+                      const videoUrl = wc.video || wc.link || "";
+                      if (!videoUrl) return null;
+                      const wcName = getWebcamNameI18n(activeResort.id, idx, wc.name);
+                      const resName = getResortNameI18n(activeResort.id, activeResort.name);
+                      const bookmarked = isFavorite(activeResort.id, idx);
+                      return (
+                        <div key={idx} className={`video-card${wc.offline ? " is-offline" : ""}`}>
+                          <h3
+                            className="cursor-pointer"
+                            onClick={() => navigateToWebcam(activeResort.id, idx)}
+                          >
+                            {wcName}
+                            {wc.offline && <span className="webcam-offline-badge">{t("camera.offlineBadge")}</span>}
+                          </h3>
+                          <VideoPlayer
+                            webcam={wc}
+                            playerId={`${activeResort.id}-grid-${idx}`}
+                            autoplay={wc.offline ? false : autoplay}
+                            resortId={activeResort.id}
+                            webcamIndex={idx}
+                            resortName={resName}
+                            webcamName={wcName}
+                            isBookmarked={bookmarked}
+                            onBookmark={() =>
+                              toggleFavorite(
+                                activeResort.id,
+                                idx,
+                                wcName,
+                                resName,
+                                videoUrl,
+                                wc.video_type
+                              )
+                            }
+                          />
+                        </div>
+                      );
+                    })}
                 </div>
                 <WeatherDisplay
                   weatherData={weatherData}

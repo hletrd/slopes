@@ -23,8 +23,12 @@ function showGlobalToast(message, type = 'info', duration = 3000) {
 }
 
 document.addEventListener('DOMContentLoaded', async function () {
-  const [{ relayVideoUrl, relayImageUrl }, { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations }] = await Promise.all([
-    import('./stream-routing.mjs'), import('./weather-data.mjs')
+  const [
+    { relayVideoUrl, relayImageUrl },
+    { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations },
+    { SLOPE_SESSIONS, currentOperatingPhase, formatStatusTime, isStatusVisible, itemDisplayName, levelClass, scheduleSlots, sortStatusItems },
+  ] = await Promise.all([
+    import('./stream-routing.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs')
   ]);
   await i18n.init();
 
@@ -1335,30 +1339,18 @@ document.addEventListener('DOMContentLoaded', async function () {
     return offlineVivaldi.has(`${serial}:${channel}`);
   }
 
+  function isOfflineWebcam(webcam) {
+    return Boolean(webcam?.offline || isOfflineVivaldi(webcam));
+  }
+
+  function orderedWebcamIndices(webcams) {
+    return webcams.map((_, index) => index)
+      .sort((a, b) => (Number(isOfflineWebcam(webcams[a])) - Number(isOfflineWebcam(webcams[b]))) || (a - b));
+  }
+
   // Slope and lift status scraped from the resorts' official pages every ten minutes (slope-status.json).
   // Names come from third-party pages, so everything is set with textContent.
   let slopeStatus = null;
-  const SLOPE_SESSIONS = ['dawn', 'day', 'night', 'late'];
-  const SLOPE_STATUS_MAX_AGE = 3 * 60 * 60 * 1000;
-  const LEVEL_CLASSES = [
-    [/익스트림|파크|park/i, 'park'], [/최상/, 'expert'], [/중상/, 'advanced'], [/상급/, 'advanced'],
-    [/초중|초\/중/, 'novice'], [/중급/, 'intermediate'], [/초/, 'beginner'],
-  ];
-
-  function levelClass(level) {
-    const match = LEVEL_CLASSES.find(([pattern]) => pattern.test(level || ''));
-    return match ? match[1] : 'other';
-  }
-
-  function formatStatusTime(value) {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    const parts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(date).reduce((all, part) => ({ ...all, [part.type]: part.value }), {});
-    const today = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date());
-    const sameDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(date) === today;
-    return sameDay ? `${parts.hour}:${parts.minute}` : `${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`;
-  }
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -1367,21 +1359,26 @@ document.addEventListener('DOMContentLoaded', async function () {
     return node;
   }
 
-  function statusList(entries, kind) {
+  function statusList(entries, kind, hours, inGrooming) {
     const list = element('ul', `slope-status-list slope-status-${kind}`);
-    entries.map((entry, index) => ({ entry, index }))
-      .sort((a, b) => (b.entry.open - a.entry.open) || (a.index - b.index))
-      .forEach(({ entry }) => {
-        const row = element('li', entry.open ? 'is-open' : 'is-closed');
-        row.appendChild(element('span', 'slope-status-dot'));
-        const name = element('span', 'slope-status-name', entry.group && !entry.name.includes(entry.group) ? `${entry.group} ${entry.name}` : entry.name);
-        row.appendChild(name);
-        if (entry.level) row.appendChild(element('span', `slope-level slope-level-${levelClass(entry.level)}`, entry.level));
-        const sessions = SLOPE_SESSIONS.filter(key => entry.sessions && entry.sessions[key]);
-        if (sessions.length) row.appendChild(element('span', 'slope-status-sessions', sessions.map(key => t(`slopeStatus.sessions.${key}`)).join(' · ')));
-        if (entry.note) row.appendChild(element('span', 'slope-status-note', entry.note));
-        list.appendChild(row);
-      });
+    sortStatusItems(entries).forEach(({ item: entry }) => {
+      const isGrooming = Boolean(entry.grooming || (inGrooming && entry.open));
+      const row = element('li', isGrooming ? 'is-grooming' : entry.open ? 'is-open' : 'is-closed');
+      row.appendChild(element('span', 'slope-status-dot'));
+      row.appendChild(element('span', 'slope-status-name', itemDisplayName(entry)));
+      if (entry.level) row.appendChild(element('span', `slope-level slope-level-${levelClass(entry.level)}`, entry.level));
+      if (isGrooming) row.appendChild(element('span', 'slope-status-grooming', t('slopeStatus.groomingNow')));
+      const sessions = SLOPE_SESSIONS.filter(key => entry.sessions && entry.sessions[key]);
+      if (sessions.length) {
+        row.appendChild(element('span', 'slope-status-sessions', sessions.map(key => {
+          const label = t(`slopeStatus.sessions.${key}`);
+          const range = hours?.[key];
+          return range ? `${label} ${range}` : label;
+        }).join(' · ')));
+      }
+      if (entry.note) row.appendChild(element('span', 'slope-status-note', entry.note));
+      list.appendChild(row);
+    });
     return list;
   }
 
@@ -1391,13 +1388,15 @@ document.addEventListener('DOMContentLoaded', async function () {
     section.querySelector('.slope-status')?.remove();
     const entry = slopeStatus?.resorts?.[resortId];
     const resort = data.find(r => r.id === resortId);
-    if (!entry || !Array.isArray(entry.slopes) || !entry.slopes.length) return;
-    // A site that keeps failing would otherwise go on showing its last open slopes overnight.
-    if (entry.ok === false && !(Date.now() - new Date(entry.updatedAt).getTime() < SLOPE_STATUS_MAX_AGE)) return;
+    if (!isStatusVisible(entry)) return;
 
     const slopes = entry.slopes;
     const lifts = Array.isArray(entry.lifts) ? entry.lifts : [];
     const openSlopes = slopes.filter(slope => slope.open).length;
+    const phase = currentOperatingPhase(entry);
+    const slots = scheduleSlots(entry);
+    const inGrooming = phase?.kind === 'grooming';
+
     const details = element('details', 'slope-status');
     try { details.open = localStorage.getItem('slopeStatusOpen') === '1'; } catch (_) {}
     details.addEventListener('toggle', () => { try { localStorage.setItem('slopeStatusOpen', details.open ? '1' : '0'); } catch (_) {} });
@@ -1408,6 +1407,10 @@ document.addEventListener('DOMContentLoaded', async function () {
     count.appendChild(document.createTextNode(t('slopeStatus.slopesOpen', { total: slopes.length })));
     summary.appendChild(count);
     if (lifts.length) summary.appendChild(element('span', 'slope-status-meta', t('slopeStatus.liftsOpen', { open: lifts.filter(lift => lift.open).length, total: lifts.length })));
+    if (phase) {
+      const label = phase.kind === 'grooming' ? t('slopeStatus.groomingNow') : t(`slopeStatus.sessions.${phase.slot}`);
+      summary.appendChild(element('span', `slope-status-phase ${phase.kind === 'grooming' ? 'is-grooming' : 'is-open'}`, `${label} ${phase.range}`));
+    }
     const time = formatStatusTime(entry.updatedAt);
     const meta = entry.scheduled ? t('slopeStatus.scheduled') : time ? t('slopeStatus.asOf', { time }) : '';
     if (meta) summary.appendChild(element('span', 'slope-status-meta', meta));
@@ -1415,11 +1418,23 @@ document.addEventListener('DOMContentLoaded', async function () {
     details.appendChild(summary);
 
     const body = element('div', 'slope-status-body');
+    if (slots.length) {
+      const hoursBar = element('div', 'slope-status-hours');
+      hoursBar.setAttribute('aria-label', t('slopeStatus.hours'));
+      slots.forEach(slot => {
+        const cls = `slope-hours-chip${slot.grooming ? ' is-grooming' : ''}${slot.active ? ' is-active' : ''}${!slot.hasOpen && !slot.grooming ? ' is-closed' : ''}`;
+        const chip = element('span', cls);
+        chip.appendChild(element('span', 'slope-hours-label', t(`slopeStatus.sessions.${slot.key}`)));
+        chip.appendChild(element('span', 'slope-hours-range', slot.range));
+        hoursBar.appendChild(chip);
+      });
+      body.appendChild(hoursBar);
+    }
     body.appendChild(element('h4', 'slope-status-heading', t('slopeStatus.slopes')));
-    body.appendChild(statusList(slopes, 'slopes'));
+    body.appendChild(statusList(slopes, 'slopes', entry.hours, inGrooming));
     if (lifts.length) {
       body.appendChild(element('h4', 'slope-status-heading', t('slopeStatus.lifts')));
-      body.appendChild(statusList(lifts, 'lifts'));
+      body.appendChild(statusList(lifts, 'lifts', entry.hours, inGrooming));
     }
     if (entry.note) body.appendChild(element('p', 'slope-status-notice', entry.note));
     if (resort?.status) {
@@ -1498,8 +1513,20 @@ document.addEventListener('DOMContentLoaded', async function () {
           signal: controller.signal,
           text: {
             easy: t('slopeMap.easy'), intermediate: t('slopeMap.intermediate'), advanced: t('slopeMap.advanced'),
-            expert: t('slopeMap.expert'), open: t('slopeMap.open'), closed: t('slopeMap.closed'),
-            unnamed: t('slopeMap.unnamed'), fullscreen: t('slopeMap.fullscreen'),
+            expert: t('slopeMap.expert'), open: t('slopeMap.open'), grooming: t('slopeMap.grooming'),
+            closed: t('slopeMap.closed'), unnamed: t('slopeMap.unnamed'), unnamedLift: t('slopeMap.unnamedLift'),
+            fullscreen: t('slopeMap.fullscreen'), resetView: t('slopeMap.resetView'),
+            length: t('slopeMap.length'), drop: t('slopeMap.drop'), grade: t('slopeMap.grade'),
+            sessions: {
+              dawn: t('slopeStatus.sessions.dawn'), day: t('slopeStatus.sessions.day'),
+              night: t('slopeStatus.sessions.night'), late: t('slopeStatus.sessions.late'),
+            },
+            liftTypes: {
+              chair_lift: t('slopeMap.liftTypes.chair_lift'), gondola: t('slopeMap.liftTypes.gondola'),
+              cable_car: t('slopeMap.liftTypes.cable_car'), drag_lift: t('slopeMap.liftTypes.drag_lift'),
+              't-bar': t('slopeMap.liftTypes.t-bar'), magic_carpet: t('slopeMap.liftTypes.magic_carpet'),
+              mixed_lift: t('slopeMap.liftTypes.mixed_lift'),
+            },
           },
         }))
         .catch(error => {
@@ -1575,19 +1602,24 @@ document.addEventListener('DOMContentLoaded', async function () {
     renderSlopeMapCard(resortId);
 
     // Offline cameras keep their index, so links and favorites still point at them.
-    const order = webcams.map((webcam, index) => index)
-      .sort((a, b) => isOfflineVivaldi(webcams[a]) - isOfflineVivaldi(webcams[b]));
-    order.forEach(index => {
+    orderedWebcamIndices(webcams).forEach(index => {
       const webcam = webcams[index];
       const videoUrl = webcam.video || webcam.link;
       if (!videoUrl) return;
 
+      const offline = isOfflineWebcam(webcam);
       const videoCard = document.createElement('div');
-      videoCard.className = 'video-card';
+      videoCard.className = offline ? 'video-card is-offline' : 'video-card';
 
       const cardTitle = document.createElement('h3');
       cardTitle.textContent = getWebcamName(resort, index, webcam.name);
       cardTitle.className = 'cursor-pointer';
+      if (offline) {
+        const badge = document.createElement('span');
+        badge.className = 'webcam-offline-badge';
+        badge.textContent = t('camera.offlineBadge');
+        cardTitle.appendChild(badge);
+      }
       cardTitle.addEventListener('click', function () {
         const submenuItem = document.querySelector(`#${resortId}-submenu .submenu-item[data-webcam-index="${index}"]`);
         if (submenuItem) {
@@ -1860,12 +1892,14 @@ document.addEventListener('DOMContentLoaded', async function () {
           });
         }
 
-        webcams.forEach((webcam, index) => {
+        orderedWebcamIndices(webcams).forEach(index => {
+          const webcam = webcams[index];
           const webcamDisplayName = getWebcamName(resort, index, webcam.name);
           if (!webcamDisplayName) return;
 
+          const offline = isOfflineWebcam(webcam);
           const submenuItem = document.createElement('div');
-          submenuItem.className = 'submenu-item';
+          submenuItem.className = offline ? 'submenu-item is-offline' : 'submenu-item';
           submenuItem.setAttribute('data-target', `${resortId}-webcam-${index}`);
           submenuItem.setAttribute('data-webcam-index', index);
           submenuItem.textContent = webcamDisplayName;

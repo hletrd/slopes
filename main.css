@@ -2516,15 +2516,17 @@ body.light-mode .location-name.clickable:hover {
   }
 }
 
-/* Slope and lift status from the resorts' official pages */
-.slope-status {
+/* Slope status and slope map shared collapsible card */
+.slope-status,
+.slope-map-card {
   margin: 0 0 16px;
   background-color: #2a2a2a;
   border-radius: 5px;
   font-weight: 450;
 }
 
-.slope-status-summary {
+.slope-status-summary,
+.slope-map-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -2535,11 +2537,13 @@ body.light-mode .location-name.clickable:hover {
   user-select: none;
 }
 
-.slope-status-summary::-webkit-details-marker {
+.slope-status-summary::-webkit-details-marker,
+.slope-map-summary::-webkit-details-marker {
   display: none;
 }
 
-.slope-status-summary::after {
+.slope-status-summary::after,
+.slope-map-summary::after {
   content: "\F282";
   font-family: bootstrap-icons;
   margin-left: auto;
@@ -2547,11 +2551,13 @@ body.light-mode .location-name.clickable:hover {
   transition: transform 0.2s ease;
 }
 
-.slope-status[open] .slope-status-summary::after {
+.slope-status[open] .slope-status-summary::after,
+.slope-map-card[open] .slope-map-summary::after {
   transform: rotate(180deg);
 }
 
-.slope-status-count {
+.slope-status-count,
+.slope-map-title {
   font-weight: 650;
 }
 
@@ -2566,13 +2572,30 @@ body.light-mode .location-name.clickable:hover {
 }
 
 .slope-status-meta {
-  color: #999;
+  color: #a3a3a3;
   font-size: 0.9rem;
+}
+
+.slope-status-phase {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.slope-status-phase.is-open {
+  background-color: rgba(52, 199, 89, 0.16);
+  color: #4ade80;
+}
+
+.slope-status-phase.is-grooming {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
 }
 
 .slope-status-stale {
   color: #ff9f43;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   font-weight: 600;
 }
 
@@ -2580,16 +2603,62 @@ body.light-mode .location-name.clickable:hover {
   padding: 0 15px 14px;
 }
 
+.slope-status-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.slope-hours-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #d4d4d8;
+  font-size: 0.86rem;
+}
+
+.slope-hours-chip.is-closed {
+  color: #8a8a8a;
+}
+
+.slope-hours-chip.is-grooming {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+}
+
+.slope-hours-chip.is-active {
+  background-color: rgba(52, 199, 89, 0.2);
+  color: #4ade80;
+  font-weight: 650;
+}
+
+.slope-hours-chip.is-grooming.is-active {
+  background-color: rgba(245, 158, 11, 0.28);
+  color: #fde68a;
+}
+
+.slope-hours-label {
+  font-weight: 650;
+}
+
+.slope-hours-range {
+  font-variant-numeric: tabular-nums;
+}
+
 .slope-status-heading {
   margin: 4px 0 8px;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: #aaa;
 }
 
 .slope-status-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 6px 16px;
   margin: 0 0 12px;
   padding: 0;
@@ -2619,7 +2688,10 @@ body.light-mode .location-name.clickable:hover {
 
 .is-open > .slope-status-dot {
   background-color: #34c759;
-  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.2);
+}
+
+.is-grooming > .slope-status-dot {
+  background-color: #f59e0b;
 }
 
 .slope-status-name {
@@ -2629,7 +2701,7 @@ body.light-mode .location-name.clickable:hover {
 .slope-level {
   padding: 0 5px;
   border-radius: 3px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 650;
   line-height: 1.5;
   color: #fff;
@@ -2639,7 +2711,7 @@ body.light-mode .location-name.clickable:hover {
 .slope-level-beginner { background-color: #2e9d4f; }
 .slope-level-novice { background-color: #1f8f8a; }
 .slope-level-intermediate { background-color: #2f6fd6; }
-.slope-level-advanced { background-color: #111; box-shadow: inset 0 0 0 1px #777; }
+.slope-level-advanced { background-color: #111; border: 1px solid #666; }
 .slope-level-expert { background-color: #c62f3a; }
 .slope-level-park { background-color: #d9822b; }
 
@@ -2648,110 +2720,36 @@ body.light-mode .location-name.clickable:hover {
 }
 
 .slope-status-sessions {
-  color: #34c759;
-  font-size: 0.8rem;
+  color: #4ade80;
+  font-size: 0.85rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.slope-status-grooming {
+  color: #fbbf24;
+  font-size: 0.85rem;
+  font-weight: 650;
 }
 
 .slope-status-note {
-  color: #999;
-  font-size: 0.78rem;
+  color: #a3a3a3;
+  font-size: 0.85rem;
 }
 
 .slope-status-notice {
   margin: 0 0 10px;
   color: #bbb;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   white-space: pre-line;
 }
 
 .slope-status-source {
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   color: #6ea8fe;
 }
 
-body.light-mode .slope-status {
-  background-color: #ffffff;
-  border: 1px solid #e1e6ef;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
-}
-
-body.light-mode .slope-status-list li.is-closed,
-body.light-mode .slope-status-meta,
-body.light-mode .slope-status-note {
-  color: #6b7280;
-}
-
-body.light-mode .slope-status-heading {
-  color: #4b5563;
-}
-
-body.light-mode .slope-status-count strong.has-open,
-body.light-mode .slope-status-sessions {
-  color: #15803d;
-}
-
-body.light-mode .slope-status-notice {
-  color: #374151;
-}
-
-body.light-mode .slope-status-source {
-  color: #1b6abf;
-}
-
-body.light-mode .slope-status-stale {
-  color: #b45309;
-}
-
-@media (max-width: 768px) {
-  .slope-status {
-    border-radius: 0;
-  }
-
-  .slope-status-list {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 6px 10px;
-  }
-}
-
 /* Slope map (slope-map.mjs) */
-.slope-map-card {
-  margin: 0 0 16px;
-  background-color: #2a2a2a;
-  border-radius: 5px;
-}
-
-.slope-map-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  padding: 12px 15px;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-
-.slope-map-summary::-webkit-details-marker {
-  display: none;
-}
-
-.slope-map-summary::after {
-  content: "\F282";
-  font-family: bootstrap-icons;
-  margin-left: auto;
-  color: #888;
-  transition: transform 0.2s ease;
-}
-
-.slope-map-card[open] .slope-map-summary::after {
-  transform: rotate(180deg);
-}
-
-.slope-map-title {
-  font-weight: 650;
-}
-
 .slope-map {
   position: relative;
   margin: 0 15px 15px;
@@ -2809,10 +2807,11 @@ body.light-mode .slope-status-stale {
   padding: 0 8px;
   border: none;
   border-radius: 4px;
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: rgba(0, 0, 0, 0.65);
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 700;
+  cursor: pointer;
 }
 
 .slope-map-toolbar button[aria-pressed="true"] {
@@ -2821,6 +2820,7 @@ body.light-mode .slope-status-stale {
 
 .slope-map-toolbar button:disabled {
   opacity: 0.4;
+  cursor: default;
 }
 
 .slope-map-legend {
@@ -2833,9 +2833,9 @@ body.light-mode .slope-status-stale {
   max-width: calc(100% - 16px);
   padding: 4px 8px;
   border-radius: 4px;
-  background-color: rgba(0, 0, 0, 0.55);
+  background-color: rgba(0, 0, 0, 0.6);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 600;
   pointer-events: none;
 }
@@ -2850,7 +2850,7 @@ body.light-mode .slope-status-stale {
   width: 14px;
   height: 4px;
   border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.7);
 }
 
 .slope-map-legend i.is-closed {
@@ -2860,7 +2860,7 @@ body.light-mode .slope-status-stale {
 .slope-map-credit {
   padding: 3px 8px;
   color: #aaa;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   text-align: right;
   background-color: #222;
 }
@@ -2868,14 +2868,95 @@ body.light-mode .slope-status-stale {
 .slope-map-tooltip {
   position: absolute;
   transform: translateX(-50%);
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: 4px;
-  background-color: rgba(0, 0, 0, 0.8);
+  background-color: rgba(15, 23, 42, 0.88);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.slope-map-info {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  max-width: min(320px, calc(100% - 136px));
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: rgba(17, 24, 39, 0.92);
+  color: #f3f4f6;
+  font-size: 0.88rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  z-index: 2;
+}
+
+.slope-map-info-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slope-map-info-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.slope-map-info-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.slope-map-info-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.slope-map-info-badge {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.14);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.slope-map-info-state {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.slope-map-info-state.is-open { color: #4ade80; }
+.slope-map-info-state.is-grooming { color: #fbbf24; }
+.slope-map-info-state.is-closed { color: #9ca3af; }
+
+.slope-map-info-close {
+  border: none;
+  background: none;
+  color: #9ca3af;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.slope-map-info-close:hover {
+  color: #fff;
+}
+
+.slope-map-info-line {
+  margin-top: 5px;
+  color: #d1d5db;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .slope-map-mount {
@@ -2890,10 +2971,77 @@ body.light-mode .slope-status-stale {
   height: calc(100vh - 22px);
 }
 
+/* Soft-deleted / offline webcams sunk to bottom */
+.video-card.is-offline {
+  opacity: 0.72;
+}
+
+.webcam-offline-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background-color: rgba(156, 163, 175, 0.22);
+  color: #a3a3a3;
+  font-size: 0.78rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.submenu-item.is-offline {
+  opacity: 0.55;
+}
+
+body.light-mode .slope-status,
 body.light-mode .slope-map-card {
   background-color: #ffffff;
   border: 1px solid #e1e6ef;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+}
+
+body.light-mode .slope-status-list li.is-closed,
+body.light-mode .slope-status-meta,
+body.light-mode .slope-status-note,
+body.light-mode .slope-hours-chip.is-closed {
+  color: #6b7280;
+}
+
+body.light-mode .slope-hours-chip {
+  background-color: #f3f4f6;
+  color: #374151;
+}
+
+body.light-mode .slope-hours-chip.is-active,
+body.light-mode .slope-status-phase.is-open {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+body.light-mode .slope-hours-chip.is-grooming,
+body.light-mode .slope-status-phase.is-grooming {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+body.light-mode .slope-status-heading {
+  color: #4b5563;
+}
+
+body.light-mode .slope-status-count strong.has-open,
+body.light-mode .slope-status-sessions {
+  color: #15803d;
+}
+
+body.light-mode .slope-status-grooming,
+body.light-mode .slope-status-stale {
+  color: #b45309;
+}
+
+body.light-mode .slope-status-notice {
+  color: #374151;
+}
+
+body.light-mode .slope-status-source {
+  color: #1b6abf;
 }
 
 body.light-mode .slope-map {
@@ -2905,9 +3053,20 @@ body.light-mode .slope-map-credit {
   background-color: #f3f4f6;
 }
 
+body.light-mode .webcam-offline-badge {
+  background-color: #e5e7eb;
+  color: #4b5563;
+}
+
 @media (max-width: 768px) {
+  .slope-status,
   .slope-map-card {
     border-radius: 0;
+  }
+
+  .slope-status-list {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px 10px;
   }
 
   .slope-map {
@@ -2917,5 +3076,11 @@ body.light-mode .slope-map-credit {
 
   .slope-map-stage {
     height: min(65vh, 520px);
+  }
+
+  .slope-map-info {
+    max-width: calc(100% - 16px);
+    top: auto;
+    bottom: 62px;
   }
 }

@@ -40,7 +40,9 @@
     "select": "Select Camera",
     "none": "None",
     "searchPlaceholder": "Search resort or camera...",
-    "default": "Camera"
+    "default": "Camera",
+    "offlineSection": "Offline / Discontinued Webcams",
+    "offlineBadge": "Offline"
   },
   "bookmarks": {
     "title": "Bookmarked Videos",
@@ -151,12 +153,16 @@
     "asOf": "as of {time}",
     "scheduled": "per season schedule",
     "stale": "latest update failed",
+    "hours": "Operating hours",
+    "grooming": "Grooming",
+    "groomingNow": "Grooming now",
     "slopes": "Slopes",
     "lifts": "Lifts",
     "official": "Official status page",
     "sessions": {
       "dawn": "Dawn",
       "day": "Day",
+      "grooming": "Grooming",
       "night": "Night",
       "late": "Late night"
     }
@@ -171,9 +177,25 @@
     "advanced": "Advanced",
     "expert": "Expert",
     "open": "Open",
+    "grooming": "Grooming",
     "closed": "Closed",
     "unnamed": "Unnamed run",
-    "fullscreen": "Full screen"
+    "unnamedLift": "Lift",
+    "fullscreen": "Full screen",
+    "resetView": "Reset view",
+    "length": "Length",
+    "elevation": "Elevation",
+    "drop": "Vertical drop",
+    "grade": "Avg grade",
+    "liftTypes": {
+      "chair_lift": "Chairlift",
+      "gondola": "Gondola",
+      "cable_car": "Cable car",
+      "drag_lift": "Drag lift",
+      "t-bar": "T-bar",
+      "magic_carpet": "Magic carpet",
+      "mixed_lift": "Mixed lift"
+    }
   },
   "weatherLocations": {
     "스키하우스": "Ski House",
@@ -359,7 +381,11 @@
         "3": "Mona Yongpyong Entrance",
         "4": "Yellow Slope",
         "5": "Pink Slope",
-        "6": "Mega Green Slope"
+        "6": "Mega Green Slope",
+        "7": "Gold Base",
+        "8": "Gold Summit",
+        "9": "Rainbow Slope",
+        "10": "Rainbow Paradise Entrance"
       }
     },
     "high1": {
@@ -388,13 +414,13 @@
     "o2resort": {
       "name": "O2 Resort",
       "webcams": {
-        "0": "Ski House",
-        "1": "Orange",
-        "2": "Bugeummaru",
-        "3": "Euttummaru",
-        "4": "Glory 2 Upper",
-        "5": "Glory 3 Upper",
-        "6": "Dream 2 Upper",
+        "0": "Glory 2 / Ski Plaza",
+        "1": "Dream 1 (Orange)",
+        "2": "Bugeummaru (Happy)",
+        "3": "Euttummaru (Head)",
+        "4": "Glory 1 (Tower Condo)",
+        "5": "Happy / Passion 2",
+        "6": "Dream 2",
         "7": "Glory 3"
       }
     },

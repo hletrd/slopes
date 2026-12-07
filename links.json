@@ -255,6 +255,7 @@
       {
         "link": "https://mice.sonohotelsresorts.com/daemyung.vp.utill.09_02_02_01.ds/dmparse.dm?areaType=S",
         "name": "슬로프 전경",
+        "offline": true,
         "video": "8:TW0014A15451",
         "video_type": "vivaldi"
       },
@@ -303,6 +304,7 @@
       {
         "link": "https://mice.sonohotelsresorts.com/daemyung.vp.utill.09_02_02_01.ds/dmparse.dm?areaType=S",
         "name": "클래식",
+        "offline": true,
         "video": "10:TW0014A15451",
         "video_type": "vivaldi"
       },
@@ -315,6 +317,7 @@
       {
         "link": "https://mice.sonohotelsresorts.com/daemyung.vp.utill.09_02_02_01.ds/dmparse.dm?areaType=S",
         "name": "펑키 상단",
+        "offline": true,
         "video": "5:TW0014A15451",
         "video_type": "vivaldi"
       },
@@ -333,6 +336,7 @@
       {
         "link": "https://mice.sonohotelsresorts.com/daemyung.vp.utill.09_02_02_01.ds/dmparse.dm?areaType=S",
         "name": "스키월드 정상",
+        "offline": true,
         "video": "9:TW0014A15451",
         "video_type": "vivaldi"
       },
@@ -572,6 +576,7 @@
       {
         "link": "https://www.alpensia.com/guide/web-cam.do",
         "name": "알펜시아 리조트 라이브캠",
+        "offline": true,
         "video": "https://www.youtube.com/watch?v=kE62d_yM-t8",
         "video_type": "youtube",
         "youtube_channel": "https://www.youtube.com/channel/UCrmFQpznvkrLQSjJG1wGdGg",
@@ -667,6 +672,26 @@
         "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
         "name": "메가그린 슬로프",
         "video": "https://live.yongpyong.co.kr/cam04/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "골드 베이스",
+        "video": "https://live.yongpyong.co.kr/cam09/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "골드 정상",
+        "video": "https://live.yongpyong.co.kr/cam03/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "레인보우 전경",
+        "video": "https://live.yongpyong.co.kr/cam07/index.m3u8"
+      },
+      {
+        "link": "https://www.yongpyong.co.kr/kor/guide/realTimeNews/ypResortWebcam.do",
+        "name": "레인보우 파라다이스 입구",
+        "video": "https://live.yongpyong.co.kr/cam06/index.m3u8"
       }
     ],
     "name": "모나 용평",
@@ -835,37 +860,37 @@
     "links": [
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=0",
-        "name": "스키하우스",
+        "name": "글로리2 / 스키광장",
         "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam0.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=1",
-        "name": "오렌지",
+        "name": "드림1 (오렌지)",
         "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam1.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=2",
-        "name": "버금마루",
+        "name": "버금마루 (해피)",
         "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam2.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=3",
-        "name": "으뜸마루",
+        "name": "으뜸마루 (헤드)",
         "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam3.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=4",
-        "name": "글로리2 상단",
+        "name": "글로리1 (타워콘도)",
         "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam20.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=5",
-        "name": "글로리3 상단",
+        "name": "해피 / 패션2",
         "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam21.m3u8"
       },
       {
         "link": "http://118.46.149.144:8080/streaming/streamhls.jsp?ch=6",
-        "name": "드림2 상단",
+        "name": "드림2",
         "video": "/stream_proxy/http/118.46.149.144:8080/ramdisk/cam22.m3u8"
       },
       {
@@ -943,6 +968,7 @@
       {
         "link": "http://www.mdysresort.com/guide/webcam_popup_jh.asp?cam_num=08",
         "name": "모차르트, 미뉴에트",
+        "offline": true,
         "video": "http://muju.cache.cdn.cloudn.co.kr/mujuresort/_definst_/cam08.stream/playlist.m3u8?e=1745964224&h=edd31b420c290466991fdce31acdcd05"
       },
       {
