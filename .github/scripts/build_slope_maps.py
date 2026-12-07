@@ -36,6 +36,8 @@ LIFT_TYPES = {'cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', '
 DIFFICULTIES = {'novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme'}
 # Regions in links.json that hold several Japanese resorts have no single point to map.
 SKIP = {'hokkaido', 'chubu', 'kanto', 'tohoku', 'kansai'}
+# Maps made by hand because OSM has no ski runs tagged there; a full rebuild would find none and delete them.
+HAND_MADE = {'seoul', 'starhill', 'eaglevalley', 'alps', 'alpine', 'skijump', 'kanggye'}
 
 
 def mercator(lat, lon, zoom):
@@ -221,7 +223,7 @@ def build(resort_id, name, resorts, elements, cache, way_overrides=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--only', nargs='*', help='resort ids to rebuild (default: every Korean resort)')
+    parser.add_argument('--only', nargs='*', help='resort ids to rebuild (default: every Korean resort except hand-made maps)')
     parser.add_argument('--out', default=str(ROOT / 'maps'))
     parser.add_argument('--cache', default=str(ROOT / '.cache' / 'terrarium'))
     args = parser.parse_args()
@@ -236,7 +238,7 @@ def main():
     names = {r['id']: r['name'] for r in catalog}
     index_path = out / 'index.json'
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
-    wanted = args.only or list(resorts)
+    wanted = args.only or [resort_id for resort_id in resorts if resort_id not in HAND_MADE]
     unknown = [resort_id for resort_id in wanted if resort_id not in resorts]
     if unknown:
         parser.error(f'unknown resort ids: {", ".join(unknown)}')
