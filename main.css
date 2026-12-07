@@ -2893,16 +2893,34 @@ body.light-mode .location-name.clickable:hover {
 
 .slope-map-tooltip {
   position: absolute;
-  transform: translateX(-50%);
-  padding: 5px 10px;
-  border-radius: 4px;
-  background-color: rgba(15, 23, 42, 0.88);
-  color: #fff;
+  z-index: 3;
+  width: max-content;
+  max-width: min(280px, calc(100% - 16px));
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: rgba(17, 24, 39, 0.92);
+  color: #f3f4f6;
   font-size: 0.88rem;
-  font-weight: 600;
-  white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.slope-map-info-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.slope-map-info-stats dt {
+  color: #9ca3af;
+  font-weight: 500;
+}
+
+.slope-map-info-stats dd {
+  margin: 0;
+  font-weight: 600;
 }
 
 .slope-map-info {

@@ -67,7 +67,7 @@ export function SlopeMap({ resortId, status, darkMode }: { resortId: string; sta
           expert: t("slopeMap.expert"), open: t("slopeMap.open"), grooming: t("slopeMap.grooming"),
           closed: t("slopeMap.closed"), unnamed: t("slopeMap.unnamed"), unnamedLift: t("slopeMap.unnamedLift"),
           fullscreen: t("slopeMap.fullscreen"), resetView: t("slopeMap.resetView"),
-          length: t("slopeMap.length"), drop: t("slopeMap.drop"), grade: t("slopeMap.grade"),
+          length: t("slopeMap.length"), drop: t("slopeMap.drop"), elevation: t("slopeMap.elevation"), grade: t("slopeMap.grade"),
           sessions: {
             dawn: t("slopeStatus.sessions.dawn"), day: t("slopeStatus.sessions.day"),
             night: t("slopeStatus.sessions.night"), late: t("slopeStatus.sessions.late"),

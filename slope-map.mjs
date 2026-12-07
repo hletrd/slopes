@@ -571,82 +571,70 @@ export async function mountSlopeMap(container, options) {
     return a?.kind === b?.kind && a?.index === b?.index;
   }
 
+  // Heading, opening hours and measurements of a run or lift, shared by the hover popover and the pinned card.
+  function featureDetails(info) {
+    const node = (tag, className, content) => {
+      const el = document.createElement(tag);
+      el.className = className;
+      if (content) el.textContent = content;
+      return el;
+    };
+    const head = node('div', 'slope-map-info-head');
+    const titleWrap = node('div', 'slope-map-info-title-wrap');
+    const swatch = node('span', 'slope-map-info-swatch');
+    swatch.style.backgroundColor = info.color;
+    titleWrap.append(swatch, node('strong', 'slope-map-info-name', info.name));
+    if (info.badge) titleWrap.append(node('span', 'slope-map-info-badge', info.badge));
+    if (info.stateKind) titleWrap.append(node('span', `slope-map-info-state is-${info.stateKind}`, stateLabel(info.stateKind)));
+    head.append(titleWrap);
+
+    const parts = [head];
+    const { lengthM, minM, maxM, dropM, gradeDeg, gradePct } = info.metrics || {};
+    const stats = [];
+    if (dropM > 0) stats.push([text.drop || '표고차', `${dropM.toLocaleString()}m`], [text.elevation || '표고', `${minM.toLocaleString()}~${maxM.toLocaleString()}m`]);
+    if (lengthM > 0) stats.push([text.length || '길이', `${lengthM.toLocaleString()}m`]);
+    if (info.kind === 'run' && gradeDeg > 0) stats.push([text.grade || '평균 경사', `${gradeDeg}° (${gradePct}%)`]);
+    if (stats.length) {
+      const list = node('dl', 'slope-map-info-stats');
+      for (const [label, value] of stats) list.append(node('dt', '', label), node('dd', '', value));
+      parts.push(list);
+    }
+    for (const line of [formatSessionsText(info.match), info.match?.note]) {
+      if (line) parts.push(node('div', 'slope-map-info-line', line));
+    }
+    return parts;
+  }
+
   function showHover(hit, clientX, clientY) {
     const changed = !sameHit(hovered, hit);
     hovered = hit;
     if (changed) view?.setHighlight?.(selected || hovered);
     if (!hit) { tooltip.hidden = true; return; }
-    const info = describeFeature(hit);
-    const parts = [info.name];
-    if (info.badge) parts.push(info.badge);
-    const st = stateLabel(info.stateKind);
-    if (st) parts.push(st);
-    if (info.metrics?.lengthM) parts.push(`${info.metrics.lengthM.toLocaleString()}m`);
-    tooltip.textContent = parts.join(' · ');
+    if (changed) tooltip.replaceChildren(...featureDetails(describeFeature(hit)));
     tooltip.hidden = false;
+    // Beside the pointer so the run stays visible, flipped and clamped to stay inside the map.
     const box = viewport.getBoundingClientRect();
-    const half = Math.min(tooltip.offsetWidth / 2 + 8, box.width / 2);
-    tooltip.style.left = `${Math.min(Math.max(clientX - box.left, half), box.width - half)}px`;
-    tooltip.style.top = `${Math.max(clientY - box.top - 36, 4)}px`;
+    const { offsetWidth: width, offsetHeight: height } = tooltip;
+    const x = clientX - box.left, y = clientY - box.top;
+    const left = x + 16 + width + 8 <= box.width ? x + 16 : x - 16 - width;
+    tooltip.style.left = `${Math.max(8, left)}px`;
+    tooltip.style.top = `${Math.max(8, Math.min(y - height / 2, box.height - height - 8))}px`;
   }
 
   function showInfo(hit) {
     selected = hit;
     view?.setHighlight?.(selected || hovered);
     if (!hit) { infoCard.hidden = true; infoCard.replaceChildren(); return; }
-    const info = describeFeature(hit);
     tooltip.hidden = true;
-
-    const head = document.createElement('div');
-    head.className = 'slope-map-info-head';
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'slope-map-info-title-wrap';
-    const swatch = document.createElement('span');
-    swatch.className = 'slope-map-info-swatch';
-    swatch.style.backgroundColor = info.color;
-    const title = document.createElement('strong');
-    title.className = 'slope-map-info-name';
-    title.textContent = info.name;
-    titleWrap.append(swatch, title);
-    if (info.badge) {
-      const badge = document.createElement('span');
-      badge.className = 'slope-map-info-badge';
-      badge.textContent = info.badge;
-      titleWrap.append(badge);
-    }
-    if (info.stateKind) {
-      const st = document.createElement('span');
-      st.className = `slope-map-info-state is-${info.stateKind}`;
-      st.textContent = stateLabel(info.stateKind);
-      titleWrap.append(st);
-    }
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'slope-map-info-close';
     close.setAttribute('aria-label', 'Close');
     close.textContent = '×';
     close.addEventListener('click', () => showInfo(null));
-    head.append(titleWrap, close);
-
-    const rows = [];
-    const sessions = formatSessionsText(info.match);
-    if (sessions) rows.push(sessions);
-    if (info.metrics) {
-      const { lengthM, minM, maxM, dropM, gradeDeg, gradePct } = info.metrics;
-      const stats = [];
-      if (lengthM > 0) stats.push(`${text.length || '길이'} ${lengthM.toLocaleString()}m`);
-      if (dropM > 0) stats.push(`${text.drop || '표고차'} ${dropM}m (${minM}~${maxM}m)`);
-      if (info.kind === 'run' && gradeDeg > 0) stats.push(`${text.grade || '평균 경사'} ${gradeDeg}° (${gradePct}%)`);
-      if (stats.length) rows.push(stats.join(' · '));
-    }
-    if (info.match?.note) rows.push(info.match.note);
-
-    infoCard.replaceChildren(head, ...rows.map(line => {
-      const p = document.createElement('div');
-      p.className = 'slope-map-info-line';
-      p.textContent = line;
-      return p;
-    }));
+    const [head, ...rows] = featureDetails(describeFeature(hit));
+    head.append(close);
+    infoCard.replaceChildren(head, ...rows);
     infoCard.hidden = false;
   }
 
