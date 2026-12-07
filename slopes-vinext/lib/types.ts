@@ -22,6 +22,7 @@ export interface Resort {
   passes?: string[];
   status?: string;
   is_north_korea?: boolean;
+  closed?: boolean;
   fetch?: boolean;
   fetch_weather?: boolean;
   hide_preview?: boolean;

@@ -661,12 +661,25 @@ const Sidebar = React.memo(function Sidebar({
   onResortClick,
   onWebcamClick,
 }: SidebarProps) {
-  const { getResortName: getResortNameI18n, getWebcamName: getWebcamNameI18n } = useI18n();
-  const [openResortId, setOpenResortId] = useState<string | null>(activeResortId);
+  const { t, getResortName: getResortNameI18n, getWebcamName: getWebcamNameI18n } = useI18n();
+  const closedResorts = resorts.filter((r) => r.closed);
+  const nkResorts = resorts.filter((r) => r.is_north_korea);
+  const regularResorts = resorts.filter((r) => !r.closed && !r.is_north_korea);
+  const domesticResorts = regularResorts.filter((r) => (r.coordinates?.length ?? 0) > 0);
+  const overseasResorts = regularResorts.filter((r) => !(r.coordinates?.length ?? 0));
+
+  const groupKeyFor = (id: string | null) => {
+    if (!id) return null;
+    if (closedResorts.some((r) => r.id === id)) return "__group_closed__";
+    if (nkResorts.some((r) => r.id === id)) return "__group_nk__";
+    return id;
+  };
+  const [openResortId, setOpenResortId] = useState<string | null>(() => groupKeyFor(activeResortId));
 
   useEffect(() => {
-    setOpenResortId(activeResortId);
-  }, [activeResortId]);
+    setOpenResortId(groupKeyFor(activeResortId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeResortId, resorts]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent, action: () => void) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -675,72 +688,115 @@ const Sidebar = React.memo(function Sidebar({
     }
   }, []);
 
+  const renderResort = (resort: Resort) => {
+    const webcams = getResortWebcams(resort);
+    const isActive = activeResortId === resort.id;
+    const isSubmenuOpen = openResortId === resort.id;
+    return (
+      <div key={resort.id} className="menu-item-container">
+        <div
+          className={`menu-item${isActive ? " active" : ""}`}
+          role="button"
+          tabIndex={0}
+          data-has-submenu={webcams.length > 0 ? "true" : undefined}
+          onClick={() => {
+            setOpenResortId(resort.id);
+            onResortClick(resort.id);
+          }}
+          onKeyDown={(e) => handleKeyDown(e, () => {
+            setOpenResortId(resort.id);
+            onResortClick(resort.id);
+          })}
+        >
+          {getResortNameI18n(resort.id, resort.name)}
+          {webcams.length > 0 && (
+            <span
+              className="dropdown-toggle"
+              role="button"
+              tabIndex={0}
+              aria-label="Toggle submenu"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setOpenResortId((prev) => (prev === resort.id ? null : resort.id));
+              }}
+              onKeyDown={(e) => handleKeyDown(e, () => {
+                e.preventDefault();
+                e.stopPropagation();
+                setOpenResortId((prev) => (prev === resort.id ? null : resort.id));
+              })}
+            >
+              <i className={`bi bi-chevron-${isSubmenuOpen ? "up" : "down"}`} />
+            </span>
+          )}
+        </div>
+        {webcams.length > 0 && (
+          <div className={`submenu${isSubmenuOpen ? " active" : ""}`}>
+            {orderedWebcams(webcams).map(({ wc, idx }) => (
+              <div
+                key={idx}
+                className={`submenu-item${isActive && activeWebcamIndex === idx ? " active" : ""}${wc.offline ? " is-offline" : ""}`}
+                role="button"
+                tabIndex={isSubmenuOpen ? 0 : -1}
+                onClick={() => onWebcamClick(resort.id, idx)}
+                onKeyDown={(e) => handleKeyDown(e, () => onWebcamClick(resort.id, idx))}
+              >
+                {getWebcamNameI18n(resort.id, idx, wc.name)}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderGroup = (groupKey: string, label: string, items: Resort[]) => {
+    if (!items.length) return null;
+    const isSubmenuOpen = openResortId === groupKey;
+    const hasActiveChild = items.some((r) => r.id === activeResortId);
+    const toggle = () => setOpenResortId((prev) => (prev === groupKey ? null : groupKey));
+    return (
+      <div key={groupKey} className="menu-item-container">
+        <div
+          className={`menu-item${hasActiveChild || isSubmenuOpen ? " active" : ""}`}
+          role="button"
+          tabIndex={0}
+          data-has-submenu="true"
+          onClick={toggle}
+          onKeyDown={(e) => handleKeyDown(e, toggle)}
+        >
+          {label}
+          <span className="dropdown-toggle" aria-hidden="true">
+            <i className={`bi bi-chevron-${isSubmenuOpen ? "up" : "down"}`} />
+          </span>
+        </div>
+        <div className={`submenu${isSubmenuOpen ? " active" : ""}`}>
+          {items.map((resort) => (
+            <div
+              key={resort.id}
+              className={`submenu-item${activeResortId === resort.id ? " active" : ""}`}
+              role="button"
+              tabIndex={isSubmenuOpen ? 0 : -1}
+              onClick={() => onResortClick(resort.id)}
+              onKeyDown={(e) => handleKeyDown(e, () => onResortClick(resort.id))}
+            >
+              {getResortNameI18n(resort.id, resort.name)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <nav className={`sidebar${sidebarOpen ? " active" : ""}`} aria-label="Resort navigation">
       <div className="site-title">
         <a href="./">Slopes cam</a>
       </div>
-      {resorts.map((resort) => {
-        const webcams = getResortWebcams(resort);
-        const isActive = activeResortId === resort.id;
-        const isSubmenuOpen = openResortId === resort.id;
-        return (
-          <div key={resort.id} className="menu-item-container">
-            <div
-              className={`menu-item${isActive ? " active" : ""}`}
-              role="button"
-              tabIndex={0}
-              data-has-submenu={webcams.length > 0 ? "true" : undefined}
-              onClick={() => {
-                setOpenResortId(resort.id);
-                onResortClick(resort.id);
-              }}
-              onKeyDown={(e) => handleKeyDown(e, () => {
-                setOpenResortId(resort.id);
-                onResortClick(resort.id);
-              })}
-            >
-              {getResortNameI18n(resort.id, resort.name)}
-              {webcams.length > 0 && (
-                <span
-                  className="dropdown-toggle"
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Toggle submenu"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setOpenResortId((prev) => (prev === resort.id ? null : resort.id));
-                  }}
-                  onKeyDown={(e) => handleKeyDown(e, () => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setOpenResortId((prev) => (prev === resort.id ? null : resort.id));
-                  })}
-                >
-                  <i className={`bi bi-chevron-${isSubmenuOpen ? "up" : "down"}`} />
-                </span>
-              )}
-            </div>
-            {webcams.length > 0 && (
-              <div className={`submenu${isSubmenuOpen ? " active" : ""}`}>
-                {orderedWebcams(webcams).map(({ wc, idx }) => (
-                    <div
-                      key={idx}
-                      className={`submenu-item${isActive && activeWebcamIndex === idx ? " active" : ""}${wc.offline ? " is-offline" : ""}`}
-                      role="button"
-                      tabIndex={isSubmenuOpen ? 0 : -1}
-                      onClick={() => onWebcamClick(resort.id, idx)}
-                      onKeyDown={(e) => handleKeyDown(e, () => onWebcamClick(resort.id, idx))}
-                    >
-                      {getWebcamNameI18n(resort.id, idx, wc.name)}
-                    </div>
-                  ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {domesticResorts.map(renderResort)}
+      {renderGroup("__group_closed__", t("nav.closedResorts") || "Closed Resorts", closedResorts)}
+      {renderGroup("__group_nk__", t("nav.northKorea") || "North Korea", nkResorts)}
+      {overseasResorts.map(renderResort)}
     </nav>
   );
 });

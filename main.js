@@ -848,7 +848,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   // Main-page weather cards open the resort page when available, falling back to its official homepage.
   function createWeatherCardWrapper(resort) {
-    const hasResortPage = (resort.links || resort.webcams || []).length > 0 || Boolean(resort.is_north_korea);
+    const hasResortPage = (resort.links || resort.webcams || []).length > 0 || Boolean(resort.is_north_korea) || Boolean(resort.closed);
     if (hasResortPage) {
       const wrapper = document.createElement('a');
       wrapper.className = 'weather-info-wrapper weather-info-link';
@@ -1209,7 +1209,43 @@ document.addEventListener('DOMContentLoaded', async function () {
       defaultMessage.style.display = 'none';
 
       const resortMenuItem = document.querySelector(`.menu-item[data-target="${resortId}"]`);
-      if (resortMenuItem) {
+      const groupedResortItem = !resortMenuItem ? document.querySelector(`.submenu-item[data-resort-target="${resortId}"]`) : null;
+      if (groupedResortItem) {
+        document.querySelectorAll('.menu-item').forEach(mi => mi.classList.remove('active'));
+        document.querySelectorAll('.submenu-item').forEach(smi => smi.classList.remove('active'));
+        hideAllSubmenus();
+        disposeAllPlayers();
+        document.querySelectorAll('.content-section').forEach(section => {
+          section.classList.remove('active');
+        });
+        const parentSubmenu = groupedResortItem.closest('.submenu');
+        const parentMenuItem = parentSubmenu?.parentElement?.querySelector('.menu-item');
+        if (parentSubmenu) parentSubmenu.classList.add('active');
+        if (parentMenuItem) {
+          parentMenuItem.classList.add('active');
+          const toggle = parentMenuItem.querySelector('.dropdown-toggle');
+          if (toggle) toggle.innerHTML = '<i class="bi bi-chevron-up"></i>';
+        }
+        groupedResortItem.classList.add('active');
+        const targetSection = document.getElementById(resortId);
+        if (targetSection) {
+          targetSection.classList.add('active');
+          renderSlopeMapCard(resortId);
+        }
+        if (weatherData && weatherData.length > 0) {
+          updateWeatherDisplay(resortId);
+        } else {
+          fetch('weather.json?v=' + new Date().getTime())
+            .then(response => (response.ok ? response.json() : null))
+            .then(loaded => {
+              if (loaded) {
+                weatherData = loaded;
+                updateWeatherDisplay(resortId);
+              }
+            })
+            .catch(error => console.error('Error loading weather data:', error));
+        }
+      } else if (resortMenuItem) {
         document.querySelectorAll('.menu-item').forEach(mi => mi.classList.remove('active'));
         resortMenuItem.classList.add('active');
 
@@ -1827,13 +1863,141 @@ document.addEventListener('DOMContentLoaded', async function () {
       closeSidebar();
     });
 
+    const groupedClosed = resorts.filter(r => r.closed);
+    const groupedNorthKorea = resorts.filter(r => r.is_north_korea);
+    let groupsInserted = false;
+
+    function buildResortSection(resort, hasSubmenu) {
+      const resortId = resort.id;
+      const resortDisplayName = getResortName(resort);
+      const contentSection = document.createElement('div');
+      contentSection.className = 'content-section';
+      contentSection.id = hasSubmenu ? `${resortId}-main` : resortId;
+
+      const contentTitle = document.createElement('h2');
+      contentTitle.className = 'inline-title';
+      if (resort.homepage) {
+        const titleLink = document.createElement('a');
+        titleLink.className = 'resort-title-link';
+        titleLink.href = resort.homepage;
+        titleLink.target = '_blank';
+        titleLink.rel = 'noopener noreferrer';
+        titleLink.title = t('weather.openHomepage');
+        titleLink.textContent = resortDisplayName;
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-box-arrow-up-right';
+        icon.setAttribute('aria-hidden', 'true');
+        titleLink.appendChild(icon);
+        contentTitle.appendChild(titleLink);
+      } else {
+        contentTitle.textContent = resortDisplayName;
+      }
+      if (Array.isArray(resort.passes) && resort.passes.includes('X6')) {
+        const badge = document.createElement('span');
+        badge.className = 'resort-pass-badge resort-pass-x6';
+        badge.title = t('weather.passX6Title');
+        badge.setAttribute('aria-label', t('weather.passX6Title'));
+        badge.innerHTML = '<i class="bi bi-ticket-perforated-fill" aria-hidden="true"></i>X6';
+        contentTitle.appendChild(badge);
+      }
+      contentSection.appendChild(contentTitle);
+      mainContent.appendChild(contentSection);
+      return contentSection;
+    }
+
+    function appendResortGroup(groupId, groupLabel, groupResorts) {
+      if (!groupResorts.length) return;
+      const container = document.createElement('div');
+      container.className = 'menu-item-container';
+      const header = document.createElement('div');
+      header.className = 'menu-item';
+      header.setAttribute('data-group', groupId);
+      header.setAttribute('data-has-submenu', 'true');
+      header.textContent = groupLabel;
+      const toggle = document.createElement('span');
+      toggle.className = 'dropdown-toggle';
+      toggle.innerHTML = '<i class="bi bi-chevron-down"></i>';
+      toggle.setAttribute('aria-label', 'Toggle submenu');
+      header.appendChild(toggle);
+      container.appendChild(header);
+
+      const submenu = document.createElement('div');
+      submenu.className = 'submenu';
+      submenu.id = `${groupId}-submenu`;
+      container.appendChild(submenu);
+
+      const toggleGroup = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const isActive = submenu.classList.contains('active');
+        hideAllSubmenus();
+        if (!isActive) {
+          submenu.classList.add('active');
+          header.classList.add('active');
+          toggle.innerHTML = '<i class="bi bi-chevron-up"></i>';
+        }
+      };
+      header.addEventListener('click', toggleGroup);
+      toggle.addEventListener('click', toggleGroup);
+
+      groupResorts.forEach(resort => {
+        buildResortSection(resort, false);
+        const item = document.createElement('div');
+        item.className = 'submenu-item';
+        item.setAttribute('data-resort-target', resort.id);
+        item.textContent = getResortName(resort);
+        item.addEventListener('click', function () {
+          activeResort = resort.id;
+          activeWebcam = null;
+          updateUrlHash(resort.id);
+          updatePageTitle(resort.id, null);
+          document.querySelectorAll('.menu-item').forEach(mi => mi.classList.remove('active'));
+          document.querySelectorAll('.submenu-item').forEach(smi => smi.classList.remove('active'));
+          header.classList.add('active');
+          submenu.classList.add('active');
+          toggle.innerHTML = '<i class="bi bi-chevron-up"></i>';
+          this.classList.add('active');
+          disposeAllPlayers();
+          document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active'));
+          const defaultMessage = document.getElementById('default-message');
+          defaultMessage.classList.remove('active');
+          defaultMessage.style.display = 'none';
+          const targetSection = document.getElementById(resort.id);
+          if (targetSection) {
+            targetSection.classList.add('active');
+            renderSlopeMapCard(resort.id);
+          }
+          updateWeatherDisplay(resort.id);
+          closeSidebar();
+        });
+        submenu.appendChild(item);
+      });
+
+      sidebar.appendChild(container);
+    }
+
+    const insertGroupedMenus = () => {
+      if (groupsInserted) return;
+      groupsInserted = true;
+      appendResortGroup('closed-resorts', t('nav.closedResorts'), groupedClosed);
+      appendResortGroup('north-korea', t('nav.northKorea'), groupedNorthKorea);
+    };
+
     resorts.forEach(resort => {
       const resortId = resort.id;
       const resortDisplayName = getResortName(resort);
       const webcams = resort.links || resort.webcams || [];
       const hasSubmenu = webcams.length > 0;
 
-      if (webcams.length === 0 && !resort.is_north_korea) {
+      if (resort.closed || resort.is_north_korea) {
+        return;
+      }
+
+      if (!resort.coordinates?.length && !groupsInserted) {
+        insertGroupedMenus();
+      }
+
+      if (webcams.length === 0) {
         return;
       }
 
@@ -1877,39 +2041,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
       sidebar.appendChild(menuItemContainer);
 
-      const contentSection = document.createElement('div');
-      contentSection.className = 'content-section';
-      contentSection.id = hasSubmenu ? `${resortId}-main` : resortId;
-
-      const contentTitle = document.createElement('h2');
-      contentTitle.className = 'inline-title';
-      if (resort.homepage) {
-        const titleLink = document.createElement('a');
-        titleLink.className = 'resort-title-link';
-        titleLink.href = resort.homepage;
-        titleLink.target = '_blank';
-        titleLink.rel = 'noopener noreferrer';
-        titleLink.title = t('weather.openHomepage');
-        titleLink.textContent = resortDisplayName;
-        const icon = document.createElement('i');
-        icon.className = 'bi bi-box-arrow-up-right';
-        icon.setAttribute('aria-hidden', 'true');
-        titleLink.appendChild(icon);
-        contentTitle.appendChild(titleLink);
-      } else {
-        contentTitle.textContent = resortDisplayName;
-      }
-      if (Array.isArray(resort.passes) && resort.passes.includes('X6')) {
-        const badge = document.createElement('span');
-        badge.className = 'resort-pass-badge resort-pass-x6';
-        badge.title = t('weather.passX6Title');
-        badge.setAttribute('aria-label', t('weather.passX6Title'));
-        badge.innerHTML = '<i class="bi bi-ticket-perforated-fill" aria-hidden="true"></i>X6';
-        contentTitle.appendChild(badge);
-      }
-      contentSection.appendChild(contentTitle);
-
-      mainContent.appendChild(contentSection);
+      buildResortSection(resort, hasSubmenu);
 
       if (hasSubmenu) {
         const submenu = document.createElement('div');
@@ -2086,6 +2218,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         closeSidebar();
       });
     });
+
+    insertGroupedMenus();
 
     if (!window.location.hash && data.length > 0) {
       return;
