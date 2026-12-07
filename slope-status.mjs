@@ -56,7 +56,7 @@ export function isTimeInRange(minutes, range) {
 
 export function isStatusVisible(status, now = new Date()) {
   if (!status || !Array.isArray(status.slopes) || status.slopes.length === 0) return false;
-  if (status.ok === false && !(now.getTime() - new Date(status.updatedAt || '').getTime() < SLOPE_STATUS_MAX_AGE)) return false;
+  if (!(now.getTime() - new Date(status.updatedAt || '').getTime() < SLOPE_STATUS_MAX_AGE)) return false;
   return true;
 }
 

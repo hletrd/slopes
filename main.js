@@ -1401,6 +1401,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   // Names come from third-party pages, so everything is set with textContent.
   let slopeStatus = null;
 
+  const visibleStatus = status => (isStatusVisible(status) ? status : undefined);
   function element(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -1555,7 +1556,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       entry.view = import('./slope-map.mjs')
         .then(({ mountSlopeMap }) => mountSlopeMap(mount, {
           id: resortId,
-          status: slopeStatus?.resorts?.[resortId],
+          status: visibleStatus(slopeStatus?.resorts?.[resortId]),
           aliases: aliases[resortId] || {},
           language: i18n.getLanguage(),
           dark: !document.body.classList.contains('light-mode'),
@@ -1618,7 +1619,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         const card = document.querySelector(`#${resortId}-main .slope-map-card`);
         const panel = document.querySelector(`#${resortId}-main .slope-status`);
         if (card && panel) panel.after(card);
-        withSlopeMap(view => view.update(next.resorts?.[resortId]));
+        withSlopeMap(view => view.update(visibleStatus(next.resorts?.[resortId])));
       }
     } catch (error) { console.warn('Slope status refresh failed:', error); }
   }

@@ -14,6 +14,7 @@ import { WeatherDisplay, AllResortsWeather } from "@/components/WeatherDisplay";
 import { SlopeStatus } from "@/components/SlopeStatus";
 import { SlopeMap } from "@/components/SlopeMap";
 import { ForecastView } from "@/components/ForecastView";
+import { isStatusVisible } from "../../slope-status.mjs";
 
 declare const grecaptcha: any;
 
@@ -1513,7 +1514,7 @@ export function App({
                   )}
                 </h2>
                 <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
-                <SlopeMap resortId={activeResort.id} status={slopeStatus?.resorts[activeResort.id]} darkMode={settings.darkMode} />
+                <SlopeMap resortId={activeResort.id} status={isStatusVisible(slopeStatus?.resorts[activeResort.id]) ? slopeStatus?.resorts[activeResort.id] : undefined} darkMode={settings.darkMode} />
                 <div className="videos-grid">
                   {orderedWebcams(getResortWebcams(activeResort)).map(({ wc, idx }) => {
                       const videoUrl = wc.video || wc.link || "";

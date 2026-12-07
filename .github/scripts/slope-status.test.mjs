@@ -97,4 +97,6 @@ test('levelClass, formatStatusTime, and isStatusVisible behave consistently', ()
   assert.equal(formatStatusTime('2026-12-06T14:30:00+09:00', new Date('2026-12-07T15:00:00+09:00')), '12/6 14:30');
   assert.equal(isStatusVisible({ ok: false, updatedAt: '2026-12-07T10:00:00+09:00', slopes: [{ name: 'A', open: true }] }, new Date('2026-12-07T15:00:00+09:00')), false);
   assert.equal(isStatusVisible({ ok: false, updatedAt: '2026-12-07T14:00:00+09:00', slopes: [{ name: 'A', open: true }] }, new Date('2026-12-07T15:00:00+09:00')), true);
+  // A stopped cron leaves ok: true behind, so age alone must hide it.
+  assert.equal(isStatusVisible({ ok: true, updatedAt: '2026-12-01T14:00:00+09:00', slopes: [{ name: 'A', open: true }] }, new Date('2026-12-07T15:00:00+09:00')), false);
 });
