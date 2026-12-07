@@ -107,7 +107,12 @@ export function scheduleSlots(status, now = new Date()) {
   if (!hours) return [];
   const activeSessions = activeSessionSet(status);
   const phase = currentOperatingPhase(status, now);
-  return HOUR_SLOTS.filter(key => Boolean(hours[key])).map(key => ({
+  const dawnRange = parseTimeRange(hours.dawn);
+  // Elysian's "dawn" (00:00~03:00) follows late-night skiing, whereas Muju's (07:00~09:00) precedes daytime.
+  const order = dawnRange && dawnRange.start < 4 * 60
+    ? ['day', 'grooming', 'night', 'late', 'dawn']
+    : HOUR_SLOTS;
+  return order.filter(key => Boolean(hours[key])).map(key => ({
     key,
     range: hours[key],
     grooming: key === 'grooming',
