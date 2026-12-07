@@ -2839,21 +2839,30 @@ body.light-mode .location-name.clickable:hover {
   cursor: default;
 }
 
-.slope-map-legend {
+/* The legend and the map credit share one overlay, so the credit takes no space below the map. */
+.slope-map-footer {
   position: absolute;
   left: 8px;
+  right: 8px;
   bottom: 8px;
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 12px;
+  pointer-events: none;
+}
+
+.slope-map-legend {
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px 10px;
-  max-width: calc(100% - 16px);
   padding: 4px 8px;
   border-radius: 4px;
   background-color: rgba(0, 0, 0, 0.6);
   color: #fff;
   font-size: 0.82rem;
   font-weight: 600;
-  pointer-events: none;
 }
 
 .slope-map-legend span {
@@ -2874,11 +2883,12 @@ body.light-mode .location-name.clickable:hover {
 }
 
 .slope-map-credit {
-  padding: 3px 8px;
-  color: #aaa;
-  font-size: 0.72rem;
+  margin-left: auto;
+  color: #e5e7eb;
+  font-size: 0.68rem;
+  line-height: 1.3;
   text-align: right;
-  background-color: #222;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
 }
 
 .slope-map-tooltip {
@@ -3160,8 +3170,8 @@ body.light-mode .slope-map {
 }
 
 body.light-mode .slope-map-credit {
-  color: #4b5563;
-  background-color: #f3f4f6;
+  color: #374151;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff;
 }
 
 body.light-mode .webcam-offline-badge {
@@ -3181,12 +3191,11 @@ body.light-mode .webcam-offline-badge {
   }
 
   .slope-map-card[open] {
-    padding-bottom: 0;
+    padding-bottom: 12px;
   }
 
   .slope-map {
-    margin: 0;
-    border-radius: 0;
+    margin: 0 12px;
   }
 
   .slope-map-stage {
