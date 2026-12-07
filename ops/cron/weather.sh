@@ -16,9 +16,10 @@ main() {
     if [ -f "$web/$file" ]; then cp "$web/$file" "$file"; else rm -f "$file"; fi
   done
   "$base/venv/bin/python" "$base/repo/.github/scripts/fetch_weather_data.py"
-  for file in weather.json weather.grid.json; do
-    python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$file"
-  done
+  python3 -c 'import json, sys; json.load(open(sys.argv[1]))' weather.json
+  if [ -f weather.grid.json ]; then
+    python3 -c 'import json, sys; json.load(open(sys.argv[1]))' weather.grid.json
+  fi
   for file in weather.json weather.grid.json preview.png; do
     [ -f "$file" ] || continue
     install -m 644 "$file" "$web/.$file.tmp"
