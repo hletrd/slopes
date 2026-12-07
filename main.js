@@ -1084,9 +1084,10 @@ document.addEventListener('DOMContentLoaded', async function () {
       } else if (videoContainer) {
         videoContainer.after(weatherContainer);
       } else {
-        const title = section.querySelector('h2');
-        if (title) {
-          title.after(weatherContainer);
+        // Pages without cameras keep the map above the weather on every refresh.
+        const anchor = section.querySelector('.slope-map-card') || section.querySelector('h2');
+        if (anchor) {
+          anchor.after(weatherContainer);
         } else {
           section.appendChild(weatherContainer);
         }
