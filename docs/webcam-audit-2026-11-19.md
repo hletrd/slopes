@@ -15,13 +15,13 @@ HLS의 최신 상태는 [2026-11-21 재점검](hls-audit-2026-11-21.md)에 있�
 | YouTube 공개 라이브 및 임베드 허용 확인 | 43 |
 | YouTube 라이브, 외부 페이지에서만 재생 허용 | 1 |
 | 외부 제공처 위젯 응답 확인 | 2 |
-| 종료, 비공개, 주소 미제공으로 공식 페이지 연결 | 14 |
+| 종료, 비공개, 주소 없음으로 공식 페이지 연결 | 14 |
 | 원본 HLS 오류 | 11 |
-| 비발디 프레임 미수신 | 4 |
+| 비발디 프레임 수신 실패 | 4 |
 
 ## 리조트별 현황
 
-| 리조트 및 지역 | 등록 | 라이브 데이터 및 상태 확인 | 외부 전용 및 위젯 | 공식 페이지 연결 | 오류 및 미수신 |
+| 리조트 및 지역 | 등록 | 라이브 데이터 및 상태 확인 | 외부 전용 및 위젯 | 공식 페이지 연결 | 오류 및 수신 실패 |
 |---|---:|---:|---:|---:|---:|
 | 곤지암리조트 | 6 | 5 | 0 | 1 | 0 |
 | 지산 포레스트 리조트 | 5 | 2 | 0 | 0 | 3 |
@@ -42,17 +42,17 @@ HLS의 최신 상태는 [2026-11-21 재점검](hls-audit-2026-11-21.md)에 있�
 | 도호쿠 | 10 | 9 | 0 | 1 | 0 |
 | 간사이 | 1 | 0 | 1 | 0 | 0 |
 
-## 오류와 미수신 항목
+## 오류와 수신 실패 항목
 
 | 리조트 | 카메라 | 확인 결과 |
 |---|---|---|
 | 지산 포레스트 리조트 | [레몬 탑승장](https://ski.atik.kr/#jisan/0) | playlist HTTP 404 |
 | 지산 포레스트 리조트 | [블루 탑승장](https://ski.atik.kr/#jisan/3) | playlist HTTP 404 |
 | 지산 포레스트 리조트 | [실버 탑승장](https://ski.atik.kr/#jisan/4) | playlist HTTP 404 |
-| 비발디파크 | [슬로프 전경](https://ski.atik.kr/#vivaldi/0) | 42초 동안 JPEG 프레임 미수신 |
-| 비발디파크 | [클래식](https://ski.atik.kr/#vivaldi/8) | 42초 동안 JPEG 프레임 미수신 |
-| 비발디파크 | [펑키 상단](https://ski.atik.kr/#vivaldi/10) | 42초 동안 JPEG 프레임 미수신 |
-| 비발디파크 | [스키월드 정상](https://ski.atik.kr/#vivaldi/13) | 42초 동안 JPEG 프레임 미수신 |
+| 비발디파크 | [슬로프 전경](https://ski.atik.kr/#vivaldi/0) | 42초 동안 JPEG 프레임 수신 실패 |
+| 비발디파크 | [클래식](https://ski.atik.kr/#vivaldi/8) | 42초 동안 JPEG 프레임 수신 실패 |
+| 비발디파크 | [펑키 상단](https://ski.atik.kr/#vivaldi/10) | 42초 동안 JPEG 프레임 수신 실패 |
+| 비발디파크 | [스키월드 정상](https://ski.atik.kr/#vivaldi/13) | 42초 동안 JPEG 프레임 수신 실패 |
 | 오크밸리 | [스노우파크 옥탑](https://ski.atik.kr/#oakvalley/0) | playlist HTTP 502 |
 | 오크밸리 | [I 슬로프 전경](https://ski.atik.kr/#oakvalley/1) | playlist HTTP 502 |
 | 오크밸리 | [G 슬로프 전경](https://ski.atik.kr/#oakvalley/2) | playlist HTTP 502 |
@@ -120,7 +120,7 @@ HLS의 최신 상태는 [2026-11-21 재점검](hls-audit-2026-11-21.md)에 있�
 - [마루누마](https://www.marunuma.jp/winter/live/)
 - [쿠사츠](https://www.932-onsen.com/common/live/)
 
-## 영상 미등록 지도 항목
+## 영상이 없는 지도 항목
 
 서울리조트, 스타힐 리조트, 베어스타운 리조트, 양지파인리조트, 수안보 이글밸리 스키리조트, 알프스리조트, 정선 알파인 경기장, 마식령 스키장, 양덕온천문화휴양지는 위치와 날씨를 표시하는 지도 항목이며 영상 주소가 등록되어 있지 않다. 위 146개 영상 검사 수에는 포함하지 않았다.
 
@@ -134,4 +134,4 @@ Node 릴레이 테스트 25개, 제공처 갱신 테스트 7개, NGINX 마이그
 node .github/scripts/audit_webcams.mjs --output /tmp/webcam-audit.json
 ```
 
-비발디의 별도 수신 결과는 `--socket-metadata`로 제공하고, 이미 검증한 YouTube 결과는 `--youtube-metadata`에 JSON 파일 목록으로 제공할 수 있다. 파일을 제공하지 않은 비발디 항목은 미검사로 표시한다. YouTube 재검사에는 `yt-dlp`가 필요하다. [전체 개별 결과](webcam-audit-2026-11-19.json)에 시각과 주소, 영상 수신 및 갱신 결과를 기록했다.
+비발디의 별도 수신 결과는 `--socket-metadata`로 제공하고, 이미 검증한 YouTube 결과는 `--youtube-metadata`에 JSON 파일 목록으로 제공할 수 있다. 파일을 제공하지 않은 비발디 항목은 검사하지 않은 것으로 표시한다. YouTube 재검사에는 `yt-dlp`가 필요하다. [전체 개별 결과](webcam-audit-2026-11-19.json)에 시각과 주소, 영상 수신 및 갱신 결과를 기록했다.
