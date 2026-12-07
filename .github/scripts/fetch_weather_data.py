@@ -524,19 +524,17 @@ def fetch_forecast_openweather(resorts):
     print("OPENWEATHER_API_KEY environment variable not set")
     return
 
+  previous = {}
+  fresh = False
   try:
     with open('weather.grid.json', encoding='utf-8') as source:
       previous = json.load(source)
     fetched = datetime.fromisoformat(previous['last_fetch_time'])
     has_future = any(p.get('timestamp', 0) > now.timestamp()
                      for location in previous.get('weathers', []) for p in location.get('forecasts', []))
-    if timedelta(0) <= now - fetched < timedelta(hours=3) and has_future:
-      print('OpenWeather forecast is less than three hours old; keeping it')
-      return
+    fresh = timedelta(0) <= now - fetched < timedelta(hours=3) and has_future
   except (OSError, ValueError, KeyError, TypeError):
-    pass
-
-  print(f"Fetching weather data from OpenWeatherMap")
+    previous = {}
 
   locations = []
   for resort in resorts:
@@ -558,6 +556,19 @@ def fetch_forecast_openweather(resorts):
           "lon": lon
         })
 
+  # Saved forecasts stay until replaced, so a run cut short by a rate limit does not drop the other locations.
+  wanted = {(location['resort'], location['name']) for location in locations}
+  saved = {(entry.get('resort'), entry.get('name')): entry for entry in previous.get('weathers', [])}
+  saved = {key: entry for key, entry in saved.items() if key in wanted
+           and any(p.get('timestamp', 0) > now.timestamp() for p in entry.get('forecasts', []))}
+  # Within three hours only locations without a forecast are fetched, such as newly added resorts.
+  if fresh:
+    locations = [location for location in locations if (location['resort'], location['name']) not in saved]
+    if not locations:
+      print('OpenWeather forecast is less than three hours old; keeping it')
+      return
+
+  print("Fetching weather data from OpenWeatherMap")
   weathers = []
   for index, location in enumerate(locations):
     if index:
@@ -624,9 +635,11 @@ def fetch_forecast_openweather(resorts):
     print('No valid OpenWeather forecasts; keeping the previous forecast file')
     return
 
+  saved.update({(entry['resort'], entry['name']): entry for entry in weathers})
   result_data = {
-    "weathers": weathers,
-    "last_fetch_time": now.isoformat(),
+    "weathers": list(saved.values()),
+    # Topping up missing locations does not renew the age of the rest.
+    "last_fetch_time": previous['last_fetch_time'] if fresh else now.isoformat(),
   }
 
   with open('weather.grid.json', 'w', encoding='utf-8') as f:

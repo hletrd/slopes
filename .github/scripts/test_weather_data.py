@@ -127,6 +127,40 @@ TM,-999,-999,-999,-999,-999,-999
             finally:
                 os.chdir(previous_dir)
 
+    def forecast_run(self, data, responses, names):
+        resorts = [{'name': 'Resort', 'coordinates': [{'name': name, 'latitude': 37, 'longitude': 127} for name in names]}]
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {'OPENWEATHER_API_KEY': 'test-key'}):
+            previous_dir = os.getcwd()
+            try:
+                os.chdir(root)
+                Path('weather.grid.json').write_text(json.dumps(data))
+                with patch.object(weather.requests, 'get', side_effect=responses) as get, patch.object(weather.time, 'sleep'):
+                    weather.fetch_forecast_openweather(resorts)
+                return json.loads(Path('weather.grid.json').read_text()), get.call_count
+            finally:
+                os.chdir(previous_dir)
+
+    def forecast_fixture(self, age_hours):
+        now = datetime.now(pytz.timezone('Asia/Seoul'))
+        future = now.timestamp() + 3600
+        data = {'last_fetch_time': (now - timedelta(hours=age_hours)).isoformat(),
+                'weathers': [{'resort': 'Resort', 'name': name, 'forecasts': [{'timestamp': future, 'temp': 1}]} for name in ('A', 'B')]}
+        ok = Mock(status_code=200)
+        ok.json.return_value = {'list': [{'dt': future, 'main': {'temp': 5}}]}
+        return data, ok
+
+    def test_a_rate_limited_refresh_keeps_the_other_forecasts(self):
+        data, ok = self.forecast_fixture(4)
+        saved, _ = self.forecast_run(data, [ok, Mock(status_code=429)], ['A', 'B'])
+        self.assertEqual({w['name']: w['forecasts'][0]['temp'] for w in saved['weathers']}, {'A': 5, 'B': 1})
+
+    def test_new_locations_are_fetched_within_three_hours(self):
+        data, ok = self.forecast_fixture(1)
+        saved, calls = self.forecast_run(data, [ok], ['A', 'B', 'C'])
+        self.assertEqual(calls, 1)
+        self.assertEqual(sorted(w['name'] for w in saved['weathers']), ['A', 'B', 'C'])
+        self.assertEqual(saved['last_fetch_time'], data['last_fetch_time'])
+
 
 if __name__ == '__main__':
     unittest.main()
