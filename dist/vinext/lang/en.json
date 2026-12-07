@@ -63,7 +63,8 @@
     "windSpeed": "Wind Speed (m/s)",
     "snowfall": "Snowfall (cm/3h)",
     "dateTime": "Date/Time",
-    "stale": "Outdated data"
+    "stale": "Outdated data",
+    "passX6Title": "X6+ Season Pass accepted"
   },
   "forecast": {
     "title": "5-Day Forecast",
@@ -458,6 +459,15 @@
     },
     "yangdok": {
       "name": "Yangdok Hot Spring Resort"
+    },
+    "begaebong": {
+      "name": "Begaebong Ski Resort"
+    },
+    "bukpotaesan": {
+      "name": "Bukpotaesan Ski Resort"
+    },
+    "samjiyon": {
+      "name": "Samjiyon Ski Resort"
     },
     "hokkaido": {
       "name": "Hokkaido",
