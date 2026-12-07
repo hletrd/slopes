@@ -103,6 +103,13 @@ def update_youtube_link(item):
   else:
     video_id = youtube_channel_live_id(item)
     if not video_id:
+      match = re.search(r'(?:watch\?v=|embed/|live/|youtu\.be/)([\w-]{11})', item.get('video') or '')
+      if match:
+        status = youtube_live_status(match.group(1))
+        if status is not None and status != 'is_live':
+          changed = item.get('offline') is not True
+          item['offline'] = True
+          return changed
       return False
   video = f"https://www.youtube.com/watch?v={video_id}"
   video_type = 'link' if item.get('youtube_embed') is False else 'youtube'

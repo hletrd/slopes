@@ -34,6 +34,17 @@ class SourceRefreshTests(unittest.TestCase):
             self.assertFalse(scraper.update_youtube_link(camera))
         self.assertEqual(camera, before)
 
+    def test_dead_channel_only_stream_is_marked_offline(self):
+        camera = {'youtube_channel': 'https://youtube.com/channel/example', 'video': 'https://www.youtube.com/watch?v=dead0000001', 'video_type': 'youtube'}
+        with patch.object(scraper, 'youtube_live_entries', return_value=[]), \
+             patch.object(scraper, 'youtube_live_status', return_value='unavailable'):
+            self.assertTrue(scraper.update_youtube_link(camera))
+        self.assertTrue(camera['offline'])
+        # A subsequent run with the same dead stream reports no further change.
+        with patch.object(scraper, 'youtube_live_entries', return_value=[]), \
+             patch.object(scraper, 'youtube_live_status', return_value='unavailable'):
+            self.assertFalse(scraper.update_youtube_link(camera))
+
     def test_unlisted_player_ids_refresh_from_the_correct_official_player(self):
         camera = {'youtube_page': 'https://resort.test/live', 'youtube_player': 'livecam01', 'video': 'old'}
         response = Mock(text="new YT.Player('livecam02', {videoId: 'wrong000001'}); new YT.Player('livecam01', {videoId: 'correct0001'});")
