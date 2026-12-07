@@ -412,10 +412,10 @@ def process_resort(resort, max_workers):
 def generate_video_ld_json(data):
   print("Generating videos+ld.json...")
   site_url = "https://ski.atik.kr"
-  now = datetime.datetime.now()
+  now = datetime.datetime.now(datetime.timezone.utc)
   future_date = now + datetime.timedelta(days=14)
-  formatted_now = now.isoformat() + "+00:00"
-  formatted_future = future_date.isoformat() + "+00:00"
+  formatted_now = now.isoformat()
+  formatted_future = future_date.isoformat()
 
   video_objects = []
 
@@ -554,6 +554,7 @@ def main(metadata_only=False):
 
   except Exception as e:
     print(f"Error processing links.json: {e}")
+    raise
 
 
 if __name__ == "__main__":
