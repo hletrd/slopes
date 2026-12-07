@@ -896,6 +896,10 @@ body.light-mode .mobile-title a {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
+.weather-data > span + span {
+  margin-left: 6px;
+}
+
 .weather-data {
   font-size: 0.78rem;
   display: block;
