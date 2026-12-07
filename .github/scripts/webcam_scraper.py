@@ -106,7 +106,8 @@ def update_youtube_link(item):
       return False
   video = f"https://www.youtube.com/watch?v={video_id}"
   video_type = 'link' if item.get('youtube_embed') is False else 'youtube'
-  changed = item.get('video') != video or item.get('video_type') != video_type
+  changed = item.get('video') != video or item.get('video_type') != video_type or item.get('offline') is True
+  item.pop('offline', None)
   item.update(video=video, video_type=video_type)
   return changed
 

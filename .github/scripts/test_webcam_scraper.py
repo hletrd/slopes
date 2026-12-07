@@ -20,11 +20,12 @@ class SourceRefreshTests(unittest.TestCase):
         self.assertEqual([c['video'] for c in cameras], ['https://example.test/hawk.m3u8', 'https://example.test/base.m3u8'])
 
     def test_live_channel_title_matching_preserves_camera_identity(self):
-        camera = {'youtube_channel': 'https://youtube.com/channel/example', 'youtube_title': '山頂', 'video': 'old'}
+        camera = {'youtube_channel': 'https://youtube.com/channel/example', 'youtube_title': '山頂', 'video': 'old', 'offline': True}
         with patch.object(scraper, 'youtube_live_entries', return_value=[{'id': 'base', 'title': '山麓'}, {'id': 'summit', 'title': '山頂 LIVE'}]):
             self.assertTrue(scraper.update_youtube_link(camera))
         self.assertEqual(camera['video'], 'https://www.youtube.com/watch?v=summit')
         self.assertEqual(camera['video_type'], 'youtube')
+        self.assertNotIn('offline', camera)
 
     def test_no_live_feed_does_not_replace_it_with_an_archived_recording(self):
         camera = {'youtube_channel': 'https://youtube.com/channel/example', 'video': 'previous'}

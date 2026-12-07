@@ -255,7 +255,7 @@ export function VideoPlayer({
     if (autoplay) videoEl.setAttribute("autoplay", "");
     videoEl.setAttribute("muted", "");
     videoEl.setAttribute("playsinline", "");
-    videoEl.setAttribute("preload", "auto");
+    videoEl.setAttribute("preload", autoplay ? "auto" : "none");
     videoEl.setAttribute("crossorigin", "anonymous");
 
     const source = document.createElement("source");
@@ -289,7 +289,7 @@ export function VideoPlayer({
           autoplay,
           muted: true,
           controls: true,
-          preload: "auto",
+          preload: autoplay ? "auto" : "none",
           fluid: true,
           html5: {
             hls: {

@@ -1634,7 +1634,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
       videosGrid.appendChild(videoCard);
 
-      const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-grid-${index}`, webcam.video_type);
+      const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-grid-${index}`, webcam.video_type, offline ? false : null);
       if (player) activePlayers.push(player);
 
       addBookmarkButton(
@@ -2287,15 +2287,17 @@ document.addEventListener('DOMContentLoaded', async function () {
       linkUrl = resort.webcam.link;
     }
 
+    const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : autoplayEnabled();
+
     container.innerHTML = `
       <video
         id="webcam-player-${id}"
         class="video-js vjs-theme-forest vjs-big-play-centered"
         controls
-        ${autoplayEnabled() ? 'autoplay' : ''}
+        ${shouldAutoplay ? 'autoplay' : ''}
         muted
         playsinline
-        preload="auto"
+        preload="${shouldAutoplay ? 'auto' : 'none'}"
         crossorigin="anonymous"
       >
         <source src="${videoUrl}" type="application/x-mpegURL">
@@ -2306,12 +2308,11 @@ document.addEventListener('DOMContentLoaded', async function () {
     `;
 
     try {
-      const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : autoplayEnabled();
       const player = videojs(`webcam-player-${id}`, {
         autoplay: shouldAutoplay,
         muted: true,
         controls: true,
-        preload: 'auto',
+        preload: shouldAutoplay ? 'auto' : 'none',
         fluid: true,
         html5: {
           hls: {
@@ -3411,8 +3412,9 @@ document.addEventListener('DOMContentLoaded', async function () {
       return el && document.body.contains(el);
     });
 
-    // Combine Video.js players and Vivaldi players for unified management
-    const allPlayers = [...activePlayers.filter(isPlaybackPlayer), ...activeVivaldiPlayers];
+    // Combine active Video.js players and Vivaldi players; never auto-play soft-deleted offline cards.
+    const allPlayers = [...activePlayers.filter(isPlaybackPlayer), ...activeVivaldiPlayers]
+      .filter(player => !player.el()?.closest?.('.is-offline'));
 
     const playersWithPosition = allPlayers.map(player => {
       const el = player.el();
