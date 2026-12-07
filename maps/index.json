@@ -3,6 +3,14 @@
   "runs": 6,
   "lifts": 3
  },
+ "alpine": {
+  "runs": 1,
+  "lifts": 0
+ },
+ "alps": {
+  "runs": 1,
+  "lifts": 0
+ },
  "bearstown": {
   "runs": 10,
   "lifts": 8
@@ -14,6 +22,10 @@
  "bukpotaesan": {
   "runs": 3,
   "lifts": 2
+ },
+ "eaglevalley": {
+  "runs": 1,
+  "lifts": 0
  },
  "edenvalley": {
   "runs": 7,
@@ -62,6 +74,14 @@
  "pine": {
   "runs": 5,
   "lifts": 4
+ },
+ "seoul": {
+  "runs": 1,
+  "lifts": 0
+ },
+ "starhill": {
+  "runs": 1,
+  "lifts": 0
  },
  "vivaldi": {
   "runs": 13,
