@@ -24,7 +24,7 @@ const sockets = option('--socket-metadata') ? JSON.parse(await readFile(option('
 const run = promisify(execFile);
 const started = Date.now();
 const rows = catalog.flatMap(resort => (resort.links || []).map((camera, index) => ({
-  resort: resort.id, resortName: resort.name, index, name: camera.name, camera, markedOffline: camera.offline || undefined,
+  resort: resort.id, resortName: resort.name, index, name: camera.name, camera, markedOffline: camera.offline && !camera.offline_auto || undefined,
   source: camera.video?.split('?')[0], officialPage: camera.link,
 })));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -77,8 +77,8 @@ function vivaldi(row, serial, channel) {
       done = true;
       clearTimeout(timer);
       socket.close();
-      Object.assign(row, frames ? { status: 'live_vivaldi', frames }
-        : { status: 'unavailable', error: row.error || `No frame in ${VIVALDI_WAIT / 1000} s` });
+      Object.assign(row, frames >= 2 ? { status: 'live_vivaldi', frames }
+        : { status: 'unavailable', error: row.error || `${frames ? 'Only one' : 'No'} frame in ${VIVALDI_WAIT / 1000} s` });
       resolve();
     };
     const timer = setTimeout(finish, VIVALDI_WAIT);
@@ -166,7 +166,7 @@ await Promise.all(Array.from({ length: 3 }, async () => {
   }
 }));
 
-// Cameras the catalog already marks offline are still checked, so a recovery shows up, but their failures are not news.
+// Cameras marked offline in the committed catalog (not by the scraper) are still checked, so a recovery shows up, but their failures are not news.
 for (const row of rows.filter(row => row.markedOffline)) {
   if (['unavailable', 'not_advancing', 'ended', 'not_live'].includes(row.status)) row.status = 'offline_known';
   else if (row.status.startsWith('live_')) row.recovered = true;

@@ -108,13 +108,15 @@ def update_youtube_link(item):
         status = youtube_live_status(match.group(1))
         if status is not None and status != 'is_live':
           changed = item.get('offline') is not True
-          item['offline'] = True
+          # offline_auto tells the daily audit that nobody has reviewed this failure yet.
+          item.update(offline=True, offline_auto=True)
           return changed
       return False
   video = f"https://www.youtube.com/watch?v={video_id}"
   video_type = 'link' if item.get('youtube_embed') is False else 'youtube'
   changed = item.get('video') != video or item.get('video_type') != video_type or item.get('offline') is True
   item.pop('offline', None)
+  item.pop('offline_auto', None)
   item.update(video=video, video_type=video_type)
   return changed
 

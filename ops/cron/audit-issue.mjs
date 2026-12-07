@@ -45,12 +45,13 @@ const failures = report.rows.filter(row => FAILED.has(row.status))
   .map(row => ({ key: `${row.resort}/${row.name}`, line: `| ${row.resortName} | [${row.name}](https://ski.atik.kr/#${row.resort}/${row.index}) | ${row.status} | ${clean(row.error)} |` }));
 const keys = failures.map(failure => failure.key).sort();
 const recovered = report.rows.filter(row => row.recovered).map(row => `${row.resortName} ${row.name}`);
+const allClear = report.counts.offline_known ? `새로 끊긴 카메라가 없습니다. (offline으로 표시해 둔 카메라 ${report.counts.offline_known}개 제외)` : '모든 카메라가 정상입니다.';
 const counts = Object.entries(report.counts).map(([status, count]) => `${status} ${count}`).join(', ');
 const body = [
   MARKER, `<!-- failures: ${JSON.stringify(keys)} -->`,
   `점검 시각: ${report.checkedAt} (카메라 ${report.rows.length}개, ${report.elapsedSeconds}초)`, '',
   `상태별 개수: ${counts}`, '',
-  failures.length ? '| 리조트 | 카메라 | 상태 | 오류 |\n|---|---|---|---|\n' + failures.map(failure => failure.line).join('\n') : '모든 카메라가 정상입니다.',
+  failures.length ? '| 리조트 | 카메라 | 상태 | 오류 |\n|---|---|---|---|\n' + failures.map(failure => failure.line).join('\n') : allClear,
   ...(recovered.length ? ['', `links.json에 offline으로 표시돼 있지만 영상이 나오는 카메라: ${recovered.join(', ')}`] : []),
   '', 'YouTube가 서버 요청에 봇 확인을 걸어 확인하지 못한 카메라는 unverified로 집계하고 실패로 보지 않습니다.',
 ].join('\n');
@@ -76,7 +77,7 @@ if (!open) {
 } else {
   await github(`/repos/${repo}/issues/${open.number}`, 'PATCH', { title, body });
   if (!keys.length) {
-    await github(`/repos/${repo}/issues/${open.number}/comments`, 'POST', { body: '모든 카메라가 정상으로 돌아와 닫습니다.' });
+    await github(`/repos/${repo}/issues/${open.number}/comments`, 'POST', { body: `${allClear} 이슈를 닫습니다.` });
     await github(`/repos/${repo}/issues/${open.number}`, 'PATCH', { state: 'closed', state_reason: 'completed' });
   } else if (added.length || removed.length) {
     const lines = [added.length && `새로 끊김: ${added.join(', ')}`, removed.length && `복구: ${removed.join(', ')}`].filter(Boolean);
