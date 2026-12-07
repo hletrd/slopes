@@ -23,8 +23,8 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # The main server first: mirrors can lag by days, and some runs (Oak Valley) were mapped only recently.
-OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass-api.de/api/interpreter',
-            'https://overpass.kumi.systems/api/interpreter']
+OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter',
+            'https://overpass.private.coffee/api/interpreter']
 TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 UA = {'User-Agent': 'slopes-map-builder (https://github.com/hletrd/slopes)'}
 TILE = 256
@@ -56,7 +56,7 @@ def overpass(query):
     for attempt in range(4):
         url = OVERPASS[attempt % len(OVERPASS)]
         try:
-            response = requests.post(url, data={'data': query}, headers=UA, timeout=180)
+            response = requests.post(url, data={'data': query}, headers=UA, timeout=45)
             if response.status_code in (429, 502, 503, 504) or 'json' not in response.headers.get('content-type', ''):
                 raise requests.HTTPError(f'HTTP {response.status_code}')
             response.raise_for_status()
