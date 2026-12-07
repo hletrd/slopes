@@ -1040,13 +1040,15 @@
         "link": "https://rtsp.me/embed/2kTsKt35/",
         "name": "베이직",
         "video": "https://rtsp.me/embed/2kTsKt35/",
-        "video_type": "iframe"
+        "video_type": "iframe",
+        "offline": true
       },
       {
         "link": "https://rtsp.me/embed/ry9aTdQh",
         "name": "슬로프 광장",
         "video": "https://rtsp.me/embed/ry9aTdQh/",
-        "video_type": "iframe"
+        "video_type": "iframe",
+        "offline": true
       }
     ],
     "name": "에덴밸리리조트",
@@ -1401,7 +1403,7 @@
       },
       {
         "name": "마루누마코겐 옐로우 코스 1400m",
-        "video": "https://www.youtube.com/watch?v=JKcKxGeV0KY",
+        "video": "https://www.youtube.com/watch?v=ef-bYCaHgBs",
         "video_type": "youtube",
         "link": "https://www.marunuma.jp/winter/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
@@ -1409,7 +1411,7 @@
       },
       {
         "name": "오제이와쿠라 로맨스 / 챔피언 A",
-        "video": "https://www.youtube.com/watch?v=4wYgmnaMAaY",
+        "video": "https://www.youtube.com/watch?v=FXvg0fHpwic",
         "video_type": "youtube",
         "link": "https://www.oze-iwakura.co.jp/ski/slopeguide/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCy3hvyby69u7HAWTcUq6EzQ",
@@ -1419,7 +1421,7 @@
       },
       {
         "name": "오제이와쿠라 국제여자 / 리젠 / 엑스퍼트",
-        "video": "https://www.youtube.com/watch?v=UpQfnGrjmQM",
+        "video": "https://www.youtube.com/watch?v=Isvsz0lBjrk",
         "video_type": "youtube",
         "link": "https://www.oze-iwakura.co.jp/ski/slopeguide/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCy3hvyby69u7HAWTcUq6EzQ",
@@ -1449,7 +1451,7 @@
       },
       {
         "name": "마루누마코겐 천공 테라스 2000m",
-        "video": "https://www.youtube.com/watch?v=l3AEMkq3jP4",
+        "video": "https://www.youtube.com/watch?v=9jCIRhmuvJc",
         "video_type": "youtube",
         "link": "https://www.marunuma.jp/winter/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
@@ -1457,7 +1459,7 @@
       },
       {
         "name": "마루누마코겐 입구",
-        "video": "https://www.youtube.com/watch?v=QXtbSWXGamE",
+        "video": "https://www.youtube.com/watch?v=yTnd1YASHNw",
         "video_type": "youtube",
         "link": "https://www.marunuma.jp/winter/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
@@ -1465,7 +1467,7 @@
       },
       {
         "name": "마루누마코겐 트리 어드벤처",
-        "video": "https://www.youtube.com/watch?v=0dscZRUP6Rg",
+        "video": "https://www.youtube.com/watch?v=-NwotwVN-ZQ",
         "video_type": "youtube",
         "link": "https://www.marunuma.jp/winter/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
