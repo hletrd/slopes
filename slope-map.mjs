@@ -471,6 +471,8 @@ export async function mountSlopeMap(container, options) {
   if (destroyed) return null;
   const { meta } = data;
 
+  const viewport = document.createElement('div');
+  viewport.className = 'slope-map-viewport';
   const stage = document.createElement('div');
   stage.className = 'slope-map-stage';
   const toolbar = document.createElement('div');
@@ -486,7 +488,8 @@ export async function mountSlopeMap(container, options) {
   const credit = document.createElement('div');
   credit.className = 'slope-map-credit';
   credit.textContent = meta.attribution;
-  container.replaceChildren(stage, toolbar, tooltip, infoCard, legend, credit);
+  viewport.append(stage, toolbar, tooltip, infoCard, legend);
+  container.replaceChildren(viewport, credit);
 
   const can3d = webglAvailable();
   let mode = can3d ? '3d' : '2d';
@@ -577,10 +580,11 @@ export async function mountSlopeMap(container, options) {
     if (st) parts.push(st);
     if (info.metrics?.lengthM) parts.push(`${info.metrics.lengthM.toLocaleString()}m`);
     tooltip.textContent = parts.join(' · ');
-    const box = container.getBoundingClientRect();
-    tooltip.style.left = `${Math.min(Math.max(clientX - box.left, 80), box.width - 80)}px`;
-    tooltip.style.top = `${Math.max(clientY - box.top - 36, 4)}px`;
     tooltip.hidden = false;
+    const box = viewport.getBoundingClientRect();
+    const half = Math.min(tooltip.offsetWidth / 2 + 8, box.width / 2);
+    tooltip.style.left = `${Math.min(Math.max(clientX - box.left, half), box.width - half)}px`;
+    tooltip.style.top = `${Math.max(clientY - box.top - 36, 4)}px`;
   }
 
   function showInfo(hit) {
@@ -712,9 +716,8 @@ export async function mountSlopeMap(container, options) {
     });
 
     stage.replaceChildren(wrapper);
-    stage.style.height = 'auto';
+    stage.classList.add('is-2d');
     stage.style.aspectRatio = `${meta.width} / ${meta.height}`;
-    stage.style.maxHeight = 'min(70vh, 640px)';
     const fit = () => {
       const scale = Math.min(stage.clientWidth / meta.width, stage.clientHeight / meta.height);
       wrapper.style.width = `${Math.floor(meta.width * scale)}px`;
@@ -735,7 +738,8 @@ export async function mountSlopeMap(container, options) {
       destroy() {
         disposed = true;
         observer.disconnect();
-        stage.style.height = stage.style.aspectRatio = stage.style.maxHeight = '';
+        stage.classList.remove('is-2d');
+        stage.style.aspectRatio = '';
       },
     };
   }

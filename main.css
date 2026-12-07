@@ -2525,6 +2525,10 @@ body.light-mode .location-name.clickable:hover {
   font-weight: 450;
 }
 
+.slope-map-card[open] {
+  padding-bottom: 15px;
+}
+
 .slope-status-summary,
 .slope-map-summary {
   display: flex;
@@ -2752,10 +2756,14 @@ body.light-mode .location-name.clickable:hover {
 /* Slope map (slope-map.mjs) */
 .slope-map {
   position: relative;
-  margin: 0 15px 15px;
+  margin: 0 15px;
   border-radius: 4px;
   overflow: hidden;
   background-color: #1b2230;
+}
+
+.slope-map-viewport {
+  position: relative;
 }
 
 .slope-map-stage {
@@ -2763,6 +2771,14 @@ body.light-mode .location-name.clickable:hover {
   width: 100%;
   height: min(70vh, 640px);
   touch-action: none;
+}
+
+.slope-map-stage.is-2d {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  max-height: min(70vh, 640px);
 }
 
 .slope-map-stage canvas {
@@ -2826,7 +2842,7 @@ body.light-mode .location-name.clickable:hover {
 .slope-map-legend {
   position: absolute;
   left: 8px;
-  bottom: 30px;
+  bottom: 8px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
@@ -2964,11 +2980,26 @@ body.light-mode .location-name.clickable:hover {
 }
 
 .slope-map-mount:fullscreen {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   background-color: #1b2230;
 }
 
-.slope-map-mount:fullscreen .slope-map-stage {
-  height: calc(100vh - 22px);
+body.light-mode .slope-map-mount:fullscreen {
+  background-color: #cfe3f3;
+}
+
+.slope-map-mount:fullscreen .slope-map-viewport {
+  flex: 1;
+  min-height: 0;
+}
+
+.slope-map-mount:fullscreen .slope-map-stage,
+.slope-map-mount:fullscreen .slope-map-stage.is-2d {
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto !important;
 }
 
 /* Soft-deleted / offline webcams sunk to bottom */
@@ -3149,8 +3180,12 @@ body.light-mode .webcam-offline-badge {
     gap: 6px 10px;
   }
 
+  .slope-map-card[open] {
+    padding-bottom: 0;
+  }
+
   .slope-map {
-    margin: 0 0 12px;
+    margin: 0;
     border-radius: 0;
   }
 
@@ -3158,9 +3193,16 @@ body.light-mode .webcam-offline-badge {
     height: min(65vh, 520px);
   }
 
+  .slope-map-stage.is-2d {
+    height: auto;
+    max-height: min(65vh, 520px);
+  }
+
   .slope-map-info {
-    max-width: calc(100% - 16px);
-    top: auto;
-    bottom: 62px;
+    max-width: none;
+    left: 8px;
+    right: 8px;
+    top: 48px;
+    bottom: auto;
   }
 }
