@@ -1401,8 +1401,8 @@ document.addEventListener('DOMContentLoaded', async function () {
   // Slope and lift status scraped from the resorts' official pages every ten minutes (slope-status.json).
   // Names come from third-party pages, so everything is set with textContent.
   let slopeStatus = null;
-
   const visibleStatus = status => (isStatusVisible(status) ? status : undefined);
+
   function element(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -1865,6 +1865,13 @@ document.addEventListener('DOMContentLoaded', async function () {
       closeSidebar();
     });
 
+    // Regions and groups hold several resorts; the icon and style set them apart from single resorts.
+    const markAsGroup = (item, icon) => {
+      item.classList.add('menu-group');
+      const mark = element('i', `bi ${icon} menu-group-icon`);
+      mark.setAttribute('aria-hidden', 'true');
+      item.prepend(mark);
+    };
     const groupedClosed = resorts.filter(r => r.closed);
     const groupedNorthKorea = resorts.filter(r => r.is_north_korea);
     let groupsInserted = false;
@@ -1907,7 +1914,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       return contentSection;
     }
 
-    function appendResortGroup(groupId, groupLabel, groupResorts) {
+    function appendResortGroup(groupId, groupLabel, groupResorts, icon) {
       if (!groupResorts.length) return;
       const container = document.createElement('div');
       container.className = 'menu-item-container';
@@ -1916,6 +1923,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       header.setAttribute('data-group', groupId);
       header.setAttribute('data-has-submenu', 'true');
       header.textContent = groupLabel;
+      markAsGroup(header, icon);
       const toggle = document.createElement('span');
       toggle.className = 'dropdown-toggle';
       toggle.innerHTML = '<i class="bi bi-chevron-down"></i>';
@@ -1981,8 +1989,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     const insertGroupedMenus = () => {
       if (groupsInserted) return;
       groupsInserted = true;
-      appendResortGroup('closed-resorts', t('nav.closedResorts'), groupedClosed);
-      appendResortGroup('north-korea', t('nav.northKorea'), groupedNorthKorea);
+      appendResortGroup('closed-resorts', t('nav.closedResorts'), groupedClosed, 'bi-shop');
+      appendResortGroup('north-korea', t('nav.northKorea'), groupedNorthKorea, 'bi-geo-alt');
     };
 
     resorts.forEach(resort => {
@@ -2014,6 +2022,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         menuItem.setAttribute('data-resort-id', resortId);
       }
       menuItem.textContent = resortDisplayName;
+      if (!resort.coordinates?.length) markAsGroup(menuItem, 'bi-geo-alt');
       menuItemContainer.appendChild(menuItem);
 
       if (hasSubmenu) {

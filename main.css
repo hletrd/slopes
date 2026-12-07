@@ -57,6 +57,31 @@ h2 {
   font-weight: 750;
 }
 
+/* Regions and resort groups rank above single resorts, so they read as section labels. */
+.menu-item.menu-group {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  border-top: 1px solid #333;
+  color: #a3a9b3;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.menu-item.menu-group > .menu-group-icon {
+  margin-right: 8px;
+  font-size: 0.85em;
+}
+
+.menu-item.menu-group > .dropdown-toggle {
+  top: 12px;
+  font-size: 15px;
+}
+
+.menu-item.menu-group.active {
+  color: #fff;
+  font-weight: 700;
+}
+
 .submenu {
   margin-left: 20px;
   display: none;
@@ -1583,6 +1608,15 @@ body.light-mode .site-title a {
 body.light-mode .menu-item.active {
   background-color: #e7f0ff;
   border-left-color: #1b6abf;
+}
+
+body.light-mode .menu-item.menu-group {
+  border-top-color: #e1e6ef;
+  color: #5b6472;
+}
+
+body.light-mode .menu-item.menu-group.active {
+  color: #0f172a;
 }
 
 body.light-mode .submenu-item.active {

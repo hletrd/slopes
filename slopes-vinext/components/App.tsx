@@ -691,12 +691,14 @@ const Sidebar = React.memo(function Sidebar({
 
   const renderResort = (resort: Resort) => {
     const webcams = getResortWebcams(resort);
+    // Entries without coordinates are regions that hold several resorts.
+    const isRegion = !resort.coordinates?.length;
     const isActive = activeResortId === resort.id;
     const isSubmenuOpen = openResortId === resort.id;
     return (
       <div key={resort.id} className="menu-item-container">
         <div
-          className={`menu-item${isActive ? " active" : ""}`}
+          className={`menu-item${isRegion ? " menu-group" : ""}${isActive ? " active" : ""}`}
           role="button"
           tabIndex={0}
           data-has-submenu={webcams.length > 0 ? "true" : undefined}
@@ -709,6 +711,7 @@ const Sidebar = React.memo(function Sidebar({
             onResortClick(resort.id);
           })}
         >
+          {isRegion && <i className="bi bi-geo-alt menu-group-icon" aria-hidden="true" />}
           {getResortNameI18n(resort.id, resort.name)}
           {webcams.length > 0 && (
             <span
@@ -751,7 +754,7 @@ const Sidebar = React.memo(function Sidebar({
     );
   };
 
-  const renderGroup = (groupKey: string, label: string, items: Resort[]) => {
+  const renderGroup = (groupKey: string, label: string, items: Resort[], icon: string) => {
     if (!items.length) return null;
     const isSubmenuOpen = openResortId === groupKey;
     const hasActiveChild = items.some((r) => r.id === activeResortId);
@@ -759,13 +762,14 @@ const Sidebar = React.memo(function Sidebar({
     return (
       <div key={groupKey} className="menu-item-container">
         <div
-          className={`menu-item${hasActiveChild || isSubmenuOpen ? " active" : ""}`}
+          className={`menu-item menu-group${hasActiveChild || isSubmenuOpen ? " active" : ""}`}
           role="button"
           tabIndex={0}
           data-has-submenu="true"
           onClick={toggle}
           onKeyDown={(e) => handleKeyDown(e, toggle)}
         >
+          <i className={`bi ${icon} menu-group-icon`} aria-hidden="true" />
           {label}
           <span className="dropdown-toggle" aria-hidden="true">
             <i className={`bi bi-chevron-${isSubmenuOpen ? "up" : "down"}`} />
@@ -795,8 +799,8 @@ const Sidebar = React.memo(function Sidebar({
         <a href="./">Slopes cam</a>
       </div>
       {domesticResorts.map(renderResort)}
-      {renderGroup("__group_closed__", t("nav.closedResorts") || "Closed Resorts", closedResorts)}
-      {renderGroup("__group_nk__", t("nav.northKorea") || "North Korea", nkResorts)}
+      {renderGroup("__group_closed__", t("nav.closedResorts") || "Closed Resorts", closedResorts, "bi-shop")}
+      {renderGroup("__group_nk__", t("nav.northKorea") || "North Korea", nkResorts, "bi-geo-alt")}
       {overseasResorts.map(renderResort)}
     </nav>
   );
