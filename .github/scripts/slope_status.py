@@ -138,6 +138,8 @@ def parse_mona(html):
 # 알펜시아: the page embeds each slope's season date ranges and its own script compares them with today.
 def parse_alpensia(html, today):
     match = re.search(r"\$\.parseJSON\('(.*?)'\);", html, re.S)
+    if not match:
+        raise ValueError('alpensia status json not found')
     rows = json.loads(match.group(1).replace('\\\\', '\\'))
     slopes, hours = {}, {}
     for row in rows:
