@@ -848,7 +848,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   // Main-page weather cards open the resort page when available, falling back to its official homepage.
   function createWeatherCardWrapper(resort) {
-    const hasResortPage = (resort.links || resort.webcams || []).length > 0 || Boolean(resort.is_north_korea) || Boolean(resort.closed);
+    const hasResortPage = (resort.links || resort.webcams || []).length > 0 || Boolean(resort.is_north_korea) || Boolean(resort.closed) || Boolean(resort.coordinates?.length);
     if (hasResortPage) {
       const wrapper = document.createElement('a');
       wrapper.className = 'weather-info-wrapper weather-info-link';
@@ -1997,7 +1997,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         insertGroupedMenus();
       }
 
-      if (webcams.length === 0) {
+      if (webcams.length === 0 && !resort.coordinates?.length) {
         return;
       }
 
