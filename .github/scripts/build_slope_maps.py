@@ -10,6 +10,8 @@ and the output is committed. Next to this script, slope_maps/ holds what OSM lac
   traced.json    runs and lifts missing from OSM, and OSM ways to drop; "only" ignores the resort's OSM ways
   outlines.json  the real shape of each run, from trace_slope_outlines.py
   specs.json     official lift data (seats, speed, length, maker, ...) by lift id
+  surroundings.json  buildings, parking lots, roads and ponds, from fetch_surroundings.py
+  places.json    names of ski houses, hotels and summits
 
 Data: (c) OpenStreetMap contributors, ODbL. Elevation: AWS Terrain Tiles (Mapzen/Tilezen), SRTM in Korea.
 """
@@ -37,7 +39,8 @@ TILE = 256
 MAX_ZOOM = 13           # About 15 m a pixel in Korea; the source is ~30 m SRTM, so finer grids add nothing.
 MAX_GRID = 680          # Largest heightmap side.
 FOCUS_SHARE = 0.2       # Around the outermost run or lift, as a share of the resort's size and up to FOCUS_M:
-FOCUS_M = 220           # the 2D map and the detailed 3D texture.
+FOCUS_M = 220           # the 2D map and the detailed 3D texture. It grows by up to BASE_M for buildings and parking
+BASE_M = 150            # lots beside the runs.
 MARGIN_M = 2000         # Terrain shown around them in 3D, plus MARGIN_SHARE of the resort's size.
 MARGIN_SHARE = 0.3
 HEIGHT_STEP = 16        # Heights are rounded to 16/256 m, which halves the PNG size.
@@ -51,7 +54,8 @@ SKIP = {'hokkaido', 'chubu', 'kanto', 'tohoku', 'kansai'}
 CREDIT = '© OpenStreetMap contributors | SRTM, GMTED2010: U.S. Geological Survey'
 SNOW_CREDIT = 'Contains modified Copernicus Sentinel data'
 LANDSAT_CREDIT = 'Landsat: U.S. Geological Survey'
-Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs')
+BUILDING_CREDIT = 'Overture Maps Foundation, Shi et al. (CC BY 4.0)'
+Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs surroundings places')
 
 
 def mercator(lat, lon, zoom):
@@ -124,7 +128,8 @@ def load_sources():
         {r['id']: [(c['latitude'], c['longitude']) for c in r.get('coordinates') or []]
          for r in catalog if r['id'] not in SKIP and r.get('coordinates')},
         {r['id']: r['name'] for r in catalog}, read(ROOT / 'maps' / 'aliases.json'),
-        read(DATA / 'traced.json'), read(DATA / 'outlines.json'), read(DATA / 'specs.json'))
+        read(DATA / 'traced.json'), read(DATA / 'outlines.json'), read(DATA / 'specs.json'),
+        read(DATA / 'surroundings.json'), read(DATA / 'places.json'))
 
 
 def collect(resort_id, sources, osm_dir=None):
@@ -279,7 +284,14 @@ def build(resort_id, sources, cache, osm_dir=None):
             out['specs'] = specs[str(feature['id'])]
         return out
 
+    around = sources.surroundings.get(resort_id) or {}
     focus = padded(every, min(FOCUS_M, FOCUS_SHARE * extent), lat_mid)
+    limit = padded(every, min(FOCUS_M, FOCUS_SHARE * extent) + BASE_M, lat_mid)
+    base = [c for kind in ('buildings', 'parking') for item in around.get(kind, []) for c in item['points']
+            if limit[0] <= c[0] <= limit[2] and limit[1] <= c[1] <= limit[3]]
+    if base:
+        edge = padded(base, 15, lat_mid)
+        focus = (*map(min, focus[:2], edge[:2]), *map(max, focus[2:], edge[2:]))
     (x0, y0), (x1, y1) = mercator(focus[2], focus[1], zoom), mercator(focus[0], focus[3], zoom)
     runs.sort(key=lambda run: (run['area'] is False, run['id']))
     credit = [CREDIT]
@@ -287,6 +299,8 @@ def build(resort_id, sources, cache, osm_dir=None):
         credit.append(SNOW_CREDIT)
     if (sources.traced.get(resort_id) or {}).get('landsat'):
         credit.append(LANDSAT_CREDIT)
+    if around.get('buildings'):
+        credit.append(BUILDING_CREDIT)
     return image, {
         'id': resort_id, 'name': sources.names[resort_id], 'zoom': zoom, 'width': image.width, 'height': image.height,
         'origin': [left, top], 'bounds': [round(b, 6) for b in bounds],
@@ -295,6 +309,9 @@ def build(resort_id, sources, cache, osm_dir=None):
         'elevation': [round(low, 1), round(high, 1)],
         'runs': [clean(run) for run in runs],
         'lifts': [clean(lift) for lift in sorted(lifts, key=lambda lift: lift['id'])],
+        **{kind: [{**item, 'points': project(item['points'], 0.03)} for item in items] for kind, items in around.items()},
+        'places': [{**{key: value for key, value in place.items() if key != 'point'}, 'points': project([place['point']], 0)}
+                   for place in sources.places.get(resort_id, [])],
         'attribution': ' | '.join(credit),
     }
 

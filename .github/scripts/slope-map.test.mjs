@@ -67,6 +67,26 @@ test('runs with an outline draw and pick as areas, cropped to the focus', () => 
   assert.equal(nearestFeature(outlined, 44, 24, 2), null);
 });
 
+test('a trail shared by a run and its sub-run keeps the shorter name', () => {
+  const shared = { runs: [{ id: 1, name: '제우스3-1', points: [[0, 0], [1, 1]] }], lifts: [] };
+  const status = { slopes: [{ name: '제우스 Ⅲ', open: true }, { name: '제우스 Ⅲ-1', open: false }] };
+  const [match] = matchRuns(shared, status, { '제우스 Ⅲ': ['제우스3', '제우스3-1'] });
+  assert.equal(match.label, '제우스 Ⅲ');
+  assert.equal(match.open, true);
+});
+
+test('buildings, parking lots and places are drawn, and buildings can be left out for 3D', () => {
+  const square = [[10, 10], [20, 10], [20, 20], [10, 20], [10, 10]];
+  const around = {
+    width: 60, height: 60, metersPerPixel: 10, lifts: [], runs: [{ id: 1, name: 'A', points: [[40, 5], [40, 55]] }],
+    buildings: [{ points: square }], parking: [{ points: square.map(([x, y]) => [x, y + 30]) }], places: [{ name: '스키하우스', name_en: 'Ski House', points: [[15, 15]] }],
+  };
+  const svg = buildSvg(around, [null]);
+  assert.ok(svg.includes('#b98d62') && svg.includes('>스키하우스<') && svg.includes('>P<'));
+  assert.ok(buildSvg(around, [null], { language: 'en' }).includes('>Ski House<'));
+  assert.ok(!buildSvg(around, [null], { buildings: false }).includes('#b98d62'));
+});
+
 test('resolveDifficulty falls back to official Korean difficulty level when OSM lacks difficulty', () => {
   assert.equal(resolveDifficulty({ difficulty: 'advanced' }, { level: '초급' }), 'advanced');
   assert.equal(resolveDifficulty({}, { level: '초급' }), 'easy');

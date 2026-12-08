@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Collects the buildings, parking lots, roads and ponds around each resort's runs, for build_slope_maps.py.
+
+Buildings come from Overture Maps, which adds the East Asian Buildings dataset (Shi et al., CC BY 4.0) to
+OpenStreetMap; everything else comes from saved OSM extracts. Writes slope_maps/surroundings.json:
+{resort: {buildings: [{points, height?}], parking: [...], roads: [...], water: [...]}}. Names shown on the map are
+in slope_maps/places.json, written by hand. Run by hand, like the map builder:
+  uv run --with requests,pillow,shapely,duckdb .github/scripts/fetch_surroundings.py --osm DIR
+"""
+import argparse
+import json
+import math
+import pathlib
+import sys
+import xml.etree.ElementTree as ElementTree
+
+from shapely.geometry import LineString, Polygon, shape
+from shapely.ops import linemerge, unary_union
+
+import build_slope_maps as maps
+
+OVERTURE = 's3://overturemaps-us-west-2/release/{release}/theme=buildings/type=building/*'
+REACH_M = {'buildings': 320, 'parking': 320, 'roads': 450, 'water': 320}
+ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'living_street'}
+FLOOR_M = 3.3
+REBUILT = {'seoul'}               # An apartment complex covers the old runs today.
+
+
+class Plane:
+    """Metres east and north of a resort, so distances and areas are plain geometry."""
+    def __init__(self, lat, lon):
+        self.lat, self.lon, self.east = lat, lon, 111_320 * math.cos(math.radians(lat))
+
+    def forward(self, coords):
+        return [((lon - self.lon) * self.east, (lat - self.lat) * 111_320) for lat, lon in coords]
+
+    def back(self, coords):
+        return [[round(self.lat + y / 111_320, 6), round(self.lon + x / self.east, 6)] for x, y in coords]
+
+
+def overture_buildings(boxes, release):
+    import duckdb
+    database = duckdb.connect()
+    database.execute("install spatial; load spatial; install httpfs; load httpfs; set s3_region='us-west-2'")
+    inside = ' or '.join(f'(bbox.xmin < {e} and bbox.xmax > {w} and bbox.ymin < {n} and bbox.ymax > {s})' for s, w, n, e in boxes.values())
+    west, east = min(b[1] for b in boxes.values()), max(b[3] for b in boxes.values())
+    south, north = min(b[0] for b in boxes.values()), max(b[2] for b in boxes.values())
+    rows = database.execute(f"""
+        select st_asgeojson(geometry), coalesce(height, num_floors * {FLOOR_M}), sources[1].dataset = 'OpenStreetMap'
+        from read_parquet('{OVERTURE.format(release=release)}')
+        where bbox.xmin > {west - 0.1} and bbox.xmax < {east + 0.1} and bbox.ymin > {south - 0.1} and bbox.ymax < {north + 0.1} and ({inside})
+        order by id""").fetchall()
+    return [(shape(json.loads(geometry)), height, mapped) for geometry, height, mapped in rows]
+
+
+def osm_ways(path):
+    root = ElementTree.parse(path).getroot()
+    nodes = {node.get('id'): (float(node.get('lat')), float(node.get('lon'))) for node in root.iter('node')}
+    for way in root.iter('way'):
+        coords = [nodes[nd.get('ref')] for nd in way.iter('nd') if nd.get('ref') in nodes]
+        if len(coords) > 1:
+            yield {tag.get('k'): tag.get('v') for tag in way.iter('tag')}, coords
+
+
+def kind_of(tags, closed):
+    if closed and tags.get('amenity') == 'parking' and tags.get('parking') not in ('underground', 'street_side'):
+        return 'parking'
+    if closed and (tags.get('natural') == 'water' or tags.get('landuse') in ('reservoir', 'basin')):
+        return 'water'
+    if tags.get('highway') in ROADS and tags.get('service') not in ('parking_aisle', 'driveway') and tags.get('tunnel') != 'yes':
+        return 'roads'
+    return None
+
+
+def surroundings(runs, lifts, outlines, buildings, ways):
+    plane = Plane(*runs[0]['coords'][0])
+    lines = unary_union([LineString(plane.forward(feature['coords'])) for feature in runs + lifts])
+    rings = [ring for run in runs for ring in run.get('outline') or outlines.get(str(run['id'])) or ([run['coords']] if run['area'] else [])]
+    snow = unary_union([Polygon(plane.forward(ring)).buffer(0) for ring in rings if len(ring) > 3])
+    drawn = unary_union([Polygon(plane.forward(ring)).buffer(0) for run in runs for ring in run.get('outline') or []])
+    near = {kind: lines.buffer(reach) for kind, reach in REACH_M.items()}
+    result = {kind: [] for kind in REACH_M}
+
+    for geometry, height, mapped in buildings:
+        for part in getattr(geometry, 'geoms', [geometry]):
+            ring = Polygon(plane.forward([(lat, lon) for lon, lat in part.exterior.coords])).buffer(0)
+            if ring.area < 40 or not ring.intersects(near['buildings']):
+                continue
+            # Snow guns and netting on a run sometimes pass for a roof in the traced dataset, and OSM maps the in-runs
+            # of the ski jumps as buildings.
+            if ring.intersection(drawn if mapped else snow).area > 0.25 * ring.area:
+                continue
+            for piece in getattr(ring.simplify(0.8), 'geoms', [ring.simplify(0.8)]):
+                item = {'points': plane.back(piece.exterior.coords)}
+                if height:
+                    item['height'] = round(height)
+                result['buildings'].append(item)
+    roads = {True: [], False: []}
+    for tags, coords in ways:
+        kind = kind_of(tags, coords[0] == coords[-1] and len(coords) > 3)
+        if not kind:
+            continue
+        line = LineString(plane.forward(coords))
+        if kind == 'roads':
+            roads[tags['highway'] == 'service'].append(line)
+            continue
+        area = Polygon(line.coords).buffer(0)
+        # Some lots become a beginner slope in winter.
+        if area.intersects(near[kind]) and area.intersection(snow).area < 0.4 * area.area:
+            result[kind].append({'points': plane.back(line.simplify(1.5).coords)})
+    # Joined first, since OSM splits a road at every bridge and crossing; what stays short leads nowhere on the map.
+    for minor, lines in roads.items():
+        clipped = unary_union(lines).intersection(near['roads'])
+        merged = linemerge(clipped) if clipped.geom_type == 'MultiLineString' else clipped
+        for part in getattr(merged, 'geoms', [merged]):
+            if part.geom_type == 'LineString' and part.length > (60 if minor else 20):
+                result['roads'].append({'points': plane.back(part.simplify(1.5).coords), **({'minor': True} if minor else {})})
+    return {kind: items for kind, items in result.items() if items}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--osm', required=True, help='directory of saved OSM extracts, as for build_slope_maps.py')
+    parser.add_argument('--release', default='2026-11-18.0', help='Overture Maps release')
+    args = parser.parse_args()
+    sources = maps.load_sources()
+    features = {}
+    for resort_id in sources.resorts:
+        if resort_id not in REBUILT and (pathlib.Path(args.osm) / f'{resort_id}.xml').exists():
+            runs, lifts = maps.collect(resort_id, sources, args.osm)
+            if runs:
+                features[resort_id] = runs, lifts
+    boxes = {resort_id: maps.padded([c for feature in runs + lifts for c in feature['coords']], 500, runs[0]['coords'][0][0])
+             for resort_id, (runs, lifts) in features.items()}
+    buildings = overture_buildings(boxes, args.release)
+    result = {}
+    for resort_id, (runs, lifts) in features.items():
+        south, west, north, east = boxes[resort_id]
+        here = [item for item in buildings if west < item[0].centroid.x < east and south < item[0].centroid.y < north]
+        result[resort_id] = surroundings(runs, lifts, sources.outlines.get(resort_id) or {}, here,
+                                         osm_ways(pathlib.Path(args.osm) / f'{resort_id}.xml'))
+        print(resort_id, {kind: len(items) for kind, items in result[resort_id].items()}, file=sys.stderr)
+    (maps.DATA / 'surroundings.json').write_text(json.dumps(result, separators=(',', ':')) + '\n')
+
+
+if __name__ == '__main__':
+    main()

@@ -2855,6 +2855,16 @@ body.light-mode .location-name.clickable:hover {
   font-size: 11px;
 }
 
+.slope-map-labels .is-place {
+  color: #7a4a1c;
+  font-size: 11px;
+}
+
+.slope-map-labels .is-parking {
+  color: #1f5fbf;
+  font-size: 11px;
+}
+
 .slope-map-2d {
   position: relative;
   margin: 0 auto;
