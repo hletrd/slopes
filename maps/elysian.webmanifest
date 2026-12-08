@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=elysian",
+ "name": "엘리시안 강촌 슬로프 맵",
+ "short_name": "엘리시안",
+ "start_url": "/slope-map.html?resort=elysian",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "elysian-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "elysian-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

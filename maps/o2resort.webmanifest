@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=o2resort",
+ "name": "오투리조트 슬로프 맵",
+ "short_name": "오투",
+ "start_url": "/slope-map.html?resort=o2resort",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "o2resort-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "o2resort-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

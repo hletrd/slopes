@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=eaglevalley",
+ "name": "수안보 이글밸리 스키리조트 슬로프 맵",
+ "short_name": "이글밸리",
+ "start_url": "/slope-map.html?resort=eaglevalley",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "eaglevalley-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "eaglevalley-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

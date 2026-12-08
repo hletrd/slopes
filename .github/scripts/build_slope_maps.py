@@ -3,6 +3,7 @@
 
 For each Korean resort with ski runs in OSM, it writes
   maps/<id>.json  runs and lifts in heightmap pixel coordinates, plus the grid's scale and elevation range
+  maps/<id>.webmanifest  the home screen app of that resort's map, with the icon from slope_maps/icon.html
   maps/<id>.png   the Terrarium-encoded elevation crop under them (height = R*256 + G + B/256 - 32768 m)
 and maps/index.json listing the resorts that have a map. The page draws the runs as SVG and drapes that
 over the elevation mesh for the 3D view. OSM and the elevation model change rarely, so this runs by hand
@@ -10,6 +11,7 @@ and the output is committed. Next to this script, slope_maps/ holds what OSM lac
   traced.json    runs and lifts missing from OSM, and OSM ways to drop; "only" ignores the resort's OSM ways
   outlines.json  the real shape of each run, from trace_slope_outlines.py
   specs.json     official lift data (seats, speed, length, maker, ...) by lift id
+  english.json   the English names the resorts use, by run or lift id, where OSM has none or another
   surroundings.json  buildings, parking lots, roads and ponds, from fetch_surroundings.py
   places.json    names of ski houses, hotels and summits
 
@@ -49,13 +51,21 @@ LIFT_TYPES = {'cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', '
               'rope_tow', 'magic_carpet', 'zip_line'}
 LEVELS = {'초급': 'easy', '초중급': 'easy', '중급': 'intermediate', '상급': 'advanced', '최상급': 'expert'}
 DIFFICULTIES = {'novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme'}
+# Under a home screen icon, where long names are cut off.
+SHORT_NAMES = {
+    'seoul': '서울리조트', 'starhill': '스타힐', 'konjiam': '곤지암', 'bearstown': '베어스타운', 'pine': '양지파인', 'jisan': '지산',
+    'elysian': '엘리시안', 'vivaldi': '비발디파크', 'oakvalley': '오크밸리', 'wellihilli': '웰리힐리', 'phoenix': '휘닉스파크',
+    'eaglevalley': '이글밸리', 'alpensia': '알펜시아', 'mona': '용평', 'high1': '하이원', 'o2resort': '오투', 'alps': '알프스',
+    'muju': '무주', 'edenvalley': '에덴밸리', 'skijump': '스키점프', 'alpine': '정선알파인', 'masikryong': '마식령', 'yangdok': '양덕',
+    'begaebong': '베개봉', 'bukpotaesan': '북포태산', 'samjiyon': '삼지연', 'kanggye': '강계',
+}
 # Regions in links.json that hold several Japanese resorts have no single point to map.
 SKIP = {'hokkaido', 'chubu', 'kanto', 'tohoku', 'kansai'}
 CREDIT = '© OpenStreetMap contributors | SRTM, GMTED2010: U.S. Geological Survey'
 SNOW_CREDIT = 'Contains modified Copernicus Sentinel data'
 LANDSAT_CREDIT = 'Landsat: U.S. Geological Survey'
 BUILDING_CREDIT = 'Overture Maps Foundation, Shi et al. (CC BY 4.0)'
-Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs surroundings places')
+Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs surroundings places english')
 
 
 def mercator(lat, lon, zoom):
@@ -129,7 +139,7 @@ def load_sources():
          for r in catalog if r['id'] not in SKIP and r.get('coordinates')},
         {r['id']: r['name'] for r in catalog}, read(ROOT / 'maps' / 'aliases.json'),
         read(DATA / 'traced.json'), read(DATA / 'outlines.json'), read(DATA / 'specs.json'),
-        read(DATA / 'surroundings.json'), read(DATA / 'places.json'))
+        read(DATA / 'surroundings.json'), read(DATA / 'places.json'), read(DATA / 'english.json'))
 
 
 def collect(resort_id, sources, osm_dir=None):
@@ -271,12 +281,15 @@ def build(resort_id, sources, cache, osm_dir=None):
 
     outlines = sources.outlines.get(resort_id) or {}
     specs = sources.specs.get(resort_id) or {}
+    english = sources.english.get(resort_id) or {}
 
     def clean(feature):
         out = {'id': feature['id'], 'points': project(feature['coords'], 0.12)}
         for key in ('name', 'name_en', 'ref', 'difficulty', 'type', 'area', 'official'):
             if feature.get(key):
                 out[key] = feature[key]
+        if str(feature['id']) in english:
+            out['name_en'] = english[str(feature['id'])]
         rings = feature.get('outline') or outlines.get(str(feature['id']))
         if rings:
             out['outline'] = [project(ring, 0) for ring in rings]
@@ -314,6 +327,14 @@ def build(resort_id, sources, cache, osm_dir=None):
                    for place in sources.places.get(resort_id, [])],
         'attribution': ' | '.join(credit),
     }
+
+
+def manifest(resort_id, name):
+    icon = {'src': f'{resort_id}-icon.png', 'sizes': '512x512', 'type': 'image/png'}
+    start = f'/slope-map.html?resort={resort_id}'
+    return {'id': start, 'name': f'{name} 슬로프 맵', 'short_name': SHORT_NAMES.get(resort_id, name), 'start_url': start,
+            'scope': '/slope-map.html', 'display': 'standalone', 'background_color': '#1b2230', 'theme_color': '#1b2230', 'lang': 'ko-KR',
+            'icons': [{**icon, 'purpose': 'any'}, {**icon, 'purpose': 'maskable'}]}
 
 
 def main():
@@ -356,6 +377,9 @@ def main():
         index[resort_id] = {'runs': len(data['runs']), 'lifts': len(data['lifts'])}
         print(f'{resort_id}: {len(data["runs"])} runs, {len(data["lifts"])} lifts, {data["width"]}x{data["height"]} at z{data["zoom"]}',
               file=sys.stderr)
+    for resort_id, entry in index.items():
+        entry['short'] = SHORT_NAMES.get(resort_id, sources.names[resort_id])
+        (out / f'{resort_id}.webmanifest').write_text(json.dumps(manifest(resort_id, sources.names[resort_id]), ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     index_path.write_text(json.dumps(dict(sorted(index.items())), ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 
 

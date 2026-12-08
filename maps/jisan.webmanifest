@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=jisan",
+ "name": "지산 포레스트 리조트 슬로프 맵",
+ "short_name": "지산",
+ "start_url": "/slope-map.html?resort=jisan",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "jisan-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "jisan-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

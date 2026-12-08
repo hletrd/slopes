@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=phoenix",
+ "name": "휘닉스 파크 슬로프 맵",
+ "short_name": "휘닉스파크",
+ "start_url": "/slope-map.html?resort=phoenix",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "phoenix-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "phoenix-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

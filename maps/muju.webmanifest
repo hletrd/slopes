@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=muju",
+ "name": "무주 덕유산 리조트 슬로프 맵",
+ "short_name": "무주",
+ "start_url": "/slope-map.html?resort=muju",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "muju-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "muju-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

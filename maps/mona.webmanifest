@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=mona",
+ "name": "모나 용평 슬로프 맵",
+ "short_name": "용평",
+ "start_url": "/slope-map.html?resort=mona",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "mona-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "mona-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

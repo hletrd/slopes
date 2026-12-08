@@ -2,9 +2,9 @@
   "alpensia": [
     {"name": "알펜시아 평창 호텔", "name_en": "Alpensia Pyeongchang Hotel", "point": [37.65704, 128.67367]},
     {"name": "인터컨티넨탈 호텔", "name_en": "InterContinental Hotel", "point": [37.6581, 128.6697]},
-    {"name": "홀리데이인 스위트", "name_en": "Holiday Inn Suites", "point": [37.6579, 128.67205]},
+    {"name": "홀리데이인 스위트", "name_en": "Holiday Inn & Suites", "point": [37.6579, 128.67205]},
     {"name": "뮤직텐트", "name_en": "Music Tent", "point": [37.65725, 128.6763]},
-    {"name": "오션700", "name_en": "Ocean 700", "point": [37.65718, 128.6775]},
+    {"name": "오션700", "name_en": "Ocean700", "point": [37.65718, 128.6775]},
     {"name": "정상", "name_en": "Summit", "point": [37.65, 128.6733]}
   ],
   "alpine": [
@@ -46,12 +46,12 @@
     {"name": "스키하우스", "name_en": "Ski House", "point": [37.3369, 127.2933]},
     {"name": "웨스트 빌리지", "name_en": "West Village", "point": [37.33812, 127.2935]},
     {"name": "이스트 빌리지", "name_en": "East Village", "point": [37.33807, 127.29466]},
-    {"name": "화담숲", "name_en": "Hwadam Botanical Garden", "point": [37.34146, 127.28936]},
-    {"name": "정상 휴게소", "name_en": "Summit Cafeteria", "point": [37.32949, 127.28082]}
+    {"name": "화담숲", "name_en": "Hwadam Botanic Garden", "point": [37.34146, 127.28936]},
+    {"name": "정상 휴게소", "name_en": "Summit Rest Area", "point": [37.32949, 127.28082]}
   ],
   "masikryong": [
     {"name": "마식령호텔", "name_en": "Masikryong Hotel", "point": [39.06275, 127.25145]},
-    {"name": "대화봉", "name_en": "Taehwabong", "point": [39.04478, 127.23609]}
+    {"name": "대화봉", "name_en": "Taehwa Peak", "point": [39.04478, 127.23609]}
   ],
   "mona": [
     {"name": "드래곤프라자", "name_en": "Dragon Plaza", "point": [37.64449, 128.6793]},
@@ -67,7 +67,7 @@
     {"name": "설천하우스", "name_en": "Seolcheon House", "point": [35.8889, 127.7451]},
     {"name": "호텔티롤", "name_en": "Hotel Tirol", "point": [35.89078, 127.73859]},
     {"name": "가족호텔", "name_en": "Family Hotel", "point": [35.89264, 127.7339]},
-    {"name": "스키점프대", "name_en": "Ski Jump", "point": [35.88336, 127.74009]},
+    {"name": "스키점프대", "name_en": "Ski Jumping Hill", "point": [35.88336, 127.74009]},
     {"name": "설천봉", "name_en": "Seolcheonbong", "point": [35.86558, 127.74351]},
     {"name": "하이디하우스", "name_en": "Heidi House", "point": [35.88215, 127.73062]},
     {"name": "돌체하우스", "name_en": "Dolce House", "point": [35.87525, 127.75332]}
@@ -77,8 +77,8 @@
     {"name": "유스호스텔", "name_en": "Youth Hostel", "point": [37.1786, 128.9466]},
     {"name": "타워콘도", "name_en": "Tower Condo", "point": [37.1707, 128.9466]},
     {"name": "빌라콘도", "name_en": "Villa Condo", "point": [37.1704, 128.9496]},
-    {"name": "버금마루", "name_en": "Beogeummaru", "point": [37.1713, 128.9389]},
-    {"name": "으뜸마루", "name_en": "Eutteummaru", "point": [37.16799, 128.92758]}
+    {"name": "버금마루", "name_en": "Beogeum Maru", "point": [37.1713, 128.9389]},
+    {"name": "으뜸마루", "name_en": "Eutteum Maru", "point": [37.16799, 128.92758]}
   ],
   "oakvalley": [
     {"name": "힐스빌리지", "name_en": "Hills Village", "point": [37.408, 127.8077]}
@@ -91,7 +91,7 @@
     {"name": "블루동", "name_en": "Blue Condo", "point": [37.58126, 128.32742]},
     {"name": "그린동", "name_en": "Green Condo", "point": [37.58053, 128.32791]},
     {"name": "오렌지동", "name_en": "Orange Condo", "point": [37.57998, 128.32874]},
-    {"name": "몽블랑", "name_en": "Mont Blanc", "point": [37.5741, 128.3103]},
+    {"name": "몽블랑", "name_en": "Montblanc", "point": [37.5741, 128.3103]},
     {"name": "불새마루", "name_en": "Bulsaemaru", "point": [37.57395, 128.32235]}
   ],
   "samjiyon": [
@@ -105,21 +105,21 @@
     {"name": "크로스컨트리 센터", "name_en": "Cross-Country Centre", "point": [37.6642, 128.68533]}
   ],
   "starhill": [
-    {"name": "스키하우스", "name_en": "Ski Lodge", "point": [37.6629, 127.2698]}
+    {"name": "스키하우스", "name_en": "Ski House", "point": [37.6629, 127.2698]}
   ],
   "vivaldi": [
     {"name": "스키월드", "name_en": "Ski World", "point": [37.64529, 127.68209]},
     {"name": "소노벨 A동", "name_en": "Sono Belle A", "point": [37.64444, 127.67961]},
     {"name": "소노벨 B동", "name_en": "Sono Belle B", "point": [37.64549, 127.68018]},
     {"name": "소노벨 C동", "name_en": "Sono Belle C", "point": [37.64652, 127.68134]},
-    {"name": "정상 휴게소", "name_en": "Sky Lounge", "point": [37.6375, 127.69]}
+    {"name": "정상 휴게소", "name_en": "Summit Rest Area", "point": [37.6375, 127.69]}
   ],
   "wellihilli": [
     {"name": "본관", "name_en": "Main Condo", "point": [37.49098, 128.24982]},
     {"name": "곤돌라 탑승장", "name_en": "Gondola Station", "point": [37.49078, 128.24913]},
     {"name": "유스호스텔", "name_en": "Youth Hostel", "point": [37.49123, 128.24822]},
     {"name": "워터플래닛", "name_en": "Water Planet", "point": [37.49213, 128.25295]},
-    {"name": "술이봉", "name_en": "Sulibong", "point": [37.47961, 128.24317]}
+    {"name": "술이봉", "name_en": "Suribong", "point": [37.47961, 128.24317]}
   ],
   "yangdok": [
     {"name": "양덕온천", "name_en": "Yangdok Hot Springs", "point": [39.19769, 126.83213]},

@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=high1",
+ "name": "하이원 리조트 슬로프 맵",
+ "short_name": "하이원",
+ "start_url": "/slope-map.html?resort=high1",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "high1-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "high1-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

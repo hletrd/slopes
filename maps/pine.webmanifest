@@ -1,0 +1,25 @@
+{
+ "id": "/slope-map.html?resort=pine",
+ "name": "양지파인리조트 슬로프 맵",
+ "short_name": "양지파인",
+ "start_url": "/slope-map.html?resort=pine",
+ "scope": "/slope-map.html",
+ "display": "standalone",
+ "background_color": "#1b2230",
+ "theme_color": "#1b2230",
+ "lang": "ko-KR",
+ "icons": [
+  {
+   "src": "pine-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "pine-icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
