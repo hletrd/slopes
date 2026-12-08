@@ -11,6 +11,7 @@ const ORBIT_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/contr
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EXAGGERATION = 1.25;
 const LIFT_CLEARANCE = 12;
+const PARKING_LABEL_M2 = 1500;
 // Texture side in pixels; phones get less to stay within GPU memory.
 const TEXTURE_MAX = () => (matchMedia('(max-width: 768px)').matches ? 2048 : 4096);
 
@@ -130,7 +131,8 @@ function matchFeatures(features, officialItems, aliases = {}) {
       return {
         ...exact[0],
         name: exact.map(item => item.name).join(' / '),
-        label: prefix.length >= 2 ? prefix : '',
+        // "제우스 Ⅲ" and "제우스 Ⅲ-1" share a trail: the shorter name covers both.
+        label: exact.find(({ name }) => exact.every(item => item.name.startsWith(name)))?.name || (prefix.length >= 2 ? prefix : ''),
         open: exact.some(item => item.open),
         grooming: exact.some(item => item.grooming),
         sessions,
@@ -322,8 +324,8 @@ function liftLabel(lift, language, match) {
   return match?.name || lift.name || lift.name_en || '';
 }
 
-// Labels in order of importance: one per run name on its longest run, then the lifts. `spots` lists the places to
-// try, best first, and `weight` is the feature's length in pixels.
+// Labels in order of importance: one per run name on its longest run, then the lifts, the ski houses and summits, and
+// the larger parking lots. `spots` lists the places to try, best first, and `weight` is the feature's length in pixels.
 function mapLabels(meta, matches, liftMatches, language, osmNames) {
   const longest = new Map();
   meta.runs.forEach((run, i) => {
@@ -339,8 +341,13 @@ function mapLabels(meta, matches, liftMatches, language, osmNames) {
     spots: [0.5, 0.3, 0.7, 0.9, 0.1].map(t => pointAlong(lift.points, t)), closed: Boolean(liftMatches[i] && !liftMatches[i].open),
   })).filter(({ label }) => label);
   const byWeight = (x, y) => y.weight - x.weight;
-  return [...[...longest.values()].sort(byWeight), ...lifts.sort(byWeight)];
+  const places = (meta.places || []).map(place => ({ kind: 'place', label: (language === 'en' && place.name_en) || place.name, spots: place.points }));
+  const parking = (meta.parking || []).filter(({ points }) => polygonArea(points) * meta.metersPerPixel ** 2 > PARKING_LABEL_M2)
+    .map(({ points }) => ({ kind: 'parking', label: 'P', spots: [polygonCentroid(points)] }));
+  return [...[...longest.values()].sort(byWeight), ...lifts.sort(byWeight), ...places, ...parking];
 }
+
+const LABEL_COLORS = { lift: '#5b3a8c', place: '#7a4a1c', parking: '#1f5fbf' };
 
 const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
@@ -348,12 +355,18 @@ const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b
 // `size` sets the intrinsic pixel size, so the SVG rasterizes sharply when drawn into a large texture.
 // Widths are in metres (divided by the grid's metres per pixel), so every zoom level draws runs alike.
 // Open runs are bold; closed runs keep their difficulty colour but fade and dash.
-export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [] } = {}) {
+// The 3D view leaves out the buildings, since they stand on the terrain there.
+export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [], buildings = true } = {}) {
   const scale = drawingScale(meta);
   const m = metres => metres * scale / meta.metersPerPixel;
   const [left, top, right, bottom] = meta.focus || [0, 0, meta.width, meta.height];
   const [width, height] = size || [right - left, bottom - top];
   const parts = [`<svg xmlns="${SVG_NS}" viewBox="${left} ${top} ${right - left} ${bottom - top}" width="${width}" height="${height}">`];
+  for (const { points } of meta.water || []) parts.push(`<path d="${pathData(points, true)}" fill="#8fc1e3"/>`);
+  for (const { points } of meta.parking || []) parts.push(`<path d="${pathData(points, true)}" fill="#aab4c4" stroke="#7d8aa0" stroke-width="${m(2)}"/>`);
+  for (const [colour, extra] of [['#8d949e', 4], ['#f7f7f5', 0]]) {
+    for (const { points, minor } of meta.roads || []) parts.push(`<path d="${pathData(points)}" fill="none" stroke="${colour}" stroke-width="${m((minor ? 5 : 8) + extra)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  }
   const runs = meta.runs.map((run, i) => {
     const difficulty = resolveDifficulty(run, matches[i]);
     return { run, rings: runRings(run), color: difficulty ? DIFFICULTY_COLORS[difficulty] : UNKNOWN_COLOR, state: matches[i] ? (matches[i].open ? 'open' : 'closed') : 'unknown' };
@@ -374,6 +387,9 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
     parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${state === 'closed' ? 0.5 : 0.9}" stroke-width="${m(strokeWidth + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
     parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${state === 'closed' ? 0.55 : 1}" stroke-width="${m(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"${state === 'closed' ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
   }
+  if (buildings) {
+    for (const { points } of meta.buildings || []) parts.push(`<path d="${pathData(points, true)}" fill="#b98d62" stroke="#75522f" stroke-width="${m(2)}" stroke-linejoin="round"/>`);
+  }
   meta.lifts.forEach((lift, i) => {
     const closed = liftMatches[i] && !liftMatches[i].open;
     const opacity = closed ? '0.45' : '1';
@@ -389,15 +405,15 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
     const runFont = Math.min(65, extent / 50) / meta.metersPerPixel;
     const placed = [];
     for (const { kind, label, spots, closed } of mapLabels(meta, matches, liftMatches, language, osmNames)) {
-      const font = kind === 'lift' ? runFont * 0.8 : runFont;
+      const font = kind === 'run' ? runFont : runFont * 0.8;
       const half = [...label].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.62), 0) * font / 2;
-      const spot = spots.map(([x, y]) => [Math.min(Math.max(x, left + half), right - half), y])
+      const spot = spots.filter(([x, y]) => x > left && x < right && y > top && y < bottom).map(([x, y]) => [Math.min(Math.max(x, left + half), right - half), y])
         .find(([x, y]) => !placed.some(box => overlaps([x - half, y - font * 0.6, x + half, y + font * 0.6], box)));
       if (!spot) continue;
       const [x, y] = spot;
       placed.push([x - half, y - font * 0.6, x + half, y + font * 0.6]);
       const escaped = label.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-      const fill = kind === 'lift' ? '#5b3a8c' : closed ? '#4b535e' : '#111';
+      const fill = LABEL_COLORS[kind] || (closed ? '#4b535e' : '#111');
       parts.push(`<text x="${x.toFixed(2)}" y="${(y + font * 0.35).toFixed(2)}" font-size="${font.toFixed(2)}" font-weight="700" text-anchor="middle" fill="${fill}" stroke="#fff" stroke-width="${(font * 0.24).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" font-family="Pretendard Variable, Pretendard, Apple SD Gothic Neo, Noto Sans KR, sans-serif">${escaped}</text>`);
     }
   }
@@ -701,7 +717,7 @@ export async function mountSlopeMap(container, options) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round((width - 1) * scale);
     canvas.height = Math.round((height - 1) * scale);
-    const overlay = await svgImage(buildSvg(meta, matches, { language, labels: false, size: [Math.round(width * scale), Math.round(height * scale)], osmNames, liftMatches }));
+    const overlay = await svgImage(buildSvg(meta, matches, { language, labels: false, buildings: false, size: [Math.round(width * scale), Math.round(height * scale)], osmNames, liftMatches }));
     canvas.getContext('2d').drawImage(overlay, -0.5 * scale, -0.5 * scale, width * scale, height * scale);
     return canvas;
   }
@@ -882,6 +898,22 @@ export async function mountSlopeMap(container, options) {
       }
       scene.add(lifts);
 
+      // Each building is its footprint, raised from the lowest ground under it to a flat roof.
+      const buildings = new THREE.Group();
+      const buildingMaterials = [new THREE.MeshLambertMaterial({ color: '#d3a878' }), new THREE.MeshLambertMaterial({ color: '#f1e6d6' })];
+      for (const { points, height } of meta.buildings || []) {
+        const corners = points.map(([x, y]) => toWorld(x, y));
+        const ground = corners.map(({ y }) => y);
+        const bottom = Math.min(...ground);
+        const middle = ground.reduce((sum, y) => sum + y, 0) / ground.length;
+        const metres = height || (polygonArea(points) * mpp ** 2 > 250 ? 14 : 7);
+        const shape = new THREE.Shape(corners.map(({ x, z }) => new THREE.Vector2(x, -z)));
+        const body = new THREE.ExtrudeGeometry(shape, { depth: Math.max(middle - bottom + metres * EXAGGERATION, Math.max(...ground) - bottom + 3), bevelEnabled: false });
+        body.rotateX(-Math.PI / 2).translate(0, bottom, 0);
+        buildings.add(new THREE.Mesh(body, buildingMaterials));
+      }
+      scene.add(buildings);
+
       const highlightMaterial = new THREE.LineBasicMaterial({ color: '#ffd43b' });
       let highlightLine = null;
 
@@ -917,7 +949,7 @@ export async function mountSlopeMap(container, options) {
           const node = document.createElement('span');
           node.className = `is-${kind}${closed ? ' is-closed' : ''}`;
           node.textContent = label;
-          return { node, spots: spots.map(([x, y]) => toWorld(x, y, (kind === 'lift' ? LIFT_CLEARANCE : 4) * scale)) };
+          return { node, spots: spots.map(([x, y]) => toWorld(x, y, kind === 'place' ? 20 : (kind === 'lift' ? LIFT_CLEARANCE : 4) * scale)) };
         });
         labelLayer.replaceChildren(...labels.map(({ node }) => node));
         for (const label of labels) label.size = [label.node.offsetWidth, label.node.offsetHeight];
@@ -1116,6 +1148,8 @@ export async function mountSlopeMap(container, options) {
           overlayMaterial.dispose();
           lifts.children.forEach(line => line.geometry.dispose());
           cableMaterial.dispose();
+          buildings.children.forEach(({ geometry: body }) => body.dispose());
+          buildingMaterials.forEach(item => item.dispose());
           renderer.dispose();
           renderer.forceContextLoss();
           renderer.domElement.remove();
