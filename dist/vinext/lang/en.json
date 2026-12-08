@@ -36,7 +36,9 @@
     "externalLink": "External Link",
     "originalLink": "Original Link",
     "submit": "Submit",
-    "submitting": "Submitting..."
+    "submitting": "Submitting...",
+    "savePhoto": "Save to Photos",
+    "close": "Close"
   },
   "camera": {
     "select": "Select Camera",
@@ -47,6 +49,7 @@
     "offlineBadge": "Offline"
   },
   "bookmarks": {
+    "resorts": "Bookmarked resorts",
     "title": "Bookmarked Videos",
     "empty": "No bookmarked videos. Click the bookmark button on the top right of a video to add it.",
     "browserOnly": "Bookmarks are saved only in this browser."
@@ -148,7 +151,9 @@
   },
   "messages": {
     "captureSuccess": "Capture complete!",
-    "captureOnlyWhilePlaying": "You can only capture while the video is playing."
+    "captureOnlyWhilePlaying": "You can only capture while the video is playing.",
+    "captureHint": "Press and hold the picture to save it.",
+    "captureThumbnail": "Saved the YouTube thumbnail, which can be a few minutes old."
   },
   "slopeStatus": {
     "slopesOpen": "/{total} slopes open",
@@ -186,6 +191,11 @@
     "unnamedLift": "Lift",
     "fullscreen": "Full screen",
     "resetView": "Reset view",
+    "locate": "My location",
+    "locationAway": "You are not near this resort.",
+    "locationDenied": "Allow location access to see where you are.",
+    "locationFailed": "Could not find your location.",
+    "bookmark": "Bookmark resort",
     "standalone": "Open the map alone (can be added to the home screen)",
     "length": "Length",
     "elevation": "Elevation",
@@ -243,7 +253,7 @@
     "플라워 휴게소": "Flower Rest Area",
     "뉴브라보 정상": "New Bravo Summit",
     "불새마루": "Phoenix Ridge",
-    "몽블랑 정상": "Mont Blanc Summit",
+    "몽블랑 정상": "Montblanc Summit",
     "스패로우 상단": "Sparrow Upper",
     "알파 상단": "Alpha Upper",
     "레인보우 베이스": "Rainbow Base",
@@ -289,7 +299,7 @@
       "name": "Konjiam Resort",
       "webcams": {
         "0": "Summit Rest Area",
-        "1": "Upper Slopes (ThinQ, Gram)",
+        "1": "Upper Slopes (ThinQ, gram)",
         "2": "Mid Slopes (WHY NOT? Upper)",
         "3": "Beginner/Intermediate Base (Whisen)",
         "4": "Intermediate/Advanced Base (WHY NOT?, CNP)"
@@ -376,7 +386,7 @@
         "3": "Base",
         "4": "Penguin",
         "5": "Snow Village",
-        "6": "Mont Blanc Summit"
+        "6": "Montblanc Summit"
       }
     },
     "eaglevalley": {
@@ -432,8 +442,8 @@
       "webcams": {
         "0": "Glory 2 / Ski Plaza",
         "1": "Dream 1 (Orange)",
-        "2": "Bugeummaru (Happy)",
-        "3": "Euttummaru (Head)",
+        "2": "Beogeum Maru (Happy)",
+        "3": "Eutteum Maru (Head)",
         "4": "Glory 1 (Tower Condo)",
         "5": "Happy / Passion 2",
         "6": "Dream 2",
@@ -479,10 +489,10 @@
       "name": "Yangdok Hot Spring Resort"
     },
     "begaebong": {
-      "name": "Begaebong Ski Resort"
+      "name": "Pegaebong Ski Resort"
     },
     "bukpotaesan": {
-      "name": "Bukpotaesan Ski Resort"
+      "name": "Pukphothae Ski Resort"
     },
     "samjiyon": {
       "name": "Samjiyon Ski Resort"

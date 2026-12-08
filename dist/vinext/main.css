@@ -278,6 +278,48 @@ body.light-mode .toggle-menu {
   font-weight: 550;
 }
 
+.save-image-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  background-color: rgba(0, 0, 0, 0.9);
+  color: #fff;
+}
+
+.save-image-sheet img {
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 6px;
+}
+
+.save-image-sheet p {
+  margin: 0;
+}
+
+.save-image-sheet div {
+  display: flex;
+  gap: 10px;
+}
+
+.save-image-sheet button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 6px;
+  background-color: #0069d9;
+  color: #fff;
+  font-weight: 650;
+}
+
+.save-image-sheet button:last-child {
+  background-color: #444;
+}
+
 .capture-button:hover {
   background-color: rgba(0, 0, 0, 0.8);
   font-weight: 600;
@@ -347,7 +389,7 @@ body.light-mode .toggle-menu {
 }
 
 .bookmark-button-youtube {
-  top: 8px;
+  top: 44px;
   right: 8px;
 }
 
@@ -819,7 +861,7 @@ body.light-mode .mobile-title a {
   right: 0;
   background-color: #222;
   color: white;
-  padding: 20px;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
   z-index: 1000;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.3);
   padding-top: 20px;
@@ -2865,6 +2907,43 @@ body.light-mode .location-name.clickable:hover {
   font-size: 11px;
 }
 
+.slope-map-location {
+  position: absolute;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background-color: #1a73e8;
+  box-shadow: 0 0 0 6px rgba(26, 115, 232, 0.3), 0 1px 4px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.slope-map-notice {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  border-radius: 6px;
+  background-color: rgba(17, 24, 39, 0.92);
+  color: #fff;
+  font-size: 0.9rem;
+  transform: translateX(-50%);
+}
+
+.slope-map-bookmark {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 1.1rem;
+}
+
 .slope-map-2d {
   position: relative;
   margin: 0 auto;
@@ -3117,6 +3196,36 @@ body.light-mode .slope-map-mount:fullscreen {
 }
 
 /* Stand-alone slope map page (slope-map.html) */
+.resort-bookmarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.resort-bookmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 12px;
+  background-color: #2a2a2a;
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.resort-bookmark img {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+}
+
+body.light-mode .resort-bookmark {
+  background-color: #eef2f8;
+  color: #0f172a;
+}
+
 .slope-map-app {
   display: flex;
   flex-direction: column;
@@ -3185,8 +3294,17 @@ body.light-mode .slope-map-mount:fullscreen {
   aspect-ratio: auto !important;
 }
 
+/* Nothing in the footer is tapped, so it may sit beside the home indicator, clear of the rounded screen corners. */
 .slope-map-app .slope-map-footer {
-  bottom: calc(8px + env(safe-area-inset-bottom));
+  right: max(8px, env(safe-area-inset-bottom) * 0.8, env(safe-area-inset-right));
+  left: max(8px, env(safe-area-inset-bottom) * 0.8, env(safe-area-inset-left));
+}
+
+/* iOS home screen apps can report a 100dvh shorter than the screen. */
+@media (display-mode: standalone) {
+  .slope-map-app {
+    height: 100vh;
+  }
 }
 
 body.light-mode.slope-map-app {
