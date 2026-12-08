@@ -48,7 +48,7 @@ const filesToCopy = {
   json: ['manifest.json', 'manifest-slope-map.json'],
   resources: ['preview.png', 'favicon.ico'],
   xml: ['sitemap.xml', 'robots.txt'],
-  modules: ['stream-routing.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-map-text.mjs', 'slope-map-app.mjs', 'slope-status.mjs']
+  modules: ['stream-routing.mjs', 'save-image.mjs', 'resort-bookmarks.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-map-text.mjs', 'slope-map-app.mjs', 'slope-status.mjs']
 };
 
 const screenshots = [
@@ -254,7 +254,7 @@ async function copyMaps() {
   for (const file of fs.readdirSync(sourceDir)) {
     const sourcePath = path.join(sourceDir, file);
     if (fs.statSync(sourcePath).isDirectory()) continue;
-    if (file.endsWith('.json')) await minifyJsonFile(sourcePath, path.join(destDir, file));
+    if (/\.(json|webmanifest)$/.test(file)) await minifyJsonFile(sourcePath, path.join(destDir, file));
     else if (file.endsWith('.png')) await copyFile(sourcePath, path.join(destDir, file));
   }
 }

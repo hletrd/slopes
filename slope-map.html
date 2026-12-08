@@ -9,11 +9,21 @@
   <meta name="application-name" content="슬로프 맵">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- An opaque status bar: under a translucent one, iOS blurs the top of the page and leaves a gap at the bottom. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="슬로프 맵">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/slope-map-192x192.png">
-  <link rel="apple-touch-icon" href="icons/slope-map-180x180.png">
-  <link rel="manifest" href="manifest-slope-map.json">
+  <script>
+    // Each resort installs as its own home screen app, with its own name, icon and start page. The links are written
+    // while the page parses, since browsers read them before the modules run.
+    (function () {
+      var id = new URLSearchParams(location.search).get('resort');
+      try { id = id || localStorage.getItem('slopeMapResort'); } catch (_) { /* Storage can be unavailable. */ }
+      var own = /^[a-z0-9]+$/.test(id || '');
+      document.write('<link rel="manifest" href="' + (own ? 'maps/' + id + '.webmanifest' : 'manifest-slope-map.json') + '">'
+        + '<link rel="apple-touch-icon" href="' + (own ? 'maps/' + id + '-icon.png' : 'icons/slope-map-180x180.png') + '">');
+    })();
+  </script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">

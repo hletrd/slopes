@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { ResortSlopeStatus } from "@/lib/types";
+import { useResortBookmarks } from "@/hooks/useResortBookmarks";
 
 // Mirrors renderSlopeMapCard in main.js and reuses the site's own viewer (/slope-map.mjs) and data (/maps/).
 interface MapView {
@@ -26,8 +27,10 @@ function loadIndex(): Promise<MapIndex> {
   return indexPromise;
 }
 
-export function SlopeMap({ resortId, status, darkMode }: { resortId: string; status?: ResortSlopeStatus; darkMode: boolean }) {
+export function SlopeMap({ resortId, resortName, status, darkMode }: { resortId: string; resortName: string; status?: ResortSlopeStatus; darkMode: boolean }) {
   const { t, language } = useI18n();
+  const { bookmarks, toggle } = useResortBookmarks();
+  const bookmarked = bookmarks.includes(resortId);
   const [maps, setMaps] = useState<MapIndex | null>(null);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -56,6 +59,7 @@ export function SlopeMap({ resortId, status, darkMode }: { resortId: string; sta
     import(/* @vite-ignore */ viewer)
       .then(({ mountSlopeMap }) => mountSlopeMap(mount, {
         id: resortId,
+        title: resortName,
         status: latest.current.status,
         aliases: maps?.aliases[resortId] ?? {},
         language,
@@ -68,6 +72,9 @@ export function SlopeMap({ resortId, status, darkMode }: { resortId: string; sta
           expert: t("slopeMap.expert"), open: t("slopeMap.open"), grooming: t("slopeMap.grooming"),
           closed: t("slopeMap.closed"), unnamed: t("slopeMap.unnamed"), unnamedLift: t("slopeMap.unnamedLift"),
           fullscreen: t("slopeMap.fullscreen"), resetView: t("slopeMap.resetView"), standalone: t("slopeMap.standalone"),
+          locate: t("slopeMap.locate"), locationAway: t("slopeMap.locationAway"), locationDenied: t("slopeMap.locationDenied"),
+          locationFailed: t("slopeMap.locationFailed"), bookmark: t("slopeMap.bookmark"), capture: t("buttons.capture"),
+          captureHint: t("messages.captureHint"), captureError: t("errors.captureError"), savePhoto: t("buttons.savePhoto"), close: t("buttons.close"),
           length: t("slopeMap.length"), drop: t("slopeMap.drop"), elevation: t("slopeMap.elevation"), grade: t("slopeMap.grade"),
           maxGrade: t("slopeMap.maxGrade"), width: t("slopeMap.width"), seats: t("slopeMap.seats"), seatsValue: t("slopeMap.seatsValue"),
           speed: t("slopeMap.speed"), capacity: t("slopeMap.capacity"), capacityValue: t("slopeMap.capacityValue"),
@@ -123,6 +130,19 @@ export function SlopeMap({ resortId, status, darkMode }: { resortId: string; sta
       <summary className="slope-map-summary">
         <span className="slope-map-title">{t("slopeMap.title")}</span>
         <span className="slope-status-meta">{t("slopeMap.subtitle")}</span>
+        <button
+          type="button"
+          className="slope-map-bookmark"
+          title={t("slopeMap.bookmark")}
+          aria-label={t("slopeMap.bookmark")}
+          aria-pressed={bookmarked}
+          onClick={(event) => {
+            event.preventDefault(); // The button sits in the card's summary, which would open the card.
+            toggle(resortId);
+          }}
+        >
+          <i className={`bi bi-bookmark${bookmarked ? "-fill" : ""}`} aria-hidden="true" />
+        </button>
       </summary>
       <div className="slope-map">
         {open && (failed || loading) && <div className="slope-map-message">{failed ? t("slopeMap.failed") : t("slopeMap.loading")}</div>}

@@ -38,43 +38,9 @@ export function getYoutubeId(url: string): string | null {
   return null;
 }
 
-export function downloadImage(dataURL: string, filename: string): void {
-  const isMobile =
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-      navigator.userAgent
-    );
-
-  if (isMobile && navigator.share) {
-    fetch(dataURL)
-      .then((res) => res.blob())
-      .then((blob) => {
-        const file = new File([blob], filename, { type: "image/jpeg" });
-        navigator
-          .share({ files: [file] })
-          .catch(() => {
-            // fallback to anchor download if share fails
-            triggerAnchorDownload(dataURL, filename);
-          });
-      })
-      .catch(() => {
-        triggerAnchorDownload(dataURL, filename);
-      });
-  } else {
-    triggerAnchorDownload(dataURL, filename);
-  }
-}
-
-function triggerAnchorDownload(dataURL: string, filename: string): void {
-  const a = document.createElement("a");
-  a.href = dataURL;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
-
 export function getResortWebcams(resort: Resort): WebcamLink[] {
   return resort.links ?? resort.webcams ?? [];
 }
 
 export { relayImageUrl, relayVideoUrl } from '../../stream-routing.mjs';
+export { saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame } from '../../save-image.mjs';

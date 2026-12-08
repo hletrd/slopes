@@ -2,11 +2,11 @@
 
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import { getYoutubeId, sanitizeForFilename, formatTimestamp, downloadImage, relayImageUrl, relayVideoUrl } from "@/lib/utils";
+import { getYoutubeId, sanitizeForFilename, formatTimestamp, saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame, relayImageUrl, relayVideoUrl } from "@/lib/utils";
 import type { WebcamLink } from "@/lib/types";
 
 declare const videojs: any;
-declare const html2canvas: any;
+const STREAM_RETRY_DELAYS = [1500, 4000, 8000];
 
 interface VideoPlayerProps {
   webcam: WebcamLink;
@@ -57,62 +57,41 @@ export function VideoPlayer({
     }, 2000);
   }, []);
 
-  const captureVideoFrame = useCallback(() => {
-    const playerHost = playerHostRef.current;
-    if (!playerHost) return;
-
-    const video = playerHost.querySelector("video") as HTMLVideoElement | null;
-    if (video) {
-      if (video.readyState < 2) {
-        showToast(t("errors.videoNotLoaded") || "Video not loaded yet", "warning");
-        return;
-      }
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        const rName = sanitizeForFilename(resortName || "resort");
-        const wName = sanitizeForFilename(webcamName || "webcam");
-        const ts = formatTimestamp();
-        const filename = `capture_${rName}_${wName}_${ts}.jpg`;
-        const dataURL = canvas.toDataURL("image/jpeg");
-        downloadImage(dataURL, filename);
-        showToast(t("messages.captureSuccess") || "Captured!", "success");
-      } catch {
-        showToast(t("errors.captureError") || "Capture failed (cross-origin restriction)", "danger");
-      }
-      return;
-    }
-
-    // For iframes (vivaldi, youtube embeds), use html2canvas
-    const iframe = playerHost.querySelector("iframe") as HTMLIFrameElement | null;
-    if (iframe) {
-      try {
-        if (typeof html2canvas !== "undefined" && iframe.contentDocument) {
-          const iframeBody = iframe.contentDocument.body;
-          html2canvas(iframeBody, { useCORS: false }).then((canvas: HTMLCanvasElement) => {
-            try {
-              const rName = sanitizeForFilename(resortName || "resort");
-              const wName = sanitizeForFilename(webcamName || "webcam");
-              const ts = formatTimestamp();
-              const filename = `capture_${rName}_${wName}_${ts}.jpg`;
-              const dataURL = canvas.toDataURL("image/jpeg");
-              downloadImage(dataURL, filename);
-              showToast(t("messages.captureSuccess") || "Captured!", "success");
-            } catch {
-              showToast(t("errors.captureError") || "Capture failed", "danger");
-            }
-          });
+  // Mirrors the capture buttons in main.js; save-image.mjs does the work for both.
+  const capture = useCallback(async () => {
+    const host = playerHostRef.current;
+    if (!host) return;
+    const filename = `capture_${sanitizeForFilename(resortName || "resort")}_${sanitizeForFilename(webcamName || "webcam")}_${formatTimestamp()}.jpg`;
+    const save = async (picture: unknown, message = t("messages.captureSuccess")) => {
+      const saved = await saveImage(picture, filename, { hint: t("messages.captureHint"), save: t("buttons.savePhoto"), close: t("buttons.close") });
+      if (saved) showToast(message, "success");
+    };
+    try {
+      const iframe = host.querySelector("iframe");
+      const video = host.querySelector("video");
+      if (videoType === "vivaldi" && iframe) await save(vivaldiFrame(iframe));
+      else if (videoType === "image") {
+        const image = host.querySelector("img");
+        if (!image?.src) showToast(t("errors.videoNotLoaded"), "warning");
+        else await save(fetch(image.src).then((response) => response.blob()));
+      } else if (iframe) {
+        const youtubeId = videoType === "youtube" ? getYoutubeId(videoUrl) : null;
+        if (canCaptureTab() || !youtubeId) await save(captureTab(iframe));
+        else await save(youtubeThumbnail(youtubeId), t("messages.captureThumbnail"));
+      } else if (video) {
+        if (video.readyState < 2) { showToast(t("errors.videoNotLoaded"), "warning"); return; }
+        let frame: unknown;
+        try { frame = videoFrame(video); } catch (error) {
+          if (!canCaptureTab()) throw error;
+          frame = captureTab(video);
         }
-      } catch {
-        showToast(t("errors.captureError") || "Capture failed", "danger");
+        await save(frame);
       }
+    } catch (error) {
+      // Declining the browser's tab-sharing prompt is not a failure.
+      if ((error as Error).name !== "NotAllowedError") showToast(t("errors.captureError"), "danger");
     }
-  }, [resortName, webcamName, showToast, t]);
+  }, [resortName, webcamName, videoType, videoUrl, showToast, t]);
 
   const togglePip = useCallback(() => {
     const playerHost = playerHostRef.current;
@@ -174,7 +153,7 @@ export function VideoPlayer({
       playerHost.appendChild(iframeContainer);
       setControlsReady(true);
       if (onBookmark && resortId !== undefined && webcamIndex !== undefined) {
-        setBookmarkVariant("link");
+        setBookmarkVariant(canCaptureTab() ? "vivaldi" : "link");
       }
       return;
     }
@@ -219,7 +198,7 @@ export function VideoPlayer({
       const timer = window.setInterval(refresh, 10000);
       setControlsReady(true);
       if (onBookmark && resortId !== undefined && webcamIndex !== undefined) {
-        setBookmarkVariant("link");
+        setBookmarkVariant("vivaldi");
       }
       return () => {
         cancelled = true;
@@ -312,7 +291,20 @@ export function VideoPlayer({
           setBookmarkVariant("default");
         }
 
+        // A dropped connection or a page that slept in the background ends a stream; most come back within seconds.
+        let retries = 0;
+        player.on("playing", () => { setTimeout(() => { if (!player.isDisposed() && !player.paused()) retries = 0; }, 15000); });
         player.on("error", () => {
+          if (retries < STREAM_RETRY_DELAYS.length) {
+            const wasPlaying = autoplay || player.hasStarted();
+            player.error(null);
+            setTimeout(() => {
+              if (player.isDisposed()) return;
+              player.src({ src: videoUrl, type: "application/x-mpegURL" });
+              if (wasPlaying) player.play()?.catch(() => {});
+            }, STREAM_RETRY_DELAYS[retries++]);
+            return;
+          }
           // Dispose old player before showing error UI
           if (playerRef.current && typeof playerRef.current.dispose === "function") {
             try {
@@ -381,7 +373,7 @@ export function VideoPlayer({
   }
 
   const showCaptureButton =
-    controlsReady && (!videoType || videoType === undefined || videoType === "vivaldi");
+    controlsReady && videoType !== "link" && (videoType !== "iframe" || canCaptureTab());
   const showPipButton = controlsReady && (!videoType || videoType === undefined);
   const showBookmarkButton =
     bookmarkVariant !== null && onBookmark && resortId !== undefined && webcamIndex !== undefined;
@@ -400,7 +392,7 @@ export function VideoPlayer({
       <div className="video-player-host" ref={playerHostRef} />
       {/* Video content rendered imperatively via useEffect */}
       {showCaptureButton && (
-        <button className="capture-button" onClick={captureVideoFrame} aria-label={t("buttons.capture") || "Capture"}>
+        <button className="capture-button" onClick={capture} aria-label={t("buttons.capture") || "Capture"}>
           <i className="bi bi-camera" aria-hidden="true" /> {t("buttons.capture") || "Capture"}
         </button>
       )}

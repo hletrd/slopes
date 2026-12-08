@@ -25,10 +25,12 @@ function showGlobalToast(message, type = 'info', duration = 3000) {
 document.addEventListener('DOMContentLoaded', async function () {
   const [
     { relayVideoUrl, relayImageUrl },
+    { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark },
+    { saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame },
     { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations },
     { SLOPE_SESSIONS, currentOperatingPhase, formatStatusTime, isStatusVisible, itemDisplayName, levelClass, scheduleSlots, sortStatusItems },
   ] = await Promise.all([
-    import('./stream-routing.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs')
+    import('./stream-routing.mjs'), import('./resort-bookmarks.mjs'), import('./save-image.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs')
   ]);
   await i18n.init();
 
@@ -588,7 +590,26 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
   }
 
+  // Bookmarked resorts open their slope map straight away.
+  async function renderResortBookmarks() {
+    const { index } = await loadSlopeMapIndex();
+    const row = document.getElementById('resort-bookmarks');
+    const resorts = resortBookmarks().map(id => data.find(resort => resort.id === id)).filter(resort => resort && index[resort.id]);
+    row.hidden = !resorts.length;
+    row.querySelector('div').replaceChildren(...resorts.map(resort => {
+      const link = element('a', 'resort-bookmark');
+      link.href = `slope-map.html?resort=${resort.id}`;
+      const icon = element('img');
+      icon.src = `maps/${resort.id}-icon.png`;
+      icon.alt = '';
+      link.append(icon, element('span', '', getResortName(resort)));
+      return link;
+    }));
+  }
+  addEventListener(BOOKMARKS_CHANGED, renderResortBookmarks);
+
   function updateFavoritesDisplay() {
+    renderResortBookmarks();
     const favoritesContainer = document.getElementById('favorites-container');
     const favoritesGrid = document.getElementById('favorites-grid');
 
@@ -1542,6 +1563,24 @@ document.addEventListener('DOMContentLoaded', async function () {
     const summary = element('summary', 'slope-map-summary');
     summary.appendChild(element('span', 'slope-map-title', t('slopeMap.title')));
     summary.appendChild(element('span', 'slope-status-meta', t('slopeMap.subtitle')));
+    const bookmark = element('button', 'slope-map-bookmark');
+    bookmark.type = 'button';
+    const showBookmark = () => {
+      const saved = resortBookmarks().includes(resortId);
+      bookmark.innerHTML = `<i class="bi bi-bookmark${saved ? '-fill' : ''}"></i>`;
+      bookmark.setAttribute('aria-pressed', String(saved));
+    };
+    bookmark.title = t('slopeMap.bookmark');
+    bookmark.setAttribute('aria-label', t('slopeMap.bookmark'));
+    bookmark.addEventListener('click', event => {
+      event.preventDefault();   // The button sits in the card's summary, which would open the card.
+      toggleResortBookmark(resortId);
+    });
+    addEventListener(BOOKMARKS_CHANGED, function update() {
+      if (card.isConnected) showBookmark(); else removeEventListener(BOOKMARKS_CHANGED, update);
+    });
+    showBookmark();
+    summary.appendChild(bookmark);
     card.appendChild(summary);
     const holder = element('div', 'slope-map');
     card.appendChild(holder);
@@ -1557,6 +1596,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       entry.view = Promise.all([import('./slope-map.mjs'), import('./slope-map-text.mjs')])
         .then(([{ mountSlopeMap }, { slopeMapText }]) => mountSlopeMap(mount, {
           id: resortId,
+          title: getResortName(data.find(resort => resort.id === resortId)),
           status: visibleStatus(slopeStatus?.resorts?.[resortId]),
           aliases: aliases[resortId] || {},
           language: i18n.getLanguage(),
@@ -2307,28 +2347,18 @@ document.addEventListener('DOMContentLoaded', async function () {
           addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.VIVALDI);
         }
 
-        const captureBtn = document.createElement('button');
-        captureBtn.className = 'capture-button';
-        captureBtn.innerHTML = `
-          <i class="bi bi-camera"></i>
-          ${t('buttons.capture')}
-          `;
-        captureBtn.addEventListener('click', () => {
-          const captureIframe = container.querySelector('iframe');
-          if (captureIframe) {
-            try {
-              const playerContainer = captureIframe.contentDocument.getElementById('player-container');
-              if (playerContainer && !playerContainer.classList.contains('playing')) {
-                showToastMessage(container, t('messages.captureOnlyWhilePlaying'), 'warning');
-                return;
-              }
-            } catch (e) {
-              console.error('Cannot check vivaldi playing state', e);
+        addCaptureButton(container, () => {
+          try {
+            if (!iframe.contentDocument.getElementById('player-container')?.classList.contains('playing')) {
+              showToastMessage(container, t('messages.captureOnlyWhilePlaying'), 'warning');
+              return;
             }
+            saveCapture(container, id, vivaldiFrame(iframe));
+          } catch (error) {
+            console.error('Error capturing frame:', error);
+            showToastMessage(container, t('errors.captureError'), 'danger');
           }
-          captureScreenshot(container);
         });
-        container.appendChild(captureBtn);
 
         return {
           dispose: function () {
@@ -2351,9 +2381,10 @@ document.addEventListener('DOMContentLoaded', async function () {
       iframeContainer.className = 'iframe-container';
       iframeContainer.innerHTML = `<iframe src="${videoUrl}" allowfullscreen></iframe>`;
       container.appendChild(iframeContainer);
+      if (canCaptureTab()) addCaptureButton(container, () => saveCapture(container, id, captureTab(iframeContainer)));
 
       if (resortId && !isNaN(webcamIndex)) {
-        addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.LINK);
+        addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, canCaptureTab() ? BookmarkButtonType.VIVALDI : BookmarkButtonType.LINK);
       }
 
       return {
@@ -2373,6 +2404,10 @@ document.addEventListener('DOMContentLoaded', async function () {
         const autoplayParam = shouldAutoplay ? '1' : '0';
         youtubeContainer.innerHTML = `<iframe src="https://www.youtube.com/embed/${youtubeId}?autoplay=${autoplayParam}&mute=1" allowfullscreen></iframe>`;
         container.appendChild(youtubeContainer);
+        addCaptureButton(container, () => {
+          if (canCaptureTab()) saveCapture(container, id, captureTab(youtubeContainer));
+          else saveCapture(container, id, youtubeThumbnail(youtubeId, relayBase), t('messages.captureThumbnail'));
+        });
 
         if (resortId && !isNaN(webcamIndex)) {
           addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.YOUTUBE);
@@ -2392,6 +2427,11 @@ document.addEventListener('DOMContentLoaded', async function () {
       image.alt = webcamName;
       image.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000';
       container.appendChild(image);
+      let picture = null;
+      addCaptureButton(container, () => {
+        if (picture) saveCapture(container, id, picture);
+        else showToastMessage(container, t('errors.videoNotLoaded'), 'warning');
+      });
       let objectUrl = null;
       let timer = null;
       const stop = () => {
@@ -2406,6 +2446,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           .then(response => response.ok ? response.blob() : Promise.reject(new Error(`HTTP ${response.status}`)))
           .then(blob => {
             if (!image.isConnected) return;
+            picture = blob;
             const next = URL.createObjectURL(blob);
             image.src = next;
             if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -2417,7 +2458,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       timer = setInterval(refresh, STILL_CAMERA_INTERVAL);
 
       if (resortId && !isNaN(webcamIndex)) {
-        addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.LINK);
+        addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.VIVALDI);
       }
 
       return {
@@ -2505,14 +2546,20 @@ document.addEventListener('DOMContentLoaded', async function () {
         notSupportedMessage: t('errors.videoPlayback')
       });
 
-      const captureBtn = document.createElement('button');
-      captureBtn.className = 'capture-button';
-      captureBtn.innerHTML = `
-        <i class="bi bi-camera"></i>
-        ${t('buttons.capture')}
-      `;
-      captureBtn.addEventListener('click', () => captureVideoFrame(player));
-      container.appendChild(captureBtn);
+      addCaptureButton(container, () => {
+        const video = player.el().querySelector('video');
+        if (video.readyState < 2) {
+          showToastMessage(container, t('errors.videoNotLoaded'), 'warning');
+          return;
+        }
+        try {
+          saveCapture(container, id, videoFrame(video));
+        } catch (error) {
+          if (canCaptureTab()) { saveCapture(container, id, captureTab(video)); return; }
+          console.error('Error capturing frame:', error);
+          showToastMessage(container, t('errors.captureError'), 'danger');
+        }
+      });
 
       if (document.pictureInPictureEnabled || (document.exitPictureInPicture && document.requestPictureInPicture)) {
         const pipBtn = document.createElement('button');
@@ -2529,9 +2576,22 @@ document.addEventListener('DOMContentLoaded', async function () {
         addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.DEFAULT);
       }
 
+      // A dropped connection or a page that slept in the background ends a stream; most come back within seconds.
+      let retries = 0;
+      player.on('playing', () => { setTimeout(() => { if (!player.isDisposed() && !player.paused()) retries = 0; }, 15000); });
       player.on('error', function () {
         const error = player.error();
         console.error('Video player error:', error);
+        if (retries < STREAM_RETRY_DELAYS.length) {
+          const wasPlaying = shouldAutoplay || player.hasStarted();
+          player.error(null);
+          setTimeout(() => {
+            if (player.isDisposed() || !player.el().isConnected) return;
+            player.src({ src: videoUrl, type: 'application/x-mpegURL' });
+            if (wasPlaying) player.play()?.catch(() => {});
+          }, STREAM_RETRY_DELAYS[retries++]);
+          return;
+        }
 
         let directLink = null;
         if (resort && resort.webcam) {
@@ -2614,6 +2674,8 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
 
   const STILL_CAMERA_INTERVAL = 10000;
+  const STREAM_RETRY_DELAYS = [1500, 4000, 8000];
+  const relayBase = location.hostname === 'hletrd.github.io' ? 'https://ski.atik.kr' : '';
 
   const BookmarkButtonType = {
     ERROR: 1,
@@ -2663,78 +2725,6 @@ document.addEventListener('DOMContentLoaded', async function () {
     container.appendChild(bookmarkBtn);
   }
 
-  function captureVideoFrame(player) {
-    try {
-      const canvas = document.createElement('canvas');
-      const video = player.el().querySelector('video');
-
-      if (video.readyState < 2) {
-        showToastMessage(player.el(), t('errors.videoNotLoaded'), 'warning');
-        return;
-      }
-
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-      const playerId = player.el().id;
-      let resortId, webcamIndex;
-
-      if (playerId) {
-        const idParts = playerId.replace('webcam-player-', '').split('-');
-        if (idParts.length >= 2) {
-          if (idParts[0] === 'quad' && idParts.length >= 3) {
-            resortId = idParts[1];
-            webcamIndex = parseInt(idParts[2]);
-          } else if (idParts[1] === 'grid') {
-            resortId = idParts[0];
-            webcamIndex = parseInt(idParts[2]);
-          } else {
-            resortId = idParts[0];
-            webcamIndex = parseInt(idParts[1]);
-          }
-
-          const resort = data.find(r => r.id === resortId);
-          if (resort && !isNaN(webcamIndex)) {
-            const webcams = resort.links || resort.webcams || [];
-            if (webcams[webcamIndex]) {
-              const resortName = sanitizeForFilename(getResortName(resort));
-              const webcamName = sanitizeForFilename(getWebcamName(resort, webcamIndex, webcams[webcamIndex].name) || `Camera ${webcamIndex + 1}`);
-              const timestamp = formatTimestamp();
-              const filename = `capture_${resortName}_${webcamName}_${timestamp}.jpg`;
-
-              const dataURL = canvas.toDataURL('image/jpeg');
-              downloadImage(dataURL, filename);
-
-              const container = player.el().parentNode;
-
-              showToastMessage(container, t('messages.captureSuccess'), 'success');
-
-              return;
-            }
-          }
-        }
-      }
-
-      const resortName = getResortNameForCapture(player.el());
-      const webcamName = getWebcamNameForCapture(player.el());
-      const timestamp = formatTimestamp();
-      const filename = `capture_${resortName}_${webcamName}_${timestamp}.jpg`;
-
-      const dataURL = canvas.toDataURL('image/jpeg');
-      downloadImage(dataURL, filename);
-
-      const container = player.el().parentNode;
-      showSuccessMessage(container);
-
-    } catch (e) {
-      console.error('Error capturing frame:', e);
-      showGlobalToast(t('errors.captureError'), 'error');
-    }
-  }
-
   function showToastMessage(container, message, type = 'success') {
     const toastMsg = document.createElement('div');
     toastMsg.className = `alert alert-${type} position-absolute top-0 start-50 translate-middle-x mt-3 toast-message`;
@@ -2747,79 +2737,6 @@ document.addEventListener('DOMContentLoaded', async function () {
         toastMsg.remove();
       }, 500);
     }, 2000);
-  }
-
-  function captureScreenshot(container) {
-    try {
-      const iframe = container.querySelector('iframe');
-      if (!iframe) {
-        showGlobalToast(t('errors.captureNotFound'), 'error');
-        return;
-      }
-
-      const parentSection = container.closest('.content-section');
-      let resortName, webcamName;
-
-      if (parentSection) {
-        const parentId = parentSection.id;
-        const idParts = parentId.split('-');
-
-        if (idParts.length >= 3 && idParts[1] === 'webcam') {
-          const resortId = idParts[0];
-          const webcamIndex = parseInt(idParts[2]);
-
-          const resort = data.find(r => r.id === resortId);
-          if (resort && !isNaN(webcamIndex)) {
-            const webcams = resort.links || resort.webcams || [];
-            if (webcams[webcamIndex]) {
-              resortName = getResortNameForCapture(container);
-              webcamName = getWebcamNameForCapture(container);
-            }
-          }
-        }
-      }
-
-      if (!resortName || !webcamName) {
-        const hash = window.location.hash.substring(1);
-        const parts = hash.split('/');
-        if (parts.length > 1) {
-          const resortId = parts[0];
-          const webcamIdx = parseInt(parts[1]);
-
-          const resort = data.find(r => r.id === resortId);
-          if (resort && !isNaN(webcamIdx)) {
-            const webcams = resort.links || resort.webcams || [];
-            if (webcams[webcamIdx]) {
-              resortName = getResortNameForCapture(container);
-              webcamName = getWebcamNameForCapture(container);
-            }
-          }
-        }
-      }
-
-      if (!resortName) {
-        resortName = getResortNameForCapture(container);
-      }
-      if (!webcamName) {
-        webcamName = getWebcamNameForCapture(container);
-      }
-
-      const timestamp = formatTimestamp();
-      const filename = `capture_${resortName}_${webcamName}_${timestamp}.jpg`;
-
-      const iframeBody = iframe.contentDocument.body;
-      html2canvas(iframeBody, {
-        useCORS: false,
-      }).then(canvas => {
-        const dataURL = canvas.toDataURL('image/jpeg');
-        downloadImage(dataURL, filename);
-
-        showToastMessage(container, t('messages.captureSuccess'), 'success');
-      });
-    } catch (e) {
-      console.error('Error capturing screenshot:', e);
-      showToastMessage(container, t('errors.captureError'), 'danger');
-    }
   }
 
   function getResortNameForCapture(element) {
@@ -2946,51 +2863,33 @@ document.addEventListener('DOMContentLoaded', async function () {
       .replace(/\s+/g, '_')
   }
 
-  function downloadImage(dataURL, filename) {
-    // Check if mobile (iOS/Android)
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-
-    // Try Web Share API first (only for mobile devices)
-    if (isMobile && navigator.canShare && navigator.share) {
-      try {
-        const arr = dataURL.split(',');
-        const mime = arr[0].match(/:(.*?);/)[1];
-        const bstr = atob(arr[1]);
-        let n = bstr.length;
-        const u8arr = new Uint8Array(n);
-        while (n--) {
-          u8arr[n] = bstr.charCodeAt(n);
-        }
-        const file = new File([u8arr], filename, { type: mime });
-
-        if (navigator.canShare({ files: [file] })) {
-          navigator.share({
-            files: [file],
-            title: filename
-          }).catch((error) => {
-            if (error.name !== 'AbortError') {
-              console.error('Sharing failed:', error);
-              fallbackDownload(dataURL, filename);
-            }
-          });
-          return;
-        }
-      } catch (e) {
-        console.error('Error preparing share:', e);
-      }
+  // Saves what `picture` (a canvas, a Blob or a promise of one) shows, named after the camera.
+  async function saveCapture(container, id, picture, message = t('messages.captureSuccess')) {
+    const target = getResortAndWebcamFromId(id);
+    const names = target
+      ? [getResortName(target.resort), getWebcamName(target.resort, (target.resort.links || target.resort.webcams).indexOf(target.webcam), target.webcam.name)].map(sanitizeForFilename)
+      : [getResortNameForCapture(container), getWebcamNameForCapture(container)];
+    const filename = `capture_${names.join('_')}_${formatTimestamp()}.jpg`;
+    try {
+      const saved = await saveImage(picture, filename, { hint: t('messages.captureHint'), save: t('buttons.savePhoto'), close: t('buttons.close') });
+      if (saved) showToastMessage(container, message, 'success');
+    } catch (error) {
+      // Declining the browser's tab-sharing prompt is not a failure.
+      if (error.name === 'NotAllowedError') return;
+      console.error('Error capturing picture:', error);
+      showToastMessage(container, t('errors.captureError'), 'danger');
     }
-
-    fallbackDownload(dataURL, filename);
   }
 
-  function fallbackDownload(dataURL, filename) {
-    const link = document.createElement('a');
-    link.href = dataURL;
-    link.download = filename;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  function addCaptureButton(container, capture) {
+    const button = document.createElement('button');
+    button.className = 'capture-button';
+    button.innerHTML = `
+      <i class="bi bi-camera"></i>
+      ${t('buttons.capture')}
+    `;
+    button.addEventListener('click', capture);
+    container.appendChild(button);
   }
 
   function getResortAndWebcamFromId(id) {

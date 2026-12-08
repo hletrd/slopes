@@ -13,6 +13,7 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { WeatherDisplay, AllResortsWeather } from "@/components/WeatherDisplay";
 import { SlopeStatus } from "@/components/SlopeStatus";
 import { SlopeMap } from "@/components/SlopeMap";
+import { useResortBookmarks } from "@/hooks/useResortBookmarks";
 import { ForecastView } from "@/components/ForecastView";
 import { isStatusVisible } from "../../slope-status.mjs";
 
@@ -899,7 +900,9 @@ function HomeContent({
   buildInfo,
   active,
 }: HomeContentProps) {
-  const { t } = useI18n();
+  const { t, getResortName } = useI18n();
+  const { bookmarks } = useResortBookmarks();
+  const bookmarkedResorts = bookmarks.flatMap((id) => resorts.find((resort) => resort.id === id) ?? []);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   return (
@@ -918,6 +921,19 @@ function HomeContent({
 
       {/* Favorites */}
       <div id="favorites-container" className="favorites-section">
+        {bookmarkedResorts.length > 0 && (
+          <>
+            <h3 className="bookmarks-title">{t("bookmarks.resorts")}</h3>
+            <div className="resort-bookmarks">
+              {bookmarkedResorts.map((resort) => (
+                <a key={resort.id} className="resort-bookmark" href={`/slope-map.html?resort=${resort.id}`}>
+                  <img src={`/maps/${resort.id}-icon.png`} alt="" />
+                  <span>{getResortName(resort.id, resort.name)}</span>
+                </a>
+              ))}
+            </div>
+          </>
+        )}
         <h3 className="bookmarks-title">{t("bookmarks.title") || "Bookmarks"}</h3>
         {favorites.length === 0 && (
           <div className="instruction">
@@ -1518,7 +1534,7 @@ export function App({
                   )}
                 </h2>
                 <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
-                <SlopeMap resortId={activeResort.id} status={isStatusVisible(slopeStatus?.resorts[activeResort.id]) ? slopeStatus?.resorts[activeResort.id] : undefined} darkMode={settings.darkMode} />
+                <SlopeMap resortId={activeResort.id} resortName={getResortNameI18n(activeResort.id, activeResort.name)} status={isStatusVisible(slopeStatus?.resorts[activeResort.id]) ? slopeStatus?.resorts[activeResort.id] : undefined} darkMode={settings.darkMode} />
                 <div className="videos-grid">
                   {orderedWebcams(getResortWebcams(activeResort)).map(({ wc, idx }) => {
                       const videoUrl = wc.video || wc.link || "";

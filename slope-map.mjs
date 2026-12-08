@@ -4,6 +4,8 @@
 // the part of the grid around the runs: 2D shows only that, 3D shows the mountains around it too.
 // Three.js loads only when a 3D view opens; both builds below are the same jsDelivr module, so OrbitControls
 // shares the one Three.js instance.
+import { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark } from './resort-bookmarks.mjs';
+import { saveImage } from './save-image.mjs';
 import { SLOPE_SESSIONS, currentOperatingPhase } from './slope-status.mjs';
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/+esm';
@@ -12,6 +14,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const EXAGGERATION = 1.25;
 const LIFT_CLEARANCE = 12;
 const PARKING_LABEL_M2 = 1500;
+const AT_RESORT_M = 400;   // How far outside the mapped area a visitor still counts as being at the resort.
+const CAPTURE_SIDE = 2400;
 // Texture side in pixels; phones get less to stay within GPU memory.
 const TEXTURE_MAX = () => (matchMedia('(max-width: 768px)').matches ? 2048 : 4096);
 
@@ -76,6 +80,13 @@ export function heightAt({ meta, heights }, x, y) {
   const fx = cx - x0, fy = cy - y0;
   const at = (px, py) => heights[py * meta.width + px];
   return at(x0, y0) * (1 - fx) * (1 - fy) + at(x1, y0) * fx * (1 - fy) + at(x0, y1) * (1 - fx) * fy + at(x1, y1) * fx * fy;
+}
+
+// Grid pixel of a place, the inverse of the projection in build_slope_maps.py.
+export function gridPoint(meta, latitude, longitude) {
+  const size = 256 * 2 ** meta.zoom;
+  const sin = Math.sin(latitude * Math.PI / 180);
+  return [(longitude + 180) / 360 * size - meta.origin[0], (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size - meta.origin[1]];
 }
 
 // --- matching official status to OSM runs and lifts -------------------------------------------------------
@@ -493,7 +504,7 @@ function webglAvailable() {
 }
 
 // Mounts the viewer in `container`, which it owns: destroy() empties it. Options: id, status (this resort's
-// slope-status entry), aliases, language, dark, text (localized strings), base (URL prefix for maps/) and signal
+// slope-status entry), aliases, title (the resort's name), language, dark, text (localized strings), base (URL prefix for maps/) and signal
 // (an AbortSignal that tears the viewer down, even while it is still loading).
 // Returns { update(status), setDark(dark), destroy() }, or null when aborted before it finished.
 export async function mountSlopeMap(container, options) {
@@ -508,11 +519,16 @@ export async function mountSlopeMap(container, options) {
   let version = 0;
   let selected = null;
   let hovered = null;
+  let location = null;
+  let stopLocating = null;
+  let onBookmarks = null;
 
   const teardown = () => {
     if (destroyed) return;
     destroyed = true;
     ticket++;
+    stopLocating?.();
+    removeEventListener(BOOKMARKS_CHANGED, onBookmarks);
     view?.destroy();
     view = null;
     container.replaceChildren();
@@ -778,6 +794,17 @@ export async function mountSlopeMap(container, options) {
       showInfo(sameHit(selected, hit) ? null : hit);
     });
 
+    const marker = locationMarker();
+    wrapper.append(marker);
+    const setLocation = () => {
+      const inside = location && location.x > left && location.x < right && location.y > top && location.y < bottom;
+      marker.hidden = !inside;
+      if (!inside) return;
+      marker.style.left = `${(location.x - left) / mapWidth * 100}%`;
+      marker.style.top = `${(location.y - top) / mapHeight * 100}%`;
+    };
+    setLocation();
+
     stage.replaceChildren(wrapper);
     stage.classList.add('is-2d');
     stage.style.aspectRatio = `${mapWidth} / ${mapHeight}`;
@@ -793,6 +820,17 @@ export async function mountSlopeMap(container, options) {
     let disposed = false;
     return {
       setHighlight,
+      setLocation,
+      async capture() {
+        const scale = CAPTURE_SIDE / Math.max(mapWidth, mapHeight);
+        const size = [Math.round(mapWidth * scale), Math.round(mapHeight * scale)];
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = size;
+        const context = canvas.getContext('2d');
+        context.drawImage(relief, 0, 0, ...size);
+        context.drawImage(await svgImage(buildSvg(meta, matches, { language, size, osmNames, liftMatches })), 0, 0);
+        return canvas;
+      },
       async refresh() {
         if (disposed) return null;
         this.destroy();
@@ -944,6 +982,15 @@ export async function mountSlopeMap(container, options) {
       const labelLayer = document.createElement('div');
       labelLayer.className = 'slope-map-labels';
       let labels = [];
+      const marker = locationMarker();
+      const placeMarker = () => {
+        marker.hidden = !location;
+        if (!location) return;
+        projected.copy(toWorld(location.x, location.y, 2)).project(camera);
+        marker.hidden = projected.z > 1;
+        marker.style.left = `${(projected.x + 1) * 50}%`;
+        marker.style.top = `${(1 - projected.y) * 50}%`;
+      };
       const buildLabels = () => {
         labels = mapLabels(meta, matches, liftMatches, language, osmNames).map(({ kind, label, spots, closed }) => {
           const node = document.createElement('span');
@@ -951,7 +998,7 @@ export async function mountSlopeMap(container, options) {
           node.textContent = label;
           return { node, spots: spots.map(([x, y]) => toWorld(x, y, kind === 'place' ? 20 : (kind === 'lift' ? LIFT_CLEARANCE : 4) * scale)) };
         });
-        labelLayer.replaceChildren(...labels.map(({ node }) => node));
+        labelLayer.replaceChildren(...labels.map(({ node }) => node), marker);
         for (const label of labels) label.size = [label.node.offsetWidth, label.node.offsetHeight];
       };
       const step = new THREE.Vector3();
@@ -996,6 +1043,7 @@ export async function mountSlopeMap(container, options) {
         scene.fog.far = farthest + reach * 0.3;
         renderer.render(scene, camera);
         placeLabels();
+        placeMarker();
       }
       controls.addEventListener('change', requestRender);
 
@@ -1107,6 +1155,33 @@ export async function mountSlopeMap(container, options) {
       let reliefDark = dark;
       return {
         setHighlight,
+        setLocation: requestRender,
+        async capture() {
+          // Drawn and read in one go, since the browser clears the WebGL buffer after each frame.
+          renderer.render(scene, camera);
+          const canvas = document.createElement('canvas');
+          [canvas.width, canvas.height] = [renderer.domElement.width, renderer.domElement.height];
+          const context = canvas.getContext('2d');
+          context.drawImage(renderer.domElement, 0, 0);
+          const ratio = canvas.width / stage.clientWidth;
+          const origin = stage.getBoundingClientRect();
+          context.textAlign = 'center';
+          context.textBaseline = 'middle';
+          context.lineJoin = 'round';
+          for (const { node } of labels) {
+            if (node.style.visibility !== 'visible') continue;
+            const box = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            const at = [((box.left + box.right) / 2 - origin.left) * ratio, ((box.top + box.bottom) / 2 - origin.top) * ratio];
+            context.font = `700 ${parseFloat(style.fontSize) * ratio}px ${style.fontFamily}`;
+            context.lineWidth = 3.5 * ratio;
+            context.strokeStyle = '#fff';
+            context.fillStyle = style.color;
+            context.strokeText(node.textContent, ...at);
+            context.fillText(node.textContent, ...at);
+          }
+          return canvas;
+        },
         resetView() {
           frameView();
           controls.update();
@@ -1163,6 +1238,76 @@ export async function mountSlopeMap(container, options) {
     }
   }
 
+  function locationMarker() {
+    const marker = document.createElement('div');
+    marker.className = 'slope-map-location';
+    marker.hidden = true;
+    return marker;
+  }
+
+  let notice = null;
+  function showNotice(content) {
+    notice?.remove();
+    const element = document.createElement('div');
+    element.className = 'slope-map-notice';
+    element.textContent = content;
+    viewport.append(element);
+    notice = element;
+    setTimeout(() => element.remove(), 3500);
+  }
+
+  // Follows the visitor while they are at the resort. The position never leaves the device. `quiet` is the automatic
+  // start, for visitors who already allowed it: it says nothing when they are elsewhere.
+  function locate(button, quiet = false) {
+    const stop = () => {
+      navigator.geolocation.clearWatch(watch);
+      stopLocating = null;
+      location = null;
+      button.setAttribute('aria-pressed', 'false');
+      view?.setLocation?.();
+    };
+    const watch = navigator.geolocation.watchPosition(({ coords }) => {
+      if (destroyed) return;
+      const [x, y] = gridPoint(meta, coords.latitude, coords.longitude);
+      const margin = AT_RESORT_M / meta.metersPerPixel;
+      if (x < focus[0] - margin || y < focus[1] - margin || x > focus[2] + margin || y > focus[3] + margin) {
+        stop();
+        if (!quiet) showNotice(text.locationAway || '이 리조트 근처가 아닙니다.');
+        return;
+      }
+      location = { x, y };
+      view?.setLocation?.();
+    }, error => {
+      if (error.code === error.TIMEOUT && location) return;
+      stop();
+      if (!quiet) showNotice(error.code === error.PERMISSION_DENIED ? text.locationDenied || '위치 권한을 허용해 주세요.' : text.locationFailed || '위치를 찾지 못했습니다.');
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    stopLocating = stop;
+    button.setAttribute('aria-pressed', 'true');
+  }
+
+  // Adds the resort's name and the map credit, which every copy of the map must carry.
+  async function capture() {
+    const canvas = await view.capture();
+    const context = canvas.getContext('2d');
+    const unit = Math.max(canvas.width, canvas.height) / 100;
+    context.textBaseline = 'alphabetic';
+    context.lineJoin = 'round';
+    const write = (content, size, align, x, y) => {
+      context.font = `700 ${size}px ${getComputedStyle(viewport).fontFamily}`;
+      context.textAlign = align;
+      context.lineWidth = size / 4;
+      context.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+      context.fillStyle = '#fff';
+      context.strokeText(content, x, y);
+      context.fillText(content, x, y);
+    };
+    write(options.title || meta.name, unit * 3, 'left', unit * 1.6, unit * 4.2);
+    const lines = [...meta.attribution.split(' | '), 'ski.atik.kr'];
+    lines.forEach((line, i) => write(line, unit * 0.95, 'right', canvas.width - unit, canvas.height - unit * (1 + 1.3 * (lines.length - 1 - i))));
+    return canvas;
+  }
+
   let resetButton = null;
   function syncButtons() {
     for (const button of toolbar.querySelectorAll('button[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
@@ -1216,6 +1361,38 @@ export async function mountSlopeMap(container, options) {
   resetButton.innerHTML = '<i class="bi bi-arrow-counterclockwise"></i>';
   resetButton.addEventListener('click', () => view?.resetView?.());
   toolbar.append(resetButton);
+
+  const addButton = (icon, label, action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.innerHTML = `<i class="bi bi-${icon}"></i>`;
+    button.addEventListener('click', () => action(button));
+    toolbar.append(button);
+    return button;
+  };
+  if (navigator.geolocation) {
+    const button = addButton('crosshair', text.locate || '내 위치', self => { if (stopLocating) stopLocating(); else locate(self); });
+    button.setAttribute('aria-pressed', 'false');
+    navigator.permissions?.query({ name: 'geolocation' }).then(({ state }) => {
+      if (state === 'granted' && !destroyed && !stopLocating) locate(button, true);
+    }).catch(() => {});
+  }
+  addButton('camera', text.capture || '캡처', () => {
+    if (!view?.capture) return;
+    const date = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    saveImage(capture(), `${options.title || meta.name}_${date}.jpg`, { hint: text.captureHint, save: text.savePhoto, close: text.close })
+      .catch(error => { console.warn('Capture failed:', error); showNotice(text.captureError || '캡처 중 오류가 발생했습니다.'); });
+  });
+  const bookmark = addButton('bookmark', text.bookmark || '리조트 북마크', () => toggleResortBookmark(id));
+  onBookmarks = () => {
+    const saved = resortBookmarks().includes(id);
+    bookmark.setAttribute('aria-pressed', String(saved));
+    bookmark.firstChild.className = `bi bi-bookmark${saved ? '-fill' : ''}`;
+  };
+  onBookmarks();
+  addEventListener(BOOKMARKS_CHANGED, onBookmarks);
 
   if (container.requestFullscreen) {
     const full = document.createElement('button');

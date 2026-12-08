@@ -72,11 +72,6 @@ export default function RootLayout({
           async
           defer
         />
-        {/* html2canvas */}
-        <script
-          src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
-          defer
-        />
         {/* video.js */}
         <script
           src="https://cdn.jsdelivr.net/npm/video.js@8.23.3/dist/alt/video.novtt.min.js"

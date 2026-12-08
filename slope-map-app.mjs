@@ -1,4 +1,5 @@
 // Stand-alone slope map page (slope-map.html), installable to the home screen apart from the main site.
+import { BOOKMARKS_CHANGED, resortBookmarks } from './resort-bookmarks.mjs';
 import { mountSlopeMap } from './slope-map.mjs';
 import { slopeMapText } from './slope-map-text.mjs';
 import { isStatusVisible } from './slope-status.mjs';
@@ -28,8 +29,10 @@ const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platfor
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let prompt = null;
 document.getElementById(isIOS ? 'androidInstructions' : 'iOSInstructions').style.display = 'none';
-installButton.hidden = standalone || !(isIOS || /Android/.test(navigator.userAgent));
-document.getElementById('backLink').hidden = standalone;
+// Inside the installed main site there is no share menu, so the button opens Safari, where the map can be added.
+const inMainApp = standalone && isIOS && document.referrer.startsWith(location.origin) && !document.referrer.includes('slope-map.html');
+installButton.hidden = (standalone && !inMainApp) || !(isIOS || /Android/.test(navigator.userAgent));
+document.getElementById('backLink').hidden = standalone && !inMainApp;
 addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   prompt = event;
@@ -37,9 +40,16 @@ addEventListener('beforeinstallprompt', event => {
 });
 addEventListener('appinstalled', () => { installButton.hidden = true; });
 installButton.addEventListener('click', () => {
-  if (prompt) { prompt.prompt(); prompt = null; } else modal.style.display = 'block';
+  if (prompt) { prompt.prompt(); prompt = null; return; }
+  if (inMainApp) { location.href = `x-safari-${location.href}`; return; }
+  modal.style.display = 'block';
+  modal.offsetHeight;   // Lets the browser place the sheet below the screen first, so it slides in.
+  modal.classList.add('active');
 });
-document.getElementById('closeModal').addEventListener('click', () => { modal.style.display = 'none'; });
+document.getElementById('closeModal').addEventListener('click', () => {
+  modal.classList.remove('active');
+  setTimeout(() => { modal.style.display = 'none'; }, 400);
+});
 
 if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(location.hostname)) {
   navigator.serviceWorker.register('./service-worker.js').catch(error => console.error('Service Worker registration failed:', error));
@@ -63,15 +73,25 @@ const groups = [
   [t('nav.closedResorts'), mapped.filter(resort => resort.closed)],
   [t('nav.northKorea'), mapped.filter(resort => resort.is_north_korea)],
 ];
-for (const [label, items] of groups) {
-  if (!items.length) continue;
-  const options = items.map(resort => new Option(i18n.getResortName(resort.id, resort.name), resort.id));
-  if (!label) { select.append(...options); continue; }
-  const group = document.createElement('optgroup');
-  group.label = label;
-  group.append(...options);
-  select.append(group);
+function fillSelect() {
+  const chosen = select.value;
+  const bookmarked = resortBookmarks().map(id => mapped.find(resort => resort.id === id)).filter(Boolean);
+  // A bookmarked resort moves to the top of the list instead of appearing twice.
+  const lists = [[t('bookmarks.resorts'), bookmarked], ...groups.map(([label, items]) => [label, items.filter(resort => !bookmarked.includes(resort))])];
+  select.replaceChildren();
+  for (const [label, items] of lists) {
+    if (!items.length) continue;
+    const options = items.map(resort => new Option(i18n.getResortName(resort.id, resort.name), resort.id));
+    if (!label) { select.append(...options); continue; }
+    const group = document.createElement('optgroup');
+    group.label = label;
+    group.append(...options);
+    select.append(group);
+  }
+  if (chosen) select.value = chosen;
 }
+fillSelect();
+addEventListener(BOOKMARKS_CHANGED, fillSelect);
 
 let current = null;
 function message(key) {
@@ -86,14 +106,16 @@ async function show(id) {
   const entry = { id, controller: new AbortController(), view: null };
   current = entry;
   select.value = id;
-  document.title = `${select.selectedOptions[0].text} - ${t('slopeMap.title')}`;
+  const title = select.selectedOptions[0].text;
+  document.title = `${title} - ${t('slopeMap.title')}`;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = i18n.getLanguage() === 'ko' ? index[id].short || title : title;
   document.getElementById('backLink').href = `./#${id}`;
   history.replaceState(null, '', `?resort=${id}`);
   try { localStorage.setItem(LAST_RESORT, id); } catch { /* Storage can be unavailable. */ }
   message('slopeMap.loading');
   try {
     entry.view = await mountSlopeMap(mount, {
-      id, status: statusOf(id), aliases: aliases[id] || {}, language: i18n.getLanguage(), dark,
+      id, title, status: statusOf(id), aliases: aliases[id] || {}, language: i18n.getLanguage(), dark,
       signal: entry.controller.signal, text: slopeMapText(t),
     });
   } catch (error) {
@@ -110,7 +132,10 @@ async function refreshStatus() {
 
 if (mapped.length) {
   const wanted = [new URLSearchParams(location.search).get('resort'), read(LAST_RESORT)].find(id => mapped.some(resort => resort.id === id));
-  select.addEventListener('change', () => show(select.value));
+  // A browser tab reloads, so that adding the page to the home screen picks up the chosen resort's name and icon.
+  select.addEventListener('change', () => {
+    if (standalone) show(select.value); else location.search = `?resort=${select.value}`;
+  });
   setInterval(refreshStatus, STATUS_INTERVAL);
   document.addEventListener('visibilitychange', refreshStatus);
   await show(wanted || groups.flatMap(([, items]) => items)[0].id);

@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, nearestFeature, buildSvg } from '../../slope-map.mjs';
+import { normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -130,4 +131,13 @@ test('featureMetrics computes length, elevation range, drop, and grade', () => {
   assert.equal(metrics.gradePct, 100);
   assert.equal(metrics.gradeDeg, 45);
   assert.equal(metrics.lengthM, 141);
+});
+
+test('a GPS position lands on the same grid pixel as the map data', () => {
+  // Top-left corner of the Konjiam grid, from its bounds.
+  const konjiam = JSON.parse(readFileSync(new URL('../../maps/konjiam.json', import.meta.url)));
+  const [x, y] = gridPoint(konjiam, konjiam.bounds[2], konjiam.bounds[1]);
+  assert.ok(x >= 0 && x < 1 && y >= 0 && y < 1);
+  const [right, bottom] = gridPoint(konjiam, konjiam.bounds[0], konjiam.bounds[3]);
+  assert.ok(Math.abs(right - konjiam.width) < 1.01 && Math.abs(bottom - konjiam.height) < 1.01);
 });
