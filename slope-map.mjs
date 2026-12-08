@@ -130,7 +130,8 @@ function matchFeatures(features, officialItems, aliases = {}) {
       return {
         ...exact[0],
         name: exact.map(item => item.name).join(' / '),
-        label: prefix.length >= 2 ? prefix : '',
+        // "제우스 Ⅲ" and "제우스 Ⅲ-1" share a trail: the shorter name covers both.
+        label: exact.find(({ name }) => exact.every(item => item.name.startsWith(name)))?.name || (prefix.length >= 2 ? prefix : ''),
         open: exact.some(item => item.open),
         grooming: exact.some(item => item.grooming),
         sessions,

@@ -62,7 +62,11 @@
     }
   },
   "high1": {
-    "팰리스 곤돌라": "하이원 곤돌라"
+    "팰리스 곤돌라": "하이원 곤돌라",
+    "제우스 (Zeus) Ⅲ": ["제우스3", "제우스3-1"],
+    "제우스 (Zeus) Ⅲ-1": "제우스3-1",
+    "아테나 (Athena) Ⅲ": ["아테나3", "아테나3-1"],
+    "아테나 (Athena) Ⅲ-1": "아테나3-1"
   },
   "jisan": {
     "_ways": {
@@ -112,7 +116,9 @@
       "533196095": {"name": "레드골드브릿지", "name_en": "Red to Gold"},
       "533192155": {"name": "골드밸리", "name_en": "Gold Valley"},
       "533192156": {"name": "골드밸리", "name_en": "Gold Valley"},
-      "533406248": {"name": "뉴옐로우", "name_en": "New Yellow"},
+      "533406246": {"name": "뉴옐로우", "name_en": "New Yellow"},
+      "533406247": {"name": "옐로우", "name_en": "Yellow"},
+      "533406248": {"name": "옐로우", "name_en": "Yellow"},
       "533401531": {"name": "메가그린", "name_en": "Mega Green"},
       "1562973111": {"name": "옐로우", "name_en": "Yellow"}
     }
@@ -152,6 +158,7 @@
       "334275681": {"name": "호크2", "name_en": "Hawk 2"},
       "531574385": {"name": "호크1", "name_en": "Hawk 1"},
       "334275682": {"name": "익스트림 파크", "name_en": "Extreme Park"},
+      "334275683": {"name": "키위", "name_en": "Kiwi", "difficulty": "intermediate"},
       "334275684": {"name": "듀크", "name_en": "Duke"},
       "334275685": {"name": "도도", "name_en": "Dodo"},
       "334275689": {"name": "모글", "name_en": "Mogul"},
@@ -202,6 +209,8 @@
   },
   "wellihilli": {
     "D+": "델타플러스 D+",
+    "D2": "하프파이프",
+    "A1 (펀파크)": "알파 A1",
     "_ways": {
       "1036272167": {"name": "델타 무빙워크", "name_en": "Delta Moving Walk"}
     }
