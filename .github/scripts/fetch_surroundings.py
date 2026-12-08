@@ -3,8 +3,9 @@
 
 Buildings come from Overture Maps, which adds the East Asian Buildings dataset (Shi et al., CC BY 4.0) to
 OpenStreetMap; everything else comes from saved OSM extracts. Writes slope_maps/surroundings.json:
-{resort: {buildings: [{points, height?}], parking: [...], roads: [...], water: [...]}}. Names shown on the map are
-in slope_maps/places.json, written by hand. Run by hand, like the map builder:
+{resort: {buildings: [{points, height?, roof?, roofColor?, wallColor?}], parking: [...], roads: [...], water: [...]}}. Names shown on the map are
+in slope_maps/places.json, written by hand, and the floors, roofs and colours of hotels and condos, with the buildings
+both datasets miss, in slope_maps/building_details.json. Run by hand, like the map builder:
   uv run --with requests,pillow,shapely,duckdb .github/scripts/fetch_surroundings.py --osm DIR
 """
 import argparse
@@ -14,8 +15,8 @@ import pathlib
 import sys
 import xml.etree.ElementTree as ElementTree
 
-from shapely.geometry import LineString, Polygon, shape
-from shapely.ops import linemerge, unary_union
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, shape
+from shapely.ops import linemerge, unary_union, voronoi_diagram
 
 import build_slope_maps as maps
 
@@ -23,6 +24,7 @@ OVERTURE = 's3://overturemaps-us-west-2/release/{release}/theme=buildings/type=b
 REACH_M = {'buildings': 320, 'parking': 320, 'roads': 450, 'water': 320}
 ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'living_street'}
 FLOOR_M = 3.3
+LOW_FLOOR_M = 4.2               # Ski houses and lobbies have higher floors.
 REBUILT = {'seoul'}               # An apartment complex covers the old runs today.
 
 
@@ -72,7 +74,16 @@ def kind_of(tags, closed):
     return None
 
 
-def surroundings(runs, lifts, outlines, buildings, ways):
+def wings(ring, details):
+    """Splits a footprint between the details of its wings, each wing taking the ground nearest to its point."""
+    if len(details) < 2:
+        return [(ring, details[0][1] if details else None)]
+    cells = voronoi_diagram(MultiPoint([point for point, _ in details]), envelope=ring.buffer(50))
+    return [(part, detail) for point, detail in details for cell in cells.geoms if cell.contains(point)
+            for piece in [ring.intersection(cell)] for part in getattr(piece, 'geoms', [piece]) if part.area > 20]
+
+
+def surroundings(runs, lifts, outlines, details, buildings, ways):
     plane = Plane(*runs[0]['coords'][0])
     lines = unary_union([LineString(plane.forward(feature['coords'])) for feature in runs + lifts])
     rings = [ring for run in runs for ring in run.get('outline') or outlines.get(str(run['id'])) or ([run['coords']] if run['area'] else [])]
@@ -81,6 +92,9 @@ def surroundings(runs, lifts, outlines, buildings, ways):
     near = {kind: lines.buffer(reach) for kind, reach in REACH_M.items()}
     result = {kind: [] for kind in REACH_M}
 
+    placed = [(Point(plane.forward([detail['point']])[0]), detail) for detail in details if 'point' in detail]
+    footprints = [(Polygon(plane.forward(detail['outline'])), None, True, [(None, detail)]) for detail in details if 'outline' in detail]
+    drawn_by_hand = unary_union([ring for ring, *_ in footprints])
     for geometry, height, mapped in buildings:
         for part in getattr(geometry, 'geoms', [geometry]):
             ring = Polygon(plane.forward([(lat, lon) for lon, lat in part.exterior.coords])).buffer(0)
@@ -90,11 +104,24 @@ def surroundings(runs, lifts, outlines, buildings, ways):
             # of the ski jumps as buildings.
             if ring.intersection(drawn if mapped else snow).area > 0.25 * ring.area:
                 continue
-            for piece in getattr(ring.simplify(0.8), 'geoms', [ring.simplify(0.8)]):
-                item = {'points': plane.back(piece.exterior.coords)}
-                if height:
-                    item['height'] = round(height)
-                result['buildings'].append(item)
+            if ring.intersection(drawn_by_hand).area < 0.5 * ring.area:
+                footprints += [(piece, height, mapped, []) for piece in getattr(ring.simplify(0.8), 'geoms', [ring.simplify(0.8)])]
+    # A tower can be mapped inside the outline of its podium: the smaller footprint gets its details.
+    for entry in placed:
+        around = [footprint for footprint in footprints if footprint[0].contains(entry[0])]
+        if around:
+            min(around, key=lambda footprint: footprint[0].area)[3].append(entry)
+    known = unary_union([ring for ring, *_, inside in footprints if inside])
+    for ring, height, _, inside in footprints:
+        # Both datasets can hold the same building; the one with details stands for both.
+        if not inside and ring.intersection(known).area > 0.6 * ring.area:
+            continue
+        for part, detail in wings(ring, inside):
+            detail = detail or {}
+            floors = detail.get('floors')
+            metres = detail.get('height') or (floors and floors * (FLOOR_M if floors > 3 else LOW_FLOOR_M)) or height
+            result['buildings'].append({'points': plane.back(part.exterior.coords), **({'height': round(metres)} if metres else {}),
+                                        **{key: detail[key] for key in ('roof', 'roofColor', 'wallColor') if key in detail}})
     roads = {True: [], False: []}
     for tags, coords in ways:
         kind = kind_of(tags, coords[0] == coords[-1] and len(coords) > 3)
@@ -133,11 +160,12 @@ def main():
     boxes = {resort_id: maps.padded([c for feature in runs + lifts for c in feature['coords']], 500, runs[0]['coords'][0][0])
              for resort_id, (runs, lifts) in features.items()}
     buildings = overture_buildings(boxes, args.release)
+    details = json.loads((maps.DATA / 'building_details.json').read_text())
     result = {}
     for resort_id, (runs, lifts) in features.items():
         south, west, north, east = boxes[resort_id]
         here = [item for item in buildings if west < item[0].centroid.x < east and south < item[0].centroid.y < north]
-        result[resort_id] = surroundings(runs, lifts, sources.outlines.get(resort_id) or {}, here,
+        result[resort_id] = surroundings(runs, lifts, sources.outlines.get(resort_id) or {}, details.get(resort_id) or [], here,
                                          osm_ways(pathlib.Path(args.osm) / f'{resort_id}.xml'))
         print(resort_id, {kind: len(items) for kind, items in result[resort_id].items()}, file=sys.stderr)
     (maps.DATA / 'surroundings.json').write_text(json.dumps(result, separators=(',', ':')) + '\n')

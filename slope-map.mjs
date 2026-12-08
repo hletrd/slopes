@@ -4,6 +4,7 @@
 // the part of the grid around the runs: 2D shows only that, 3D shows the mountains around it too.
 // Three.js loads only when a 3D view opens; both builds below are the same jsDelivr module, so OrbitControls
 // shares the one Three.js instance.
+import { createBuildings } from './slope-map-buildings.mjs';
 import { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark } from './resort-bookmarks.mjs';
 import { saveImage } from './save-image.mjs';
 import { SLOPE_SESSIONS, currentOperatingPhase } from './slope-status.mjs';
@@ -936,21 +937,8 @@ export async function mountSlopeMap(container, options) {
       }
       scene.add(lifts);
 
-      // Each building is its footprint, raised from the lowest ground under it to a flat roof.
-      const buildings = new THREE.Group();
-      const buildingMaterials = [new THREE.MeshLambertMaterial({ color: '#d3a878' }), new THREE.MeshLambertMaterial({ color: '#f1e6d6' })];
-      for (const { points, height } of meta.buildings || []) {
-        const corners = points.map(([x, y]) => toWorld(x, y));
-        const ground = corners.map(({ y }) => y);
-        const bottom = Math.min(...ground);
-        const middle = ground.reduce((sum, y) => sum + y, 0) / ground.length;
-        const metres = height || (polygonArea(points) * mpp ** 2 > 250 ? 14 : 7);
-        const shape = new THREE.Shape(corners.map(({ x, z }) => new THREE.Vector2(x, -z)));
-        const body = new THREE.ExtrudeGeometry(shape, { depth: Math.max(middle - bottom + metres * EXAGGERATION, Math.max(...ground) - bottom + 3), bevelEnabled: false });
-        body.rotateX(-Math.PI / 2).translate(0, bottom, 0);
-        buildings.add(new THREE.Mesh(body, buildingMaterials));
-      }
-      scene.add(buildings);
+      const buildings = createBuildings(THREE, renderer, meta.buildings || [], toWorld, EXAGGERATION);
+      scene.add(buildings.group);
 
       const highlightMaterial = new THREE.LineBasicMaterial({ color: '#ffd43b' });
       let highlightLine = null;
@@ -970,6 +958,7 @@ export async function mountSlopeMap(container, options) {
       controls.target.copy(defaultTarget);
       controls.enableDamping = true;
       controls.maxPolarAngle = Math.PI * 0.47;
+      controls.screenSpacePanning = false;   // Panning follows the ground instead of sinking into it.
       controls.minDistance = reach * 0.12;
       controls.maxDistance = span;
       controls.update();
@@ -1223,8 +1212,7 @@ export async function mountSlopeMap(container, options) {
           overlayMaterial.dispose();
           lifts.children.forEach(line => line.geometry.dispose());
           cableMaterial.dispose();
-          buildings.children.forEach(({ geometry: body }) => body.dispose());
-          buildingMaterials.forEach(item => item.dispose());
+          buildings.dispose();
           renderer.dispose();
           renderer.forceContextLoss();
           renderer.domElement.remove();

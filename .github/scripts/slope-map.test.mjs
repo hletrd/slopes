@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { boundingRectangle } from '../../slope-map-buildings.mjs';
 import { normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg } from '../../slope-map.mjs';
 
 const meta = {
@@ -131,6 +132,13 @@ test('featureMetrics computes length, elevation range, drop, and grade', () => {
   assert.equal(metrics.gradePct, 100);
   assert.equal(metrics.gradeDeg, 45);
   assert.equal(metrics.lengthM, 141);
+});
+
+test('a building\'s roof follows its long side', () => {
+  const turn = ([x, z]) => [x * 0.6 - z * 0.8, x * 0.8 + z * 0.6];
+  const rectangle = boundingRectangle([[0, 0], [40, 0], [40, 12], [0, 12]].map(turn));
+  assert.ok(Math.abs(rectangle.long - 20) < 1e-6 && Math.abs(rectangle.short - 6) < 1e-6);
+  assert.ok(Math.abs(Math.abs(rectangle.direction[0]) - 0.6) < 1e-6);
 });
 
 test('a GPS position lands on the same grid pixel as the map data', () => {

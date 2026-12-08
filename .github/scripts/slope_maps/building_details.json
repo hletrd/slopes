@@ -1,0 +1,142 @@
+{
+  "alpensia": [
+    {"name": "인터컨티넨탈 호텔", "point": [37.65801, 128.669318], "floors": 7, "roof": "gable", "roofColor": "#7a4a44", "wallColor": "#cfc4ae"},
+    {"name": "알펜시아 평창 호텔(홀리데이인 리조트)", "point": [37.657032, 128.673364], "floors": 7, "roof": "gable", "roofColor": "#4d5358", "wallColor": "#d2c9b8"},
+    {"name": "홀리데이인 스위트 둥근 끝", "point": [37.6575, 128.67258], "floors": 6, "roof": "hip", "roofColor": "#3f4348", "wallColor": "#b5a78f"},
+    {"name": "리테일빌리지 콘도", "point": [37.657717, 128.674443], "floors": 5, "roof": "gable", "roofColor": "#4b555c", "wallColor": "#cdb98f"}
+  ],
+  "alpine": [
+    {"name": "파크로쉬 리조트", "point": [37.474691, 128.611166], "floors": 12, "wallColor": "#e8e6ea"}
+  ],
+  "alps": [
+    {"name": "알프스리조트 콘도 바깥 동", "point": [38.267168, 128.381612], "floors": 11, "roof": "gable", "roofColor": "#7b5a4e", "wallColor": "#d9a79c"},
+    {"name": "알프스리조트 콘도 바깥 동", "point": [38.267706, 128.380695], "floors": 11, "roof": "gable", "roofColor": "#7b5a4e", "wallColor": "#d9a79c"},
+    {"name": "알프스리조트 콘도 바깥 동", "point": [38.267724, 128.37988], "floors": 11, "roof": "gable", "roofColor": "#7b5a4e", "wallColor": "#d9a79c"},
+    {"name": "알프스리조트 콘도 동남쪽 동", "point": [38.266691, 128.381362], "floors": 8, "roof": "gable", "roofColor": "#9c5a55", "wallColor": "#eeecea"},
+    {"name": "알프스리조트 빌라형 콘도", "point": [38.267183, 128.381072], "floors": 4, "roof": "gable", "roofColor": "#7b5a4e", "wallColor": "#d8c6bf"},
+    {"name": "알프스리조트 빌라형 콘도", "point": [38.267417, 128.380363], "floors": 4, "roof": "gable", "roofColor": "#7b5a4e", "wallColor": "#d8c6bf"},
+    {"name": "알프스리조트 빌라형 콘도", "point": [38.26692, 128.379703], "floors": 4, "roof": "gable", "roofColor": "#7b5a4e", "wallColor": "#d8c6bf"}
+  ],
+  "bearstown": [
+    {"name": "타워콘도", "point": [37.796334, 127.247668], "floors": 11, "wallColor": "#eeeeec"}
+  ],
+  "eaglevalley": [
+    {"name": "수안보파크호텔", "point": [36.844315, 127.980739], "floors": 4, "roofColor": "#b5645a", "wallColor": "#c98f86"}
+  ],
+  "edenvalley": [
+    {"name": "에덴밸리 콘도 동쪽 본관", "point": [35.42908, 128.9849], "floors": 9, "roof": "hip", "roofColor": "#c9742f", "wallColor": "#efe9de"}
+  ],
+  "elysian": [
+    {"name": "콘도", "outline": [[37.822774, 127.589761], [37.822774, 127.589979], [37.822158, 127.589979], [37.822158, 127.589761], [37.822774, 127.589761]], "floors": 15, "roof": "hip", "roofColor": "#4c4c4e", "wallColor": "#ece9e0"}
+  ],
+  "high1": [
+    {"name": "마운틴콘도 A동", "point": [37.208859, 128.826407], "floors": 5, "roof": "gable", "roofColor": "#7a5a48", "wallColor": "#e6dccb"},
+    {"name": "마운틴콘도 B동", "point": [37.209525, 128.826794], "floors": 5, "roof": "gable", "roofColor": "#7a5a48", "wallColor": "#e6dccb"},
+    {"name": "마운틴콘도 C동", "point": [37.209372, 128.827928], "floors": 5, "roof": "gable", "roofColor": "#7a5a48", "wallColor": "#e6dccb"},
+    {"name": "마운틴콘도 D동", "point": [37.208645, 128.827769], "floors": 5, "roof": "gable", "roofColor": "#7a5a48", "wallColor": "#e6dccb"},
+    {"name": "마운틴콘도 E동", "point": [37.208177, 128.827287], "floors": 5, "roof": "gable", "roofColor": "#7a5a48", "wallColor": "#e6dccb"},
+    {"name": "마운틴콘도 F동", "point": [37.207215, 128.82821], "floors": 9, "wallColor": "#cfcfcb"},
+    {"name": "마운틴콘도 G동", "point": [37.206259, 128.827907], "floors": 9, "wallColor": "#cfcfcb"},
+    {"name": "마운틴콘도 T동", "point": [37.206365, 128.828443], "floors": 5, "wallColor": "#cfcfcb"},
+    {"name": "마운틴 플라자", "point": [37.206693, 128.82708], "floors": 5},
+    {"name": "마운틴 스키하우스", "point": [37.208167, 128.825957], "floors": 3, "roof": "gable", "roofColor": "#7a5a48"},
+    {"name": "마운틴 허브", "point": [37.194449, 128.819931], "floors": 2},
+    {"name": "힐콘도 A동", "point": [37.206139, 128.838606], "floors": 8, "wallColor": "#d9d6cc"},
+    {"name": "힐콘도 B동", "point": [37.206531, 128.838329], "floors": 6, "wallColor": "#d9d6cc"},
+    {"name": "힐콘도 C동", "point": [37.205528, 128.837888], "floors": 9, "wallColor": "#d9d6cc"},
+    {"name": "힐콘도 D동", "point": [37.205911, 128.837792], "floors": 8, "wallColor": "#d9d6cc"},
+    {"name": "힐콘도 E동", "point": [37.206387, 128.836733], "floors": 7, "wallColor": "#d9d6cc"},
+    {"name": "힐콘도 F동", "point": [37.206738, 128.836429], "floors": 8, "wallColor": "#d9d6cc"},
+    {"name": "힐콘도 T동", "point": [37.207163, 128.836923], "floors": 4, "wallColor": "#d9d6cc"},
+    {"name": "팰리스호텔 객실동", "point": [37.1732, 128.84296], "floors": 5, "roof": "gable", "roofColor": "#4a4a4c", "wallColor": "#ebe9e2"},
+    {"name": "팰리스호텔 곤돌라 탑승장 건물", "point": [37.1742, 128.84254], "floors": 3, "roof": "pyramid", "roofColor": "#6f6d5c", "wallColor": "#ddd6c6"},
+    {"name": "밸리 스키하우스", "outline": [[37.205199, 128.8392], [37.205116, 128.840246], [37.204548, 128.840141], [37.204788, 128.83907], [37.205199, 128.8392]], "floors": 3, "roof": "hip", "roofColor": "#6f95a5", "wallColor": "#e8d9b8"},
+    {"name": "밸리콘도", "outline": [[37.206171, 128.839653], [37.206103, 128.839967], [37.205301, 128.839706], [37.20537, 128.839392], [37.206171, 128.839653]], "floors": 5, "roof": "hip", "roofColor": "#6f95a5", "wallColor": "#e8d9b8"},
+    {"name": "밸리콘도", "outline": [[37.206144, 128.839897], [37.205884, 128.840333], [37.205712, 128.840176], [37.205884, 128.839793], [37.206144, 128.839897]], "floors": 5, "roof": "hip", "roofColor": "#6f95a5", "wallColor": "#e8d9b8"},
+    {"name": "밸리콘도", "outline": [[37.205486, 128.839706], [37.205438, 128.84042], [37.205233, 128.840402], [37.205281, 128.839653], [37.205486, 128.839706]], "floors": 5, "roof": "hip", "roofColor": "#6f95a5", "wallColor": "#e8d9b8"}
+  ],
+  "jisan": [
+    {"name": "지산 메이플콘도", "point": [37.218966, 127.34208], "floors": 4, "roof": "gable", "roofColor": "#55565a", "wallColor": "#f2f1ec"}
+  ],
+  "konjiam": [
+    {"name": "웨스트 빌리지", "point": [37.338098, 127.293546], "floors": 12, "roof": "gable", "roofColor": "#5d6a68", "wallColor": "#d1bd8c"},
+    {"name": "이스트 빌리지", "point": [37.338017, 127.294637], "floors": 12, "roof": "gable", "roofColor": "#5d6a68", "wallColor": "#d1bd8c"},
+    {"name": "이스트/웨스트 연결부", "point": [37.33797, 127.29412], "floors": 2, "roof": "gable", "roofColor": "#3f8f80"},
+    {"name": "L빌리지", "point": [37.337292, 127.296544], "floors": 11, "roof": "gable", "roofColor": "#3f8f80", "wallColor": "#d1bd8c"}
+  ],
+  "masikryong": [
+    {"name": "마식령호텔 1호동 1호동", "point": [39.062822, 127.251632], "floors": 9, "roofColor": "#b04a38", "wallColor": "#b8735c"},
+    {"name": "마식령호텔 1호동 1호동 북쪽", "point": [39.063229, 127.251842], "floors": 9, "roofColor": "#b04a38", "wallColor": "#b8735c"},
+    {"name": "마식령호텔 2호동 2호동", "point": [39.062455, 127.251], "floors": 5, "roof": "hip", "roofColor": "#b04a38", "wallColor": "#b8735c"}
+  ],
+  "mona": [
+    {"name": "드래곤밸리호텔 객실동", "point": [37.64578, 128.68022], "floors": 11, "roof": "gable", "roofColor": "#b8483c", "wallColor": "#f2f2f0"},
+    {"name": "드래곤밸리호텔 저층부", "point": [37.64578, 128.68081], "floors": 2, "roof": "gable", "roofColor": "#b8483c", "wallColor": "#f2f2f0"},
+    {"name": "드래곤프라자", "point": [37.644508, 128.679307], "floors": 2, "roof": "gable", "roofColor": "#5c4a44", "wallColor": "#eceae4"},
+    {"name": "타워프라자", "point": [37.645264, 128.682141], "floors": 2, "roofColor": "#4d4844", "wallColor": "#cfc8bd"},
+    {"name": "블리스힐스테이", "point": [37.64619, 128.683446], "floors": 8, "wallColor": "#c9c5ad"},
+    {"name": "그린피아콘도 A동", "outline": [[37.643726, 128.676922], [37.643726, 128.677296], [37.642904, 128.677296], [37.642904, 128.676922], [37.643726, 128.676922]], "floors": 12, "roof": "gable", "roofColor": "#4c3f3f", "wallColor": "#ecebe6"},
+    {"name": "그린피아콘도 B동", "outline": [[37.642459, 128.676861], [37.642459, 128.677209], [37.641842, 128.677209], [37.641842, 128.676861], [37.642459, 128.676861]], "floors": 14, "roof": "gable", "roofColor": "#4c3f3f", "wallColor": "#ecebe6"}
+  ],
+  "muju": [
+    {"name": "호텔티롤", "point": [35.890794, 127.738882], "floors": 5, "roof": "gable", "roofColor": "#4a4643", "wallColor": "#f0efeb"},
+    {"name": "가족호텔 개나리동", "point": [35.892387, 127.732686], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 진달래동", "point": [35.892508, 127.733643], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 코스모스동", "point": [35.893141, 127.734742], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 백합동", "point": [35.892576, 127.734799], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 해바라기동", "point": [35.893224, 127.733542], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 민들레동", "point": [35.891526, 127.732269], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 한솔동", "point": [35.888386, 127.730258], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 두솔동", "point": [35.888926, 127.730776], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 세솔동", "point": [35.889519, 127.731823], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 네솔동", "point": [35.890261, 127.733557], "floors": 5, "roof": "gable", "roofColor": "#5a4a42", "wallColor": "#efede4"},
+    {"name": "가족호텔 은님동", "point": [35.892605, 127.738042], "floors": 4, "roof": "hip", "roofColor": "#4d342f", "wallColor": "#efede4"},
+    {"name": "가족호텔 금님동", "point": [35.892561, 127.736453], "floors": 4, "roof": "hip", "roofColor": "#4d342f", "wallColor": "#efede4"}
+  ],
+  "o2resort": [
+    {"name": "타워콘도 저층부", "point": [37.170765, 128.946589], "floors": 2, "roof": "gable", "roofColor": "#3f3a3a", "wallColor": "#f0efec"},
+    {"name": "타워콘도 저층부", "point": [37.170886, 128.946868], "floors": 2, "roof": "gable", "roofColor": "#3f3a3a", "wallColor": "#f0efec"},
+    {"name": "유스호스텔", "point": [37.178668, 128.946451], "floors": 5, "roof": "gable"},
+    {"name": "빌라콘도", "point": [37.17121, 128.950202], "floors": 4, "roof": "gable", "roofColor": "#3f3a3a"},
+    {"name": "타워콘도", "outline": [[37.170692, 128.946939], [37.170692, 128.947941], [37.170521, 128.947941], [37.170521, 128.946939], [37.170692, 128.946939]], "floors": 10, "roof": "gable", "roofColor": "#3f3a3a", "wallColor": "#f0efec"},
+    {"name": "타워콘도", "outline": [[37.171144, 128.948045], [37.171144, 128.949073], [37.170973, 128.949073], [37.170973, 128.948045], [37.171144, 128.948045]], "floors": 10, "roof": "gable", "roofColor": "#3f3a3a", "wallColor": "#f0efec"}
+  ],
+  "oakvalley": [
+    {"name": "힐스빌리지", "outline": [[37.409123, 127.807814], [37.409007, 127.808057], [37.408301, 127.807552], [37.408411, 127.807317], [37.409123, 127.807814]], "floors": 12, "roof": "gable", "roofColor": "#6d6566", "wallColor": "#e3cdb8"},
+    {"name": "힐스빌리지", "outline": [[37.407856, 127.808014], [37.407685, 127.808101], [37.407445, 127.807274], [37.407603, 127.807186], [37.407856, 127.808014]], "floors": 14, "roof": "gable", "roofColor": "#6d6566", "wallColor": "#e3cdb8"}
+  ],
+  "phoenix": [
+    {"name": "휘닉스호텔 객실동", "point": [37.58267, 128.32666], "floors": 11, "wallColor": "#b8a89a"},
+    {"name": "휘닉스호텔 저층부", "point": [37.58234, 128.32699], "floors": 3, "wallColor": "#8c6258"},
+    {"name": "블루동(스카이콘도) 타워", "point": [37.58158, 128.327236], "floors": 28, "height": 110, "wallColor": "#d3bd96"},
+    {"name": "블루동 남쪽 날개", "point": [37.5811, 128.32734], "floors": 12, "wallColor": "#d3bd96"},
+    {"name": "블루동 저층부", "point": [37.5814, 128.32705], "floors": 2, "wallColor": "#d3bd96"},
+    {"name": "그린동", "point": [37.580307, 128.32806], "floors": 12, "wallColor": "#d3bd96"},
+    {"name": "오렌지동", "point": [37.579777, 128.329015], "floors": 12, "wallColor": "#d3bd96"},
+    {"name": "유로빌라", "point": [37.579664, 128.327501], "floors": 5},
+    {"name": "유로빌라", "point": [37.579662, 128.32654], "floors": 5},
+    {"name": "유로빌라", "point": [37.580172, 128.327371], "floors": 5},
+    {"name": "유로빌라", "point": [37.579457, 128.327133], "floors": 5},
+    {"name": "유스호스텔", "point": [37.583883, 128.324484], "floors": 5, "roof": "gable", "wallColor": "#e4dfd2"},
+    {"name": "스키하우스", "point": [37.583331, 128.325996], "floors": 3, "roofColor": "#e8e6dc", "wallColor": "#e9e2cf"}
+  ],
+  "vivaldi": [
+    {"name": "소노벨 A동(구 체리동)", "point": [37.644689, 127.679659], "floors": 10, "roof": "gable", "roofColor": "#3f9d82", "wallColor": "#dccbaa"},
+    {"name": "소노벨 B동(구 오크동)", "point": [37.645543, 127.680207], "floors": 20, "wallColor": "#eeeae0"},
+    {"name": "소노벨 C동(구 파인동)", "point": [37.646337, 127.681056], "floors": 12, "roof": "hip", "wallColor": "#e3c48e"},
+    {"name": "소노캄(구 메이플동) 본동", "point": [37.647942, 127.681854], "floors": 16, "roof": "hip", "roofColor": "#5a3a38", "wallColor": "#2f6a55"},
+    {"name": "소노캄(구 메이플동) 남쪽 끝", "point": [37.64757, 127.68167], "floors": 11, "roof": "hip", "roofColor": "#5a3a38", "wallColor": "#5fa287"},
+    {"name": "소노펫(구 노블리안동)", "point": [37.648232, 127.682903], "floors": 8, "roof": "hip", "roofColor": "#5a3a38", "wallColor": "#b9a595"}
+  ],
+  "wellihilli": [
+    {"name": "서관", "point": [37.490961, 128.24988], "floors": 15, "roof": "gable", "roofColor": "#6b6560", "wallColor": "#cfd3cf"},
+    {"name": "본관", "point": [37.490863, 128.250344], "floors": 14, "roof": "gable", "roofColor": "#6b6560", "wallColor": "#d5d5d0"},
+    {"name": "동관", "point": [37.490186, 128.251123], "floors": 12, "roof": "gable", "roofColor": "#6b6560", "wallColor": "#cdd2d4"},
+    {"name": "유스호스텔", "point": [37.491247, 128.248265], "floors": 5, "roof": "pyramid", "roofColor": "#6f6a68", "wallColor": "#e2e2df"}
+  ],
+  "yangdok": [
+    {"name": "려관 5호동 5호동", "point": [39.2012, 126.82912], "floors": 6, "roof": "gable", "roofColor": "#c0705a", "wallColor": "#cbb59c"},
+    {"name": "려관 4호동 4호동", "point": [39.20116, 126.8303], "floors": 6, "roof": "hip", "roofColor": "#c0705a", "wallColor": "#cbb59c"},
+    {"name": "실내온천장 동쪽 원통형", "point": [39.20105, 126.8327], "floors": 3, "roofColor": "#d9c9a8", "wallColor": "#c8683a"}
+  ]
+}
