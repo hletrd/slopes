@@ -14,6 +14,7 @@ const MAX_GOP = 64;
 const OFFLINE_AFTER = 5 * 60 * 1000;
 const OFFLINE_TTL = 60 * 60 * 1000;
 const IMAGE_TTL = 5000;
+const THUMBNAIL_TTL = 60 * 1000;
 const { WespConnection, decryptSiteInfo } = require('../vivaldi.js');
 
 export class CameraPool {
@@ -218,6 +219,9 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
   const imageAllowed = new Set(imageUrls);
   const images = new HlsCache({ allowedHosts: new Set(imageUrls.map(value => value.split('/')[0])), fetchImpl,
     playlistTtl: IMAGE_TTL, errorTtl: IMAGE_TTL, maxObjectBytes: 4 * 1024 * 1024, maxPending: 4, maxQueued: 16 });
+  // Pages cannot read frames out of a YouTube player, so captures on phones use the stream's live thumbnail.
+  const thumbnails = new HlsCache({ allowedHosts: new Set(['i.ytimg.com']), fetchImpl, playlistTtl: THUMBNAIL_TTL,
+    maxObjectBytes: 2 * 1024 * 1024, maxBytes: 16 * 1024 * 1024, maxPending: 4, maxQueued: 16 });
   const wsServer = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const perIp = new Map();
   const server = createServer(async (request, response) => {
@@ -235,7 +239,7 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
       response.end(JSON.stringify({ cameras: pool.stats(), clients: wsServer.clients.size, sent: pool.sent,
         history: [...pool.history].map(([key, entry]) => ({ key, ...entry })),
         hls: { entries: hls.entries.size, bytes: hls.bytes, pending: hls.pending.size,
-          active: hls.active, queued: hls.waiters.length, hits: hls.hits, misses: hls.misses } }));
+          active: hls.active, queued: hls.queued, hits: hls.hits, misses: hls.misses } }));
       return;
     }
     if (url.pathname === '/relay/vivaldi/status' && ['GET', 'HEAD'].includes(request.method)) {
@@ -245,11 +249,12 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
       response.end(JSON.stringify({ offline: pool.offline() }));
       return;
     }
+    const thumbnail = /^\/relay\/youtube\/([\w-]{11})\/((?:maxres|hq)default_live\.jpg)$/.exec(url.pathname);
     const still = /^\/relay\/image\/http\/([^/]+)(\/.*)$/.exec(url.pathname);
-    if (still && ['GET', 'HEAD'].includes(request.method)) {
-      if (!imageAllowed.has(`${still[1]}${still[2]}${url.search}`)) { response.writeHead(403).end(); return; }
+    if ((thumbnail || still) && ['GET', 'HEAD'].includes(request.method)) {
+      if (still && !imageAllowed.has(`${still[1]}${still[2]}${url.search}`)) { response.writeHead(403).end(); return; }
       try {
-        const entry = await images.get(`http://${still[1]}${still[2]}${url.search}`);
+        const entry = await (thumbnail ? thumbnails.get(`https://i.ytimg.com/vi/${thumbnail[1]}/${thumbnail[2]}`) : images.get(`http://${still[1]}${still[2]}${url.search}`));
         if (!/^image\/(?:jpeg|png|webp)$/i.test(entry.type)) throw new Error('Not an image');
         response.setHeader('Content-Type', entry.type);
         response.setHeader('Content-Length', entry.body.length);

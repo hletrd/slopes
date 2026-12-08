@@ -243,6 +243,10 @@ test('still camera pictures are shared for a few seconds and only listed hosts s
   assert.equal((await fetch(`${base}/cam.test:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720&x=1`)).status, 403);
   assert.equal((await fetch(`${base}/page.test/index.html`)).status, 502);
   assert.equal(requests.length, 2);
+  const youtube = base.replace('image/http', 'youtube');
+  assert.equal((await fetch(`${youtube}/kE62d_yM-t8/maxresdefault_live.jpg`)).status, 200);
+  assert.equal(requests.at(-1), 'https://i.ytimg.com/vi/kE62d_yM-t8/maxresdefault_live.jpg');
+  assert.equal((await fetch(`${youtube}/kE62d_yM-t8/other.jpg`)).status, 404);
 });
 
 test('WESP stream updates do not repeat login initialization or restart live video', () => {
@@ -361,7 +365,24 @@ test('simultaneous camera requests wait for capacity instead of failing', async 
   assert.equal(entries.length, 20);
   assert.equal(peak, 2);
   assert.equal(cache.active, 0);
-  assert.equal(cache.waiters.length, 0);
+  assert.equal(cache.queued, 0);
+});
+
+test('a host that hangs does not hold up the others, and a failed refresh keeps the last playlist', async () => {
+  let fail = false;
+  const cache = new HlsCache({ allowedHosts: new Set(['dead.test', 'live.test']), maxPending: 1, maxQueued: 1, playlistTtl: 1,
+    fetchImpl: async url => {
+      if (url.host === 'dead.test') return new Promise(() => {});
+      if (fail) throw new Error('reset');
+      return new Response('#EXTM3U\n#EXTINF:10,\na.ts');
+    } });
+  cache.get('http://dead.test/1.m3u8').catch(() => {});
+  cache.get('http://dead.test/2.m3u8').catch(() => {});
+  await assert.rejects(cache.get('http://dead.test/3.m3u8'), /capacity/);
+  const first = await cache.get('http://live.test/a.m3u8');
+  fail = true;
+  await sleep(5);
+  assert.equal(await cache.get('http://live.test/a.m3u8'), first);
 });
 
 const MUJU = 'http://muju.cache.cdn.cloudn.co.kr/mujuresort/_definst_/cam07.stream';

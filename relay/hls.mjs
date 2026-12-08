@@ -28,17 +28,16 @@ export function rewritePlaylist(text, base, allowedHosts) {
 
 export class HlsCache {
   constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 128 * 1024 * 1024,
-    maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 16, maxQueued = 64,
-    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, tokens = null }) {
+    maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 12, maxQueued = 64,
+    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null }) {
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
-      playlistTtl, masterTtl, segmentTtl, errorTtl, tokens });
+      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens });
     this.entries = new Map();
     this.pending = new Map();
     this.bytes = 0;
     this.hits = 0;
     this.misses = 0;
-    this.active = 0;
-    this.waiters = [];
+    this.hosts = new Map();   // Download slots per host, so one slow resort cannot hold up the others.
   }
 
   async get(value) {
@@ -61,7 +60,7 @@ export class HlsCache {
       this.hits++;
       return this.pending.get(key);
     }
-    if (this.pending.size >= this.maxPending + this.maxQueued) throw new Error('Stream fetch capacity reached');
+    if (this.lane(url.host).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
     this.misses++;
     const request = this.loadQueued(url);
     this.pending.set(key, request);
@@ -70,6 +69,8 @@ export class HlsCache {
       this.store(key, entry);
       return entry;
     } catch (error) {
+      // A live playlist that is a few seconds old keeps players going; an error would stop them.
+      if (cached?.playlist && Date.now() - cached.expires < this.staleMs) return cached;
       this.store(key, { error, body: Buffer.alloc(0), expires: Date.now() + this.errorTtl });
       throw error;
     } finally {
@@ -77,13 +78,22 @@ export class HlsCache {
     }
   }
 
+  get active() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.active, 0); }
+  get queued() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.waiters.length, 0); }
+
+  lane(host) {
+    if (!this.hosts.has(host)) this.hosts.set(host, { active: 0, waiters: [] });
+    return this.hosts.get(host);
+  }
+
   async loadQueued(url) {
-    if (this.active < this.maxPending) this.active++;
-    else await new Promise(resolve => this.waiters.push(resolve));
+    const lane = this.lane(url.host);
+    if (lane.active < this.maxPending) lane.active++;
+    else await new Promise(resolve => lane.waiters.push(resolve));
     try { return await this.load(url); }
     finally {
-      const next = this.waiters.shift();
-      if (next) next(); else this.active--;
+      const next = lane.waiters.shift();
+      if (next) next(); else lane.active--;
     }
   }
 
@@ -148,7 +158,7 @@ export class HlsCache {
         ttl = master ? this.masterTtl : target ? Math.max(this.playlistTtl, Math.min(5000, Number(target[1]) * 500)) : this.playlistTtl;
         body = Buffer.from(rewritePlaylist(text, url, this.allowedHosts));
       }
-      return { body, type: playlist ? 'application/vnd.apple.mpegurl' : type,
+      return { playlist, body, type: playlist ? 'application/vnd.apple.mpegurl' : type,
         maxAge: !playlist && media ? Math.floor(this.segmentTtl / 1000) : 0, expires: Date.now() + ttl };
     }
     throw new Error('Too many redirects');
