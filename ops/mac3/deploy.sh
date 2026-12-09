@@ -11,6 +11,7 @@ rsync -a --delete --exclude node_modules --exclude __pycache__ --exclude config.
 rsync -a vivaldi.js stream-routing.mjs "$HOST:$DEST/"
 rsync -a ops/mac3/compose.yaml "$HOST:$DEST/compose.yaml"
 rsync -a ops/mac3/cron/ .github/scripts/requirements.txt "$HOST:$DEST/cron/"
+rsync -a ops/mac3/runner/ "$HOST:$DEST/runner/"
 rsync -a ops/mac3/letsencrypt.sh ops/mac3/kr.atik.slopes-le-renew.plist "$HOST:$DEST/ops/"
 rsync -a ops/mac3/nginx/ski.conf "$HOST:flash-shared/minecraft-ops/nginx/conf.d/ski.conf"
 ssh "$HOST" 'set -e; export PATH=/Applications/Docker.app/Contents/Resources/bin:$PATH

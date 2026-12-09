@@ -57,6 +57,22 @@ services:
     mem_limit: 1g
     networks: [edge]
 
+  runner:
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    build: runner
+    image: slopes-runner:local
+    container_name: slopes-runner
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+    volumes:
+      - ./runner-data:/state
+    mem_limit: 4g
+    cpus: 4
+
 networks:
   edge:
     external: true
