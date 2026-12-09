@@ -129,7 +129,7 @@ server {
 
 ## 4. Scheduled jobs
 
-GitHub's scheduled workflows fired only once or twice a day, so the catalog refresh runs from cron on the web server. `ops/cron/scraper.sh` resets a dedicated clone to `origin/master`, runs the scraper with a virtual environment, validates `links.json` and replaces `links.json`, `sitemap.xml` and `videos+ld.json` in `/var/www/ski` atomically. The `웹캠 링크 업데이트` workflow remains for manual runs.
+GitHub's scheduled workflows fired only once or twice a day, so the catalog refresh runs from cron on the web server. `ops/cron/scraper.sh` resets a dedicated clone to `origin/master`, runs the scraper with a virtual environment, validates `links.json` and replaces `links.json`, `sitemap.xml` and `videos+ld.json` in `/var/www/ski` atomically. The jobs run in the `slopes-cron` container on Mac mini #3 (`ops/mac3/`); the weather API keys are files in its `secrets/` directory there. The manual GitHub workflows that deployed to the OCI server were removed on 2026-12-09.
 
 ```bash
 base=/home/ubuntu/slopes-cron
