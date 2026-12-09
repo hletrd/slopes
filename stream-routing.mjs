@@ -1,7 +1,9 @@
-// HTTPS CDN/service streams play directly. HTTP-only streams need TLS bridging.
+// Origins with a valid HTTPS certificate and CORS on playlists and segments play directly from the source,
+// resort-operated or CDN alike. Only HTTP-only hosts and hosts whose certificate does not match go through the relay.
 const EXTERNAL_HOSTS = new Set([
   'konjiam.live.cdn.cloudn.co.kr', 'muju.cache.cdn.cloudn.co.kr',
   'cctv-oak9.ktcdn.co.kr', 'live.wellihillipark.com', 'live.yongpyong.co.kr',
+  'streaming.phoenixhnr.co.kr',
   'ant.livecity.co.kr', 'sn.rtsp.me',
   ...Array.from({ length: 8 }, (_, index) => `webcam0${index + 1}.elysian.co.kr`),
 ]);

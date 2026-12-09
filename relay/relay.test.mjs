@@ -328,8 +328,10 @@ test('HTTPS CDN streams bypass the relay, including saved proxy URLs', () => {
     '/relay/hls/http/konjiam.live.cdn.cloudn.co.kr/konjiam/cam01.stream/playlist.m3u8');
   assert.equal(relayVideoUrl('/stream_proxy/http/118.46.149.144:8080/ramdisk/cam0.m3u8'),
     '/relay/hls/http/118.46.149.144:8080/ramdisk/cam0.m3u8');
-  assert.equal(relayVideoUrl('https://streaming.phoenixhnr.co.kr/hls/bc_02_01.m3u8'),
-    '/relay/hls/https/streaming.phoenixhnr.co.kr/hls/bc_02_01.m3u8');
+  const phoenix = 'https://streaming.phoenixhnr.co.kr/hls/bc_02_01.m3u8';
+  for (const value of [phoenix, '/relay/hls/https/streaming.phoenixhnr.co.kr/hls/bc_02_01.m3u8']) {
+    assert.equal(relayVideoUrl(value), phoenix);
+  }
   assert.equal(relayVideoUrl('8:TW0014A15451'), '8:TW0014A15451');
   assert.equal(relayVideoUrl('https://www.youtube.com/watch?v=example'), 'https://www.youtube.com/watch?v=example');
 });
