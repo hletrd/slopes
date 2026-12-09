@@ -21,6 +21,9 @@ const MAGNETIC_DECLINATION = -8.5;   // Degrees, about the same at every Korean 
 const MOVING_MPS = 1.2;              // From this speed the GPS course beats the compass.
 // GPS mode's camera, in metres from the visitor.
 const GPS_VIEW = { behind: 230, above: 150, ahead: 90, clearance: 60 };
+// The run preview's camera: eye height and how far down the run it looks, in metres; a bend sharper than `bend`
+// degrees at least `minLook` metres down ends the look early. `glide` is the flight there, in milliseconds.
+const PREVIEW = { eye: 1.8, look: 110, minLook: 40, bend: 45, glide: 1800 };
 // Texture side in pixels; phones get less to stay within GPU memory.
 const TEXTURE_MAX = () => (matchMedia('(max-width: 768px)').matches ? 2048 : 4096);
 
@@ -237,19 +240,21 @@ function pointInPolygon(x, y, points) {
   return inside;
 }
 
-function pointAlong(points, fraction) {
-  const half = polylineLength(points) * fraction;
+// The point `distance` pixels along a line, or its last point past the end.
+function pointAtDistance(points, distance) {
   let walked = 0;
   for (let i = 1; i < points.length; i++) {
     const step = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-    if (walked + step >= half) {
-      const t = step ? (half - walked) / step : 0;
+    if (walked + step >= distance) {
+      const t = step ? (distance - walked) / step : 0;
       return [points[i - 1][0] + (points[i][0] - points[i - 1][0]) * t, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * t];
     }
     walked += step;
   }
-  return points[0];
+  return points[points.length - 1];
 }
+
+const pointAlong = (points, fraction) => pointAtDistance(points, polylineLength(points) * fraction);
 
 export function featureMetrics(data, feature) {
   const points = feature?.points || [];
@@ -277,6 +282,47 @@ export function featureMetrics(data, feature) {
     gradeDeg: Math.round(gradeDeg * 10) / 10,
     gradePct: Math.round(gradePct),
   };
+}
+
+// Where to stand to look straight down a run, in grid pixels: `eye` at its top and `target`, the point down the run to
+// look at. A line is walked from its higher end, an area from its highest corner to its lowest. The look reaches
+// PREVIEW.look metres down, half of a short run, or as far as the first sharp bend past PREVIEW.minLook.
+export function runPreview(data, run) {
+  const points = run?.points || [];
+  if (points.length < 2) return null;
+  const mpp = data.meta.metersPerPixel;
+  const height = ([x, y]) => heightAt(data, x, y);
+  let line = points;
+  if (run.area) {
+    let high = points[0], low = points[0];
+    for (const point of points) {
+      if (height(point) > height(high)) high = point;
+      if (height(point) < height(low)) low = point;
+    }
+    line = [high, low];
+  } else if (height(points[points.length - 1]) > height(points[0])) {
+    line = [...points].reverse();
+  }
+  const lengthM = polylineLength(line) * mpp;
+  if (lengthM < 2) return null;
+  // An area's highest corner lies on its edge: a step inwards stands on the run.
+  const start = run.area ? Math.min(10, lengthM * 0.1) : 0;
+  const eye = pointAtDistance(line, start / mpp);
+  let look = Math.min(PREVIEW.look, (lengthM - start) / 2);
+  let walked = 0;
+  for (let i = 1; i < line.length - 1; i++) {
+    walked += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) * mpp;
+    if (walked - start >= look) break;
+    if (walked - start < PREVIEW.minLook) continue;
+    // The way from the eye to this vertex against the way on from it, so a jagged first segment does not count.
+    const way = Math.atan2(line[i][1] - eye[1], line[i][0] - eye[0]);
+    const next = Math.atan2(line[i + 1][1] - line[i][1], line[i + 1][0] - line[i][0]);
+    if (Math.abs(Math.atan2(Math.sin(next - way), Math.cos(next - way))) > PREVIEW.bend * Math.PI / 180) {
+      look = walked - start;
+      break;
+    }
+  }
+  return { eye, target: pointAtDistance(line, (start + look) / mpp), lookM: look };
 }
 
 function pointToPolylineDistance(x, y, points) {
@@ -534,6 +580,7 @@ export async function mountSlopeMap(container, options) {
   let ticket = 0;
   let version = 0;
   let selected = null;
+  let previewButton = null;   // The info card's run preview, shown in 3D only.
   let hovered = null;
   let location = null;
   let stopLocating = null;
@@ -742,6 +789,17 @@ export async function mountSlopeMap(container, options) {
     close.addEventListener('click', () => showInfo(null));
     const [head, ...rows] = featureDetails(describeFeature(hit));
     head.append(close);
+    previewButton = null;
+    if (hit.kind === 'run' && runPreview(data, meta.runs[hit.index])) {
+      previewButton = document.createElement('button');
+      previewButton.type = 'button';
+      previewButton.className = 'slope-map-info-preview';
+      previewButton.innerHTML = '<i class="bi bi-person-standing" aria-hidden="true"></i>';
+      previewButton.append(text.preview || '슬로프 미리보기');
+      previewButton.hidden = mode !== '3d';
+      previewButton.addEventListener('click', () => view?.preview?.(hit.index));
+      rows.push(previewButton);
+    }
     infoCard.replaceChildren(head, ...rows);
     infoCard.hidden = false;
   }
@@ -981,6 +1039,11 @@ export async function mountSlopeMap(container, options) {
       controls.minDistance = Math.min(reach * 0.12, GPS_VIEW.behind);
       controls.maxDistance = span;
       controls.update();
+      // A run preview loosens these so the camera can stand on the snow; the default view puts them back.
+      const limits = { minDistance: controls.minDistance, maxPolarAngle: controls.maxPolarAngle };
+      const baseNear = camera.near;
+      const eyeLift = PREVIEW.eye * EXAGGERATION;
+      const groundBelow = point => (heightAt(data, point.x / mpp + meta.width / 2, point.z / mpp + meta.height / 2) - low) * EXAGGERATION;
 
       let frame = 0;
       let visible = true;
@@ -1071,12 +1134,45 @@ export async function mountSlopeMap(container, options) {
         camera.updateMatrixWorld();
         if (flight < 1 || Math.abs(turn) > 0.002 || ride.ground.distanceTo(ground) > 0.1) requestRender();
       };
+      // The run preview's glide from wherever the camera was. It runs in a straight line, which is clear of the
+      // mountains whenever the run's top was in sight, and is kept above the ground when it was not.
+      let glide = null;
+      const glideCamera = () => {
+        const t = glide.duration ? Math.min(1, (performance.now() - glide.started) / glide.duration) : 1;
+        const blend = t * t * (3 - 2 * t);
+        camera.position.lerpVectors(glide.from, glide.position, blend);
+        camera.position.y = Math.max(camera.position.y, groundBelow(camera.position) + eyeLift);
+        controls.target.lerpVectors(glide.fromTarget, glide.target, blend);
+        camera.lookAt(controls.target);
+        camera.updateMatrixWorld();
+        if (t < 1) requestRender();
+        else { glide = null; controls.update(); }
+      };
       const requestRender = () => { if (!frame && !disposed) frame = requestAnimationFrame(render); };
       function render() {
         frame = 0;
         if (!visible || disposed) return;
-        if (following && location) rideCamera();
-        else { ride = null; controls.update(); }
+        if (following && location) { glide = null; rideCamera(); }
+        else if (glide) glideCamera();
+        else {
+          ride = null;
+          controls.update();
+          // Orbiting low around a preview can swing the camera into a hillside.
+          const floor = groundBelow(camera.position) + eyeLift;
+          if (camera.position.y < floor) {
+            camera.position.y = floor;
+            camera.lookAt(controls.target);
+          }
+        }
+        // Near the ground the near plane comes in, so the snow at the visitor's feet is not cut away, and the
+        // highlight, drawn well above the run, would hang in the air before the eye.
+        const clearance = camera.position.y - groundBelow(camera.position);
+        const near = Math.min(baseNear, Math.max(0.2, clearance * 0.4));
+        if (near !== camera.near) {
+          camera.near = near;
+          camera.updateProjectionMatrix();
+        }
+        if (highlightLine) highlightLine.visible = clearance > 40 * scale;
         // The fog starts right behind the farthest run, so the mountains beyond stay out of the picture.
         const farthest = Math.max(...runPoints.map(point => point.distanceTo(camera.position)));
         scene.fog.near = farthest;
@@ -1129,6 +1225,8 @@ export async function mountSlopeMap(container, options) {
       const nearRuns = point => runPoints.some(other => other.distanceTo(point) < reach * 0.25);
       const framed = [...runPoints, ...meta.lifts.map(({ points }) => points.map(([x, y]) => toWorld(x, y))).filter(points => points.every(nearRuns)).flat()];
       const frameView = () => {
+        Object.assign(controls, limits);
+        glide = null;
         const target = defaultTarget.clone();
         camera.position.copy(defaultPos);
         for (let round = 0; round < 12; round++) {
@@ -1189,18 +1287,48 @@ export async function mountSlopeMap(container, options) {
         const hit = pickAt(event.clientX, event.clientY);
         showInfo(sameHit(selected, hit) ? null : hit);
       });
-      controls.addEventListener('start', () => { tooltip.hidden = true; });
+      controls.addEventListener('start', () => { tooltip.hidden = true; glide = null; });
       // Dragging or zooming takes the camera back from GPS mode; a tap on a run does not.
       renderer.domElement.addEventListener('pointermove', event => {
         if (following && down && Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6) setFollowing(false);
       });
       renderer.domElement.addEventListener('wheel', () => setFollowing(false), { passive: true });
 
+      // The terrain mesh's own height at a grid point, which can stand above the smooth heightAt between samples.
+      const surfaceRay = new THREE.Raycaster();
+      const surfaceAt = (x, y) => {
+        const point = toWorld(x, y);
+        surfaceRay.set(new THREE.Vector3(point.x, point.y + 1e4, point.z), new THREE.Vector3(0, -1, 0));
+        const hit = surfaceRay.intersectObject(terrainMesh)[0];
+        if (hit) point.y = Math.max(point.y, hit.point.y);
+        return point;
+      };
+
       let refreshes = 0;
       let reliefDark = dark;
       return {
         setHighlight,
         setLocation: requestRender,
+        // Stands at the top of a run at eye height and looks down it. The orbit then turns around the point looked
+        // at, so dragging looks about and zooming out climbs back up.
+        preview(index) {
+          const plan = runPreview(data, meta.runs[index]);
+          if (!plan) return;
+          setFollowing(false);
+          ride = null;
+          const position = surfaceAt(...plan.eye);
+          position.y += eyeLift;
+          const target = surfaceAt(...plan.target);
+          // Always a little downwards, so the snow ahead fills the lower half of the view.
+          target.y = Math.min(target.y, position.y - 0.05 * Math.hypot(position.x - target.x, position.z - target.z));
+          const offset = position.clone().sub(target);
+          controls.minDistance = Math.min(limits.minDistance, offset.length() * 0.5);
+          controls.maxPolarAngle = Math.max(limits.maxPolarAngle, Math.acos(offset.y / offset.length()) + 0.02);
+          const instant = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          glide = { from: camera.position.clone(), fromTarget: controls.target.clone(), position, target, started: performance.now(), duration: instant ? 0 : PREVIEW.glide };
+          tooltip.hidden = true;
+          requestRender();
+        },
         async capture() {
           // Drawn and read in one go, since the browser clears the WebGL buffer after each frame.
           renderer.render(scene, camera);
@@ -1402,6 +1530,7 @@ export async function mountSlopeMap(container, options) {
   function syncButtons() {
     for (const button of toolbar.querySelectorAll('button[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     if (resetButton) resetButton.hidden = mode !== '3d';
+    if (previewButton) previewButton.hidden = mode !== '3d';
     if (gpsButton) gpsButton.hidden = mode !== '3d';
   }
 
