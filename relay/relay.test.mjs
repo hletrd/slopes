@@ -443,3 +443,16 @@ test('High1 segments arrive in parts, are shared across sessions and fetched ahe
   await assert.rejects(cache.get(`${base}media_w22_6.ts`));
   assert.equal(cache.active, 0);
 });
+
+test('High1 segments that wait too long for a slot fail instead of piling up', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const host = '59.30.12.195:1935';
+  const cache = new HlsCache({ allowedHosts: new Set([host]), fetchImpl: () => new Promise(() => {}) });
+  for (let i = 0; i < 4; i++) cache.get(`http://${host}/ch1.stream/media_w1_${i}.ts`).catch(() => {});
+  const late = assert.rejects(cache.get(`http://${host}/ch1.stream/media_w1_99.ts`), /waited too long/);
+  assert.equal(cache.queued, 1);
+  t.mock.timers.tick(6000);
+  await late;
+  assert.equal(cache.queued, 0);
+  assert.equal(cache.active, 4);
+});

@@ -5,9 +5,10 @@ const PREFIX = '/relay/hls/';
 const SPLIT_HOSTS = new Set(['59.30.12.195:1935']);
 const SPLIT_PARTS = 8;
 const FIRST_PART = 480 * 1024;
-const SPLIT_SEGMENTS = 8;       // Segments at a time, which keeps the relay to 64 connections there.
+const SPLIT_SEGMENTS = 4;       // Segments at a time, so at most 32 connections there. High1's server dropped every stream once while 128 were open.
+const SPLIT_WAIT = 6000;        // A player gives up after 16 s, so a segment that waited longer would arrive too late.
 const SPLIT_TTL = 60000;        // A camera that restarts counts its segments from 1 again.
-const SPLIT_TIMEOUT = 20000;
+const SPLIT_TIMEOUT = 30000;    // Late segments still serve the other viewers.
 const splitSegment = url => SPLIT_HOSTS.has(url.host) && url.pathname.endsWith('.ts');
 
 export function relayUrl(value, base) {
@@ -35,7 +36,7 @@ export function rewritePlaylist(text, base, allowedHosts) {
 }
 
 export class HlsCache {
-  constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 128 * 1024 * 1024,
+  constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 384 * 1024 * 1024,
     maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 12, maxQueued = 64,
     playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null }) {
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
@@ -48,7 +49,7 @@ export class HlsCache {
     this.hosts = new Map();   // Download slots per host, so one slow resort cannot hold up the others.
   }
 
-  async get(value) {
+  async get(value, ahead = false) {
     const url = new URL(value);
     if (!this.allowedHosts.has(url.host) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
       throw new Error('Unlisted stream host');
@@ -69,14 +70,14 @@ export class HlsCache {
       this.hits++;
       return this.pending.get(key);
     }
-    if (this.lane(url).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
+    if (!ahead && this.lane(url).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
     this.misses++;
-    const request = this.loadQueued(url);
+    const request = this.loadQueued(url, ahead);
     this.pending.set(key, request);
     try {
       const entry = await request;
       this.store(key, entry);
-      if (entry.next) this.get(entry.next).catch(() => {});
+      if (entry.next) this.get(entry.next, true).catch(() => {});
       return entry;
     } catch (error) {
       // A live playlist that is a few seconds old keeps players going; an error would stop them.
@@ -98,16 +99,21 @@ export class HlsCache {
     return this.hosts.get(name);
   }
 
-  async loadQueued(url) {
+  async loadQueued(url, ahead) {
     const lane = this.lane(url);
-    const asked = Date.now();
     if (lane.active < lane.limit) lane.active++;
-    else await new Promise(resolve => lane.waiters.push(resolve));
+    else {
+      await new Promise((resolve, reject) => {
+        const timer = splitSegment(url) && setTimeout(() => {
+          lane.waiters.splice(lane.waiters.indexOf(start), 1);
+          reject(new Error('Segment waited too long'));
+        }, SPLIT_WAIT);
+        const start = () => { clearTimeout(timer); resolve(); };
+        if (ahead) lane.waiters.unshift(start); else lane.waiters.push(start);
+      });
+    }
     try {
-      if (!splitSegment(url)) return await this.load(url);
-      // Players have given up on a segment that waited this long.
-      if (Date.now() - asked > SPLIT_TIMEOUT) throw new Error('Segment waited too long');
-      return await this.loadInParts(url);
+      return await (splitSegment(url) ? this.loadInParts(url) : this.load(url));
     }
     finally {
       const next = lane.waiters.shift();
@@ -204,7 +210,7 @@ export class HlsCache {
         const target = /^#EXT-X-TARGETDURATION:(\d+)\s*$/m.exec(text);
         const master = /^#EXT-X-(?:STREAM-INF|I-FRAME-STREAM-INF|MEDIA):/m.test(text);
         ttl = master ? this.masterTtl : target ? Math.max(this.playlistTtl, Math.min(5000, Number(target[1]) * 500)) : this.playlistTtl;
-        // The newest segment is fetched ahead, since it takes nearly as long to arrive as to play.
+        // The newest segment is fetched ahead and first in line, since it takes nearly as long to arrive as to play.
         const newest = text.split(/\r?\n/).findLast(line => line.trim() && !line.startsWith('#'));
         if (newest && splitSegment(new URL(newest, url))) next = new URL(newest, url).href;
         body = Buffer.from(rewritePlaylist(text, url, this.allowedHosts));
