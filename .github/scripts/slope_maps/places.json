@@ -28,7 +28,8 @@
     {"name": "에덴밸리리조트", "name_en": "Eden Valley Resort", "point": [35.42893, 128.98384]}
   ],
   "elysian": [
-    {"name": "스키하우스", "name_en": "Ski House", "point": [37.8148, 127.5929]}
+    {"name": "스키하우스", "name_en": "Ski House", "point": [37.81549, 127.59224]},
+    {"name": "콘도", "name_en": "Condo", "point": [37.82247, 127.58987]}
   ],
   "high1": [
     {"name": "마운틴콘도", "name_en": "Mountain Condo", "point": [37.20957, 128.82771]},
@@ -115,7 +116,7 @@
     {"name": "정상 휴게소", "name_en": "Summit Rest Area", "point": [37.6375, 127.69]}
   ],
   "wellihilli": [
-    {"name": "본관", "name_en": "Main Condo", "point": [37.49098, 128.24982]},
+    {"name": "본관", "name_en": "Main Condo", "point": [37.49058, 128.25051]},
     {"name": "곤돌라 탑승장", "name_en": "Gondola Station", "point": [37.49078, 128.24913]},
     {"name": "유스호스텔", "name_en": "Youth Hostel", "point": [37.49123, 128.24822]},
     {"name": "워터플래닛", "name_en": "Water Planet", "point": [37.49213, 128.25295]},
