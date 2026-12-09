@@ -456,3 +456,37 @@ test('High1 segments that wait too long for a slot fail instead of piling up', a
   assert.equal(cache.queued, 0);
   assert.equal(cache.active, 4);
 });
+
+test('a host that stops accepting connections is left alone for a while, longer each time', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  let calls = 0;
+  let up = false;
+  const cache = new HlsCache({ allowedHosts: new Set(['blocked.test', 'other.test']), errorTtl: 0, fetchImpl: async url => {
+    calls++;
+    if (url.host === 'blocked.test' && !up) throw new TypeError('fetch failed');
+    return new Response('frame');
+  } });
+  for (let i = 0; i < 3; i++) await assert.rejects(cache.get(`http://blocked.test/${i}.ts`), /fetch failed/);
+  await assert.rejects(cache.get('http://blocked.test/3.ts'), /Upstream unavailable/);
+  assert.equal(calls, 3);
+  assert.deepEqual(cache.unavailable.map(({ host }) => host), ['blocked.test']);
+  await cache.get('http://other.test/a.ts');
+  t.mock.timers.tick(30000);
+  await assert.rejects(cache.get('http://blocked.test/4.ts'), /fetch failed/);
+  t.mock.timers.tick(30000);
+  await assert.rejects(cache.get('http://blocked.test/5.ts'), /Upstream unavailable/);
+  t.mock.timers.tick(30000);
+  up = true;
+  await cache.get('http://blocked.test/6.ts');
+  assert.deepEqual(cache.unavailable, []);
+});
+
+test('error responses and our own aborts do not mark a host unavailable', async () => {
+  const cache = new HlsCache({ allowedHosts: new Set(['busy.test']), errorTtl: 0, fetchImpl: async url => {
+    if (url.pathname === '/abort.ts') throw new DOMException('aborted', 'AbortError');
+    return new Response('', { status: 404 });
+  } });
+  for (let i = 0; i < 5; i++) await assert.rejects(cache.get(`http://busy.test/${i}.ts`), /status 404/);
+  for (let i = 0; i < 5; i++) await assert.rejects(cache.get('http://busy.test/abort.ts'), /aborted/);
+  assert.deepEqual(cache.unavailable, []);
+});

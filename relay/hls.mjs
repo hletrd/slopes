@@ -9,6 +9,10 @@ const SPLIT_SEGMENTS = 4;       // Segments at a time, so at most 32 connections
 const SPLIT_WAIT = 6000;        // A player gives up after 16 s, so a segment that waited longer would arrive too late.
 const SPLIT_TTL = 60000;        // A camera that restarts counts its segments from 1 again.
 const SPLIT_TIMEOUT = 30000;    // Late segments still serve the other viewers.
+// A resort's firewall can block the relay that keeps connecting, so a host that stops answering is left alone for a while.
+const DOWN_AFTER = 3;           // Failed connections in a row.
+const DOWN_MIN = 30000;         // Doubles each time the host still does not answer, up to DOWN_MAX.
+const DOWN_MAX = 300000;
 const splitSegment = url => SPLIT_HOSTS.has(url.host) && url.pathname.endsWith('.ts');
 
 export function relayUrl(value, base) {
@@ -47,6 +51,7 @@ export class HlsCache {
     this.hits = 0;
     this.misses = 0;
     this.hosts = new Map();   // Download slots per host, so one slow resort cannot hold up the others.
+    this.health = new Map();  // Failed connections per host.
   }
 
   async get(value, ahead = false) {
@@ -70,6 +75,7 @@ export class HlsCache {
       this.hits++;
       return this.pending.get(key);
     }
+    if (this.down(url.host)) throw new Error('Upstream unavailable');
     if (!ahead && this.lane(url).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
     this.misses++;
     const request = this.loadQueued(url, ahead);
@@ -86,6 +92,27 @@ export class HlsCache {
       throw error;
     } finally {
       this.pending.delete(key);
+    }
+  }
+
+  get unavailable() { return [...this.health].filter(([host]) => this.down(host)).map(([host, { until }]) => ({ host, until })); }
+
+  down(host) { return (this.health.get(host)?.until ?? 0) > Date.now(); }
+
+  async fetchUpstream(url, options) {
+    if (!this.health.has(url.host)) this.health.set(url.host, { failures: 0, wait: 0, until: 0 });
+    const health = this.health.get(url.host);
+    try {
+      const response = await this.fetchImpl(url, options);
+      Object.assign(health, { failures: 0, wait: 0, until: 0 });
+      return response;
+    } catch (error) {
+      // Our own abort of the other parts of a segment says nothing about the host.
+      if (error?.name !== 'AbortError' && ++health.failures >= DOWN_AFTER && !this.down(url.host)) {
+        health.wait = Math.min(DOWN_MAX, health.wait * 2 || DOWN_MIN);
+        health.until = Date.now() + health.wait;
+      }
+      throw error;
     }
   }
 
@@ -113,6 +140,7 @@ export class HlsCache {
       });
     }
     try {
+      if (this.down(url.host)) throw new Error('Upstream unavailable');
       return await (splitSegment(url) ? this.loadInParts(url) : this.load(url));
     }
     finally {
@@ -139,7 +167,7 @@ export class HlsCache {
   async loadInParts(url) {
     const abort = new AbortController();
     const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(SPLIT_TIMEOUT)]);
-    const request = (start, end) => this.fetchImpl(url, { signal, redirect: 'error', headers: { Range: `bytes=${start}-${end}` } });
+    const request = (start, end) => this.fetchUpstream(url, { signal, redirect: 'error', headers: { Range: `bytes=${start}-${end}` } });
     const part = async (response, start, end, total) => {
       if (response.status !== 206 || response.headers.get('content-range') !== `bytes ${start}-${end}/${total}`) throw new Error('Unexpected segment part');
       const body = Buffer.from(await response.arrayBuffer());
@@ -173,7 +201,7 @@ export class HlsCache {
         throw new Error('Unlisted redirect host');
       }
       if (isDirectStream(url)) return { redirect: url.href, body: Buffer.alloc(0), expires: Date.now() + this.masterTtl };
-      const response = await this.fetchImpl(url, { signal, redirect: 'manual' });
+      const response = await this.fetchUpstream(url, { signal, redirect: 'manual' });
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         await response.body?.cancel();
         url = new URL(response.headers.get('location'), url);
