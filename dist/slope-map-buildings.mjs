@@ -1,4 +1,5 @@
-// The 3D slope map's buildings: walls with rows of windows, and flat, gable, hip or pyramid roofs.
+// The 3D slope map's buildings: walls with rows of windows, and flat, gable, hip or pyramid roofs; stands are seats rising
+// away from the side they face.
 const FLOOR_M = 3.3;
 const BAY_M = 4;
 const ROOF = '#c9a27a';
@@ -60,36 +61,75 @@ function inset(ring, distance) {
   return after > 0.25 * before && after < before ? moved : null;
 }
 
+// The ground under a footprint's walls: the terrain can dip between two corners, so this samples along each side too.
+export function wallBase(points, toWorld) {
+  return Math.min(...points.slice(0, -1).flatMap(([x, y], i) => {
+    const [nextX, nextY] = points[i + 1];
+    return [0, 0.25, 0.5, 0.75].map(t => toWorld(x + (nextX - x) * t, y + (nextY - y) * t).y);
+  }));
+}
+
+// The height of a stand's seats at each corner. They rise from 1 m at the front, the side the seats face (a compass
+// bearing), to `metres` at the back, and stay above the ground where a hillside rises under them.
+export function standTops(ring, ground, facing, metres, exaggeration) {
+  const angle = (facing || 0) * Math.PI / 180, [fx, fz] = [Math.sin(angle), -Math.cos(angle)];
+  const along = ring.map(([x, z]) => x * fx + z * fz), [front, back] = [Math.max(...along), Math.min(...along)];
+  const low = Math.min(...ground.filter((_, i) => front - along[i] <= 0.25 * (front - back)));
+  return ring.map((_, i) => Math.max(ground[i] + exaggeration,
+    low + (1 + (metres - 1) * (front - along[i]) / (front - back || 1)) * exaggeration));
+}
+
 // `toWorld` maps a grid point to the terrain. Everything goes into two meshes, so a village costs two draw calls.
 export function createBuildings(THREE, renderer, buildings, toWorld, exaggeration) {
   const walls = { position: [], color: [], uv: [] }, roofs = { position: [], color: [] };
   const triangle = (target, color, ...corners) => {
     for (const corner of corners) { target.position.push(...corner); target.color.push(color.r, color.g, color.b); }
   };
-  for (const { points, height, roof, roofColor, wallColor } of buildings) {
-    const corners = points.slice(0, -1).map(([x, y]) => toWorld(x, y)).filter((corner, i, all) => {
+  for (const { points, height, roof, roofColor, wallColor, facing } of buildings) {
+    let corners = points.slice(0, -1).map(([x, y]) => toWorld(x, y)).filter((corner, i, all) => {
       const last = all[(i + all.length - 1) % all.length];
       return Math.hypot(corner.x - last.x, corner.z - last.z) > 0.3;
     });
     if (corners.length < 3) continue;
+    if (signedArea(corners.map(({ x, z }) => [x, z])) < 0) corners = corners.reverse();
     const ground = corners.map(({ y }) => y);
-    let ring = corners.map(({ x, z }) => [x, z]);
-    if (signedArea(ring) < 0) ring = ring.reverse();
+    const ring = corners.map(({ x, z }) => [x, z]);
     const rectangle = boundingRectangle(ring);
-    const metres = height || (signedArea(ring) > 250 ? 14 : 7);
-    const base = Math.min(...ground);
+    const area = signedArea(ring), metres = height || (area > 1000 ? 14 : area > 250 ? 10 : 7);
+    const base = wallBase(points, toWorld);
     const middle = ground.reduce((sum, y) => sum + y, 0) / ground.length;
-    const rise = roof ? Math.min(7, rectangle.short * 0.7, metres * 0.5) * exaggeration : 0;
+    const rise = roof && roof !== 'stand' ? Math.min(7, rectangle.short * 0.7, metres * 0.5) * exaggeration : 0;
     const top = Math.max(middle + metres * exaggeration, Math.max(...ground) + 3);
     const wall = new THREE.Color(wallColor || WALL), cover = new THREE.Color(roofColor || (wallColor && !roof ? '#8d8a86' : ROOF));
+    const plinth = wall.clone().multiplyScalar(0.78);
 
-    // Windows count down from the eaves, so the cut-off row is the one in the ground. Sheds have none.
+    if (roof === 'stand') {
+      const tops = standTops(ring, ground, facing, metres, exaggeration);
+      ring.forEach(([x, z], i) => {
+        const j = (i + 1) % ring.length;
+        triangle(walls, plinth, [x, base, z], [x, tops[i], z], [ring[j][0], tops[j], ring[j][1]], [x, base, z], [ring[j][0], tops[j], ring[j][1]], [ring[j][0], base, ring[j][1]]);
+        walls.uv.push(...Array(6).fill([0.02, 0.5]).flat());
+      });
+      const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+        triangle(roofs, cover, ...[a, c, b].map(index => [ring[index][0], tops[index], ring[index][1]]));
+      }
+      continue;
+    }
+
+    // Windows count down from the eaves over the building's own floors. Below them, where it stands on a slope, is a
+    // plain plinth. Sheds have none.
+    const floor = Math.max(base, top - metres * exaggeration);
     const uv = (distance, y) => (metres < 8 ? [0.02, 0.5] : [distance, (y - top) / (FLOOR_M * exaggeration)]);
     ring.forEach(([x, z], i) => {
       const [nextX, nextZ] = ring[(i + 1) % ring.length];
       const bays = Math.max(1, Math.round(Math.hypot(nextX - x, nextZ - z) / BAY_M));
-      triangle(walls, wall, [x, base, z], [x, top, z], [nextX, top, nextZ], [x, base, z], [nextX, top, nextZ], [nextX, base, nextZ]);
-      walls.uv.push(...uv(0, base), ...uv(0, top), ...uv(bays, top), ...uv(0, base), ...uv(bays, top), ...uv(bays, base));
+      if (floor - base > 0.5) {
+        triangle(walls, plinth, [x, base, z], [x, floor, z], [nextX, floor, nextZ], [x, base, z], [nextX, floor, nextZ], [nextX, base, nextZ]);
+        walls.uv.push(...Array(6).fill([0.02, 0.5]).flat());
+      }
+      triangle(walls, wall, [x, floor, z], [x, top, z], [nextX, top, nextZ], [x, floor, z], [nextX, top, nextZ], [nextX, floor, nextZ]);
+      walls.uv.push(...uv(0, floor), ...uv(0, top), ...uv(bays, top), ...uv(0, floor), ...uv(bays, top), ...uv(bays, floor));
     });
 
     const flat = (outline, y) => {
@@ -98,7 +138,7 @@ export function createBuildings(THREE, renderer, buildings, toWorld, exaggeratio
         triangle(roofs, cover, ...[a, c, b].map(index => [outline[index][0], y, outline[index][1]]));
       }
     };
-    const boxy = signedArea(ring) > 0.8 * rectangle.area;
+    const boxy = area > 0.8 * rectangle.area;
     if (rise && boxy) {
       const { centre, long, short, direction: [ux, uz] } = rectangle;
       const at = (a, b, y) => [centre[0] + a * ux - b * uz, y, centre[1] + a * uz + b * ux];
