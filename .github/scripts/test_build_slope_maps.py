@@ -72,5 +72,47 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual({lift['id']: (lift['type'], lift['retired']) for lift in lifts}, {6: ('chair_lift', False), 7: ('chair_lift', False)})
 
 
+@unittest.skipUnless(importlib.util.find_spec('shapely'), 'fetch_surroundings.py needs shapely')
+class SurroundingsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.modules['build_slope_maps'] = maps
+        spec = importlib.util.spec_from_file_location('surroundings', pathlib.Path(__file__).with_name('fetch_surroundings.py'))
+        cls.fs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.fs)
+
+    def test_a_lot_mapped_as_a_multipolygon_is_one_ring(self):
+        import tempfile
+        xml = '''<osm>
+          <node id="1" lat="37.0" lon="127.0"/><node id="2" lat="37.0" lon="127.001"/>
+          <node id="3" lat="37.001" lon="127.001"/><node id="4" lat="37.001" lon="127.0"/>
+          <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/></way>
+          <way id="11"><nd ref="3"/><nd ref="4"/><nd ref="1"/></way>
+          <relation id="20"><member type="way" ref="10" role="outer"/><member type="way" ref="11" role="outer"/>
+            <tag k="type" v="multipolygon"/><tag k="amenity" v="parking"/></relation>
+        </osm>'''
+        with tempfile.NamedTemporaryFile('w', suffix='.xml', delete=False) as file:
+            file.write(xml)
+        lots = [(tags, coords) for tags, coords in self.fs.osm_ways(file.name) if tags.get('amenity') == 'parking']
+        pathlib.Path(file.name).unlink()
+        self.assertEqual(len(lots), 1)
+        self.assertEqual(self.fs.kind_of(lots[0][0], lots[0][1][0] == lots[0][1][-1]), 'parking')
+        self.assertEqual(len(set(lots[0][1])), 4)
+
+    def test_large_buildings_reach_farther_than_houses(self):
+        from shapely.geometry import box
+        run = {'id': 1, 'coords': [(37.0, 127.0), (37.005, 127.0)], 'area': False}
+        east = 1 / (111_320 * math.cos(math.radians(37.0)))
+
+        def footprint(metres_east, side):
+            west = 127.0 + metres_east * east
+            return box(west, 37.002, west + side * east, 37.002 + side / 111_320)
+        buildings = [(footprint(400, 10), None, True), (footprint(400, 40), None, True), (footprint(700, 40), None, True)]
+        kept = self.fs.surroundings([run], [], {}, [], buildings, [])['buildings']
+        self.assertEqual(len(kept), 1)
+        self.assertGreater(min(lon for _, lon in kept[0]['points']), 127.0 + 399 * east)
+
+
 if __name__ == '__main__':
     unittest.main()
