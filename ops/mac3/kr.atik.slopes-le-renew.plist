@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.atik.slopes-le-renew</string>
+  <key>ProgramArguments</key>
+  <array><string>/Users/hletrd/flash-shared/slopes-relay/ops/letsencrypt.sh</string></array>
+  <!-- Mondays 04:41; certbot renews within 30 days of expiry. -->
+  <key>StartCalendarInterval</key>
+  <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>4</integer><key>Minute</key><integer>41</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/slopes-le-renew.log</string>
+  <key>StandardErrorPath</key><string>/tmp/slopes-le-renew.log</string>
+</dict>
+</plist>

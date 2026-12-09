@@ -1,0 +1,5 @@
+# The same jobs and times as on OCI (Asia/Seoul). supercronic does not start a job while its last run is going.
+23 * * * * /srv/slopes-cron/repo/ops/cron/scraper.sh
+*/5 * * * * /srv/slopes-cron/repo/ops/cron/weather.sh
+*/10 * * * * /srv/slopes-cron/repo/ops/cron/slope-status.sh
+17 10 * * * /srv/slopes-cron/repo/ops/cron/audit.sh

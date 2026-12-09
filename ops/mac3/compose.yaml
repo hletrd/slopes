@@ -1,0 +1,63 @@
+# ski.atik.kr on Mac mini #3. Deployed to ~/flash-shared/slopes-relay; see ops/mac3/README.md.
+# The shared edge nginx (minecraft-ops) terminates TLS and reaches these services on its network.
+name: slopes
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  relay:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: relay/Dockerfile
+    image: slopes-relay:local
+    container_name: slopes-relay
+    ports:
+      - "127.0.0.1:8790:8790"   # /healthz from the host
+    volumes:
+      - ./config.json:/app/relay/config.json:ro
+    read_only: true
+    mem_limit: 2g
+    cpus: 4
+    pids_limit: 512
+    networks: [edge]
+
+  php:
+    <<: *hardening
+    image: php:8.5-fpm-alpine
+    container_name: slopes-php
+    cap_add: [CHOWN, SETGID, SETUID]   # php-fpm drops its workers to www-data
+    volumes:
+      - ./www:/var/www/ski:ro
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    networks: [edge]
+
+  cron:
+    <<: *hardening
+    build: cron
+    image: slopes-cron:local
+    container_name: slopes-cron
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - ./www:/var/www/ski
+      - ./secrets:/srv/slopes-cron/secrets:ro
+      - ./cron-data/repo:/srv/slopes-cron/repo
+      - ./cron-data/state:/srv/slopes-cron/state
+      - ./cron-data/status:/srv/slopes-cron/status
+      - ./cron-data/weather:/srv/slopes-cron/weather
+    mem_limit: 1g
+    networks: [edge]
+
+networks:
+  edge:
+    external: true
+    name: minecraft-ops_mcnet
