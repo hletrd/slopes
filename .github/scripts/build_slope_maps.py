@@ -16,8 +16,9 @@ and the output is committed. Next to this script, slope_maps/ holds what OSM lac
   places.json    names of ski houses, hotels and summits
   retired.json   runs and lifts closed for good ("retired"), with the source of each, and ways still in use
                  that would otherwise count as retired ("active")
-Runs and lifts are retired by retired.json, by a disused or abandoned lifecycle tag in OSM, and all of them at a
-resort closed in links.json. The page draws them apart from the runs that are only closed today.
+Runs and lifts are retired by retired.json, which needs a source for each closure, and all of them at a resort
+closed in links.json. A disused or abandoned tag in OSM alone retires nothing: a run without a known closure counts
+as in use (owner's rule, 2026-12-09). The page draws them apart from the runs that are only closed today.
 
 Data: (c) OpenStreetMap contributors, ODbL. Elevation: AWS Terrain Tiles (Mapzen/Tilezen), SRTM in Korea.
 """
@@ -149,12 +150,6 @@ def aerialway(tags):
     return tags.get('aerialway') or next((tags[f'{prefix}:aerialway'] for prefix in LIFECYCLE if f'{prefix}:aerialway' in tags), None)
 
 
-def lifecycle_retired(tags):
-    """disused=yes, abandoned=yes, piste:abandoned=yes, or a disused:/abandoned: prefix on the piste or aerialway key."""
-    return (any(tags.get(key) == 'yes' for key in (*LIFECYCLE, 'piste:abandoned'))
-            or any(f'{prefix}:{key}' in tags for prefix in LIFECYCLE for key in ('piste:type', 'aerialway')))
-
-
 def load_sources():
     def read(path):
         return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
@@ -189,8 +184,7 @@ def collect(resort_id, sources, osm_dir=None):
         override = way_overrides.get(str(element['id'])) or {}
         feature = {'id': element['id'], 'coords': coords,
                    'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
-                   'name_en': override.get('name_en') or tags.get('name:en'), 'official': override.get('official'),
-                   'retired': lifecycle_retired(tags)}
+                   'name_en': override.get('name_en') or tags.get('name:en'), 'official': override.get('official')}
         # Wellihilli names carry the level: "에코 E1 (최상급)".
         level = re.search(r'\s*\((초급|초중급|중급|상급|최상급)\)$', feature['name'] or '')
         if level:
@@ -211,7 +205,7 @@ def collect(resort_id, sources, osm_dir=None):
     for feature in runs + lifts:
         key = str(feature['id'])
         feature['retired'] = key not in (hand.get('active') or {}) and bool(
-            resort_id in sources.closed or feature.get('retired') or key in (hand.get('retired') or {}))
+            resort_id in sources.closed or key in (hand.get('retired') or {}))
     return runs, lifts
 
 

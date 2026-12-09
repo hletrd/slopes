@@ -1,5 +1,5 @@
 {
-  "_doc": "Runs and lifts closed for good, by resort and OSM way id, with the source of each (\"retired\"), and ways that are still in use although OSM tags them disused or their resort is closed in links.json (\"active\"). Every way of a closed resort is retired without being listed here. Checked 2026-12-09.",
+  "_doc": "Runs and lifts closed for good, by resort and OSM way id, with the source of each (\"retired\"), and ways of a closed resort that are still in use (\"active\"). Every way of a closed resort is retired without being listed here. An OSM disused tag alone retires nothing: a run or lift without a known closure counts as in use, even if unused for years (owner's rule, 2026-12-09). Checked 2026-12-09.",
   "alpine": {
     "active": {
       "900000320": "Runs as the Gariwangsan tourist gondola (가리왕산 케이블카) since 2023-01, kept on 2025-03-24 and reopened 2026-08-01 after slope restoration: https://www.khan.co.kr/article/202503241726001, https://www.khan.co.kr/article/202607282112025"
@@ -19,15 +19,7 @@
       "975335058": "플라밍고 opened only for end-of-season events until the early 2000s, overgrown since: https://namu.wiki/w/무주%20덕유산%20리조트 (사라진 슬로프)",
       "975335059": "플라밍고, as 975335058",
       "1553589297": "쇼트컷 last ran in the 2010/11 season: https://namu.wiki/w/무주%20덕유산%20리조트 (사라진 슬로프)",
-      "1553589298": "챌린지 closed after a collision long ago, overgrown since: https://namu.wiki/w/무주%20덕유산%20리조트 (사라진 슬로프)",
-      "975335043": "자키 is tagged disused in OSM and on no official list (https://www.mdysresort.com/ski/slope_lift.asp, the status board and the 2026/27 trail map)",
-      "975335063": "Unnamed run tagged disused in OSM, on no official list",
-      "293598172": "멜로디 lift is tagged disused in OSM and left off the official 2026/27 trail map (https://www.mdysresort.com/images/contents/ski/map.jpg); no snow on its line since 2022/23",
-      "293598182": "카누 lift is tagged disused in OSM and left off the official 2026/27 trail map (https://www.mdysresort.com/images/contents/ski/map.jpg)",
-      "900000508": "점프 lift is left off the official status board and the 2026/27 trail map (https://www.mdysresort.com/images/contents/ski/map.jpg)"
-    },
-    "active": {
-      "1324578757": "안단테 reopened in 2026/27 after 19 years although OSM still tags it disused: https://www.metroseoul.co.kr/article/20261127500125"
+      "1553589298": "챌린지 closed after a collision long ago, overgrown since: https://namu.wiki/w/무주%20덕유산%20리조트 (사라진 슬로프)"
     }
   },
   "wellihilli": {

@@ -49,7 +49,7 @@ class GeometryTests(unittest.TestCase):
         runs, lifts = maps.collect('pine', sources)
         self.assertTrue(runs[0]['retired'] and lifts[0]['retired'])
 
-    def test_lifecycle_tags_and_the_hand_list_retire_runs(self):
+    def test_only_the_hand_list_retires_runs_at_an_open_resort(self):
         way = lambda way_id, tags: {'id': way_id, 'tags': tags, 'geometry': [{'lat': 37.0, 'lon': 127.0}, {'lat': 37.001, 'lon': 127.0}]}
         elements = [
             way(1, {'piste:type': 'downhill', 'name': 'open'}),
@@ -68,8 +68,8 @@ class GeometryTests(unittest.TestCase):
             runs, lifts = maps.collect('muju', sources)
         finally:
             maps.features_near = original
-        self.assertEqual({run['id']: run['retired'] for run in runs}, {1: False, 2: True, 3: True, 4: True, 5: False})
-        self.assertEqual({lift['id']: (lift['type'], lift['retired']) for lift in lifts}, {6: ('chair_lift', True), 7: ('chair_lift', False)})
+        self.assertEqual({run['id']: run['retired'] for run in runs}, {1: False, 2: False, 3: False, 4: True, 5: False})
+        self.assertEqual({lift['id']: (lift['type'], lift['retired']) for lift in lifts}, {6: ('chair_lift', False), 7: ('chair_lift', False)})
 
 
 if __name__ == '__main__':
