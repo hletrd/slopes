@@ -2924,6 +2924,27 @@ body.light-mode .location-name.clickable:hover {
   pointer-events: none;
 }
 
+/* GPS mode: an arrow lying on the snow, pointing up because the map turns with the visitor. */
+.slope-map-location.is-following {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+  transform: perspective(160px) rotateX(40deg);
+}
+
+.slope-map-location.is-following::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #1a73e8;
+  clip-path: polygon(50% 0, 92% 100%, 50% 78%, 8% 100%);
+}
+
 .slope-map-notice {
   position: absolute;
   top: 52px;
@@ -2974,13 +2995,18 @@ body.light-mode .location-name.clickable:hover {
 .slope-map-toolbar {
   position: absolute;
   top: 8px;
+  left: 8px;
   right: 8px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
+  pointer-events: none;
 }
 
 .slope-map-toolbar a,
 .slope-map-toolbar button {
+  pointer-events: auto;
   min-width: 36px;
   height: 32px;
   padding: 0 8px;
@@ -3512,6 +3538,12 @@ body.light-mode .webcam-offline-badge {
 
   .slope-map {
     margin: 0 12px;
+  }
+
+  .slope-map-toolbar a,
+  .slope-map-toolbar button {
+    min-width: 32px;
+    padding: 0 6px;
   }
 
   .slope-map-stage {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boundingRectangle } from '../../slope-map-buildings.mjs';
-import { normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg } from '../../slope-map.mjs';
+import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -148,4 +148,13 @@ test('a GPS position lands on the same grid pixel as the map data', () => {
   assert.ok(x >= 0 && x < 1 && y >= 0 && y < 1);
   const [right, bottom] = gridPoint(konjiam, konjiam.bounds[0], konjiam.bounds[3]);
   assert.ok(Math.abs(right - konjiam.width) < 1.01 && Math.abs(bottom - konjiam.height) < 1.01);
+});
+
+test('the compass heading holds for a flat, an upright and a turned phone', () => {
+  const near = (actual, expected) => assert.ok(Math.abs((actual - expected + 540) % 360 - 180) < 0.01, `${actual} is not ${expected}`);
+  near(compassHeading(0, 0, 0), 0);
+  near(compassHeading(270, 0, 0), 90);        // Flat, top edge east.
+  near(compassHeading(270, 90, 0), 90);       // Upright, back camera east.
+  near(compassHeading(270, 45, 0), 90);
+  near(compassHeading(90, 0, 0, 90), 0);      // Flat, turned on its left side: the right edge points north.
 });
