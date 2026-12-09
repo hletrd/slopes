@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boundingRectangle } from '../../slope-map-buildings.mjs';
+import { boundingRectangle, standTops, wallBase } from '../../slope-map-buildings.mjs';
 import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
 
 const meta = {
@@ -165,6 +165,21 @@ test('a building\'s roof follows its long side', () => {
   const rectangle = boundingRectangle([[0, 0], [40, 0], [40, 12], [0, 12]].map(turn));
   assert.ok(Math.abs(rectangle.long - 20) < 1e-6 && Math.abs(rectangle.short - 6) < 1e-6);
   assert.ok(Math.abs(Math.abs(rectangle.direction[0]) - 0.6) < 1e-6);
+});
+
+test('a building\'s walls reach down to a dip between its corners', () => {
+  // A gully runs north to south through x = 5: every corner stands at 100 m, the middle of the long sides at 90 m.
+  const toWorld = (x, y) => ({ x, y: 100 - 10 * Math.max(0, 1 - Math.abs(x - 5) / 2), z: y });
+  assert.equal(wallBase([[0, 0], [10, 0], [10, 4], [0, 4], [0, 0]], toWorld), 90);
+});
+
+test('a stand\'s seats rise away from the side they face', () => {
+  // A 20 m deep stand facing south (180°) on flat ground: its south side is the front.
+  const ring = [[0, 0], [30, 0], [30, 20], [0, 20]];
+  const tops = standTops(ring, [0, 0, 0, 0], 180, 9, 1).map(Math.round);
+  assert.deepEqual(tops, [9, 9, 1, 1]);
+  // Where a hillside rises behind it, the seats stay on the ground.
+  assert.deepEqual(standTops(ring, [12, 12, 0, 0], 180, 9, 1).map(Math.round), [13, 13, 1, 1]);
 });
 
 test('a GPS position lands on the same grid pixel as the map data', () => {
