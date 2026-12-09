@@ -389,8 +389,8 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   for (const { run, rings, color, state } of runs) {
     if (!rings) continue;
     const closed = state === 'closed';
-    parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${closed ? 0.35 : 0.9}" stroke="#fff" stroke-opacity="${closed ? 0.5 : 0.95}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
-    parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="${closed ? 0.22 : 0.62}" stroke="${color}" stroke-opacity="${closed ? 0.5 : 0.95}" stroke-width="${m(3)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(24)} ${m(16)}"` : ''}/>`);
+    parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${closed ? 0.6 : 1}" stroke="#fff" stroke-opacity="${closed ? 0.6 : 1}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
+    parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="${closed ? 0.06 : 0.16}" stroke="${color}" stroke-opacity="${closed ? 0.7 : 1}" stroke-width="${m(closed ? 4 : 6)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(24)} ${m(16)}"` : ''}/>`);
     if (!run.area) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${closed ? 0.4 : 0.9}" stroke-width="${m(closed ? 5 : 7)}" stroke-linecap="round" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(32)} ${m(22)}"` : ''}/>`);
   }
   for (const { run, rings, color, state } of runs) {
@@ -435,7 +435,7 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
 
 // --- relief -----------------------------------------------------------------------------------------------
 
-// Shaded relief with a light elevation tint, lit from the north-west like printed trail maps. `fade` is the width in
+// Shaded relief in forest green, so the white runs stand out, lit from the north-west like printed trail maps. `fade` is the width in
 // grid pixels of the rim that turns transparent, so the 3D terrain melts into the sky instead of ending in a cliff.
 function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, data.meta.width, data.meta.height], fade = 0) {
   const { meta } = data;
@@ -460,9 +460,10 @@ function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, dat
       const norm = Math.hypot(nx, ny, nz);
       const shade = Math.max(0, (nx * light[0] + ny * light[1] + nz * light[2]) / norm);
       const t = (heightAt(data, x, y) - low) / span;
-      // Low ground reads as pale grey-green, high ground as snow.
-      const base = dark ? [120 + 60 * t, 128 + 55 * t, 135 + 50 * t] : [212 + 40 * t, 220 + 33 * t, 214 + 39 * t];
-      const k = 0.55 + 0.6 * shade;
+      const base = dark ? [44 + 18 * t, 78 + 14 * t, 52 + 18 * t] : [92 + 26 * t, 140 + 14 * t, 78 + 26 * t];
+      // A fine grain makes the green read as woods.
+      const grain = Math.sin(px * 12.9898 + py * 78.233) * 43758.5453;
+      const k = (0.45 + 0.75 * shade) * (0.93 + 0.14 * (grain - Math.floor(grain)));
       const i = (py * width + px) * 4;
       image.data[i] = Math.min(255, base[0] * k);
       image.data[i + 1] = Math.min(255, base[1] * k);
