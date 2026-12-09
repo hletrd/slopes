@@ -211,9 +211,9 @@ export class CameraPool {
 
 export function createRelay({ cameras, allowedHosts, imageUrls = [], createConnection,
   allowedOrigins = ['http://ski.atik.kr', 'https://ski.atik.kr'], idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64,
-  fetchImpl, tokens }) {
+  fetchImpl, tokens, via }) {
   const pool = new CameraPool({ createConnection, idleMs, retryMs, staleMs });
-  const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens });
+  const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens, via });
   // Still cameras are small devices on plain HTTP; one fetch every IMAGE_TTL serves every viewer. Only the exact
   // picture URLs from the catalog are fetched, so viewers cannot reach other camera endpoints or bypass the cache.
   const imageAllowed = new Set(imageUrls);
@@ -345,6 +345,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const params = await decryptSiteInfo(config.siteInfoText);
   const relay = createRelay({ cameras: new Set(config.cameras), allowedHosts: config.allowedHosts, imageUrls: config.imageUrls,
     allowedOrigins: config.allowedOrigins, maxClients: config.maxClients, maxPerIp: config.maxPerIp, tokens: new MujuTokens(),
+    via: JSON.parse(process.env.RELAY_VIA || '{}'),
     createConnection: (key, options) => {
       const [serial, channel] = key.split(':');
       return new WespConnection({ ...params, ...options, serial, channel: Number(channel), WebSocket,

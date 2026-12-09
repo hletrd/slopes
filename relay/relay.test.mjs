@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { WebSocket } from 'ws';
 import { createRelay, CameraPool } from './server.mjs';
 import { HlsCache, rewritePlaylist } from './hls.mjs';
+import { createEgressProxy } from './egress-proxy.mjs';
 import { MujuTokens } from './muju-token.mjs';
 import { relayVideoUrl } from '../stream-routing.mjs';
 
@@ -489,4 +490,43 @@ test('error responses and our own aborts do not mark a host unavailable', async 
   for (let i = 0; i < 5; i++) await assert.rejects(cache.get(`http://busy.test/${i}.ts`), /status 404/);
   for (let i = 0; i < 5; i++) await assert.rejects(cache.get('http://busy.test/abort.ts'), /aborted/);
   assert.deepEqual(cache.unavailable, []);
+});
+
+test('High1 through the home line fetches whole segments for every camera at once', async () => {
+  const host = '59.30.12.195:1935';
+  const requests = [];
+  let active = 0;
+  let peak = 0;
+  const cache = new HlsCache({ allowedHosts: new Set([host]), via: { [host]: 'http://100.64.0.9:8791' }, fetchImpl: async (url, { headers } = {}) => {
+    requests.push({ url: url.href, range: headers?.Range });
+    peak = Math.max(peak, ++active);
+    await sleep(5);
+    active--;
+    return new Response('segment', { headers: { 'Content-Type': 'video/mp2t' } });
+  } });
+  await Promise.all(Array.from({ length: 18 }, (_, i) => cache.get(`http://${host}/live/_definst_/ch${i}.stream/media_w1_7.ts`)));
+  assert.equal(requests.length, 18);
+  assert.equal(peak, 18);
+  assert.ok(requests.every(({ url, range }) => url.startsWith('http://100.64.0.9:8791/live/_definst_/ch') && !range));
+});
+
+test('the egress proxy passes live playlists and segments and refuses anything else', async t => {
+  const fetched = [];
+  const proxy = createEgressProxy({ target: 'http://59.30.12.195:1935', fetchImpl: async url => {
+    fetched.push(url.href);
+    return new Response('#EXTM3U', { headers: { 'Content-Type': 'application/vnd.apple.mpegurl', 'Set-Cookie': 'x=1' } });
+  } });
+  proxy.listen(0, '127.0.0.1');
+  await once(proxy, 'listening');
+  t.after(() => proxy.close());
+  const base = `http://127.0.0.1:${proxy.address().port}`;
+  const ok = await fetch(`${base}/live/_definst_/ch1.stream/chunklist_w12.m3u8`);
+  assert.equal(ok.status, 200);
+  assert.equal(await ok.text(), '#EXTM3U');
+  assert.equal(ok.headers.get('set-cookie'), null);
+  for (const path of ['/live/_definst_/ch1.stream/../../admin', '/admin', '/live/_definst_/ch1.stream/a.ts?x=1']) {
+    assert.equal((await fetch(`${base}${path}`)).status, 404);
+  }
+  assert.equal((await fetch(`${base}/live/_definst_/ch1.stream/a.ts`, { method: 'POST' })).status, 404);
+  assert.deepEqual(fetched, ['http://59.30.12.195:1935/live/_definst_/ch1.stream/chunklist_w12.m3u8']);
 });

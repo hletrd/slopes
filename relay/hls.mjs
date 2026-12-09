@@ -13,6 +13,9 @@ const SPLIT_TIMEOUT = 30000;    // Late segments still serve the other viewers.
 const DOWN_AFTER = 3;           // Failed connections in a row.
 const DOWN_MIN = 30000;         // Doubles each time the host still does not answer, up to DOWN_MAX.
 const DOWN_MAX = 300000;
+// Through the home line (RELAY_VIA) one connection carries about 560 KB/s, so High1 segments arrive whole,
+// every watched camera at once.
+const VIA_PENDING = 32;
 const splitSegment = url => SPLIT_HOSTS.has(url.host) && url.pathname.endsWith('.ts');
 
 export function relayUrl(value, base) {
@@ -42,9 +45,9 @@ export function rewritePlaylist(text, base, allowedHosts) {
 export class HlsCache {
   constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 384 * 1024 * 1024,
     maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 12, maxQueued = 64,
-    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null }) {
+    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null, via = {} }) {
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
-      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens });
+      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via });
     this.entries = new Map();
     this.pending = new Map();
     this.bytes = 0;
@@ -103,7 +106,7 @@ export class HlsCache {
     if (!this.health.has(url.host)) this.health.set(url.host, { failures: 0, wait: 0, until: 0 });
     const health = this.health.get(url.host);
     try {
-      const response = await this.fetchImpl(url, options);
+      const response = await this.fetchImpl(this.route(url), options);
       Object.assign(health, { failures: 0, wait: 0, until: 0 });
       return response;
     } catch (error) {
@@ -119,10 +122,16 @@ export class HlsCache {
   get active() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.active, 0); }
   get queued() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.waiters.length, 0); }
 
+  // Hosts listed in via are fetched through another network, for resorts that block or slow the relay's address.
+  route(url) { return this.via[url.host] ? new URL(`${url.pathname}${url.search}`, this.via[url.host]) : url; }
+
+  split(url) { return splitSegment(url) && !this.via[url.host]; }
+
   lane(url) {
-    const split = splitSegment(url);
+    const split = this.split(url);
     const name = split ? `${url.host} segments` : url.host;
-    if (!this.hosts.has(name)) this.hosts.set(name, { active: 0, waiters: [], limit: split ? SPLIT_SEGMENTS : this.maxPending });
+    const limit = split ? SPLIT_SEGMENTS : this.via[url.host] ? VIA_PENDING : this.maxPending;
+    if (!this.hosts.has(name)) this.hosts.set(name, { active: 0, waiters: [], limit });
     return this.hosts.get(name);
   }
 
@@ -131,7 +140,7 @@ export class HlsCache {
     if (lane.active < lane.limit) lane.active++;
     else {
       await new Promise((resolve, reject) => {
-        const timer = splitSegment(url) && setTimeout(() => {
+        const timer = this.split(url) && setTimeout(() => {
           lane.waiters.splice(lane.waiters.indexOf(start), 1);
           reject(new Error('Segment waited too long'));
         }, SPLIT_WAIT);
@@ -141,7 +150,7 @@ export class HlsCache {
     }
     try {
       if (this.down(url.host)) throw new Error('Upstream unavailable');
-      return await (splitSegment(url) ? this.loadInParts(url) : this.load(url));
+      return await (this.split(url) ? this.loadInParts(url) : this.load(url));
     }
     finally {
       const next = lane.waiters.shift();
