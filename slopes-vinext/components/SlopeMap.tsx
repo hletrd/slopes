@@ -71,7 +71,7 @@ export function SlopeMap({ resortId, resortName, status, darkMode }: { resortId:
           easy: t("slopeMap.easy"), intermediate: t("slopeMap.intermediate"), advanced: t("slopeMap.advanced"),
           expert: t("slopeMap.expert"), open: t("slopeMap.open"), grooming: t("slopeMap.grooming"),
           closed: t("slopeMap.closed"), unnamed: t("slopeMap.unnamed"), unnamedLift: t("slopeMap.unnamedLift"),
-          fullscreen: t("slopeMap.fullscreen"), resetView: t("slopeMap.resetView"), standalone: t("slopeMap.standalone"),
+          fullscreen: t("slopeMap.fullscreen"), resetView: t("slopeMap.resetView"), preview: t("slopeMap.preview"), standalone: t("slopeMap.standalone"),
           locate: t("slopeMap.locate"), locationAway: t("slopeMap.locationAway"), locationDenied: t("slopeMap.locationDenied"),
           locationFailed: t("slopeMap.locationFailed"), bookmark: t("slopeMap.bookmark"), capture: t("buttons.capture"),
           captureHint: t("messages.captureHint"), captureError: t("errors.captureError"), savePhoto: t("buttons.savePhoto"), close: t("buttons.close"),

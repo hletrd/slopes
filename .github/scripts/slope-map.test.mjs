@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boundingRectangle } from '../../slope-map-buildings.mjs';
-import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg } from '../../slope-map.mjs';
+import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -157,4 +157,30 @@ test('the compass heading holds for a flat, an upright and a turned phone', () =
   near(compassHeading(270, 90, 0), 90);       // Upright, back camera east.
   near(compassHeading(270, 45, 0), 90);
   near(compassHeading(90, 0, 0, 90), 0);      // Flat, turned on its left side: the right edge points north.
+});
+
+test('a run preview stands at the top of the run and looks down it', () => {
+  // A plain slope falling southwards, 10 m a pixel.
+  const heights = new Float32Array(40 * 40);
+  for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) heights[y * 40 + x] = 1000 - y * 10;
+  const data = { meta: { width: 40, height: 40, metersPerPixel: 10 }, heights };
+  const near = (actual, expected) => assert.ok(Math.hypot(actual[0] - expected[0], actual[1] - expected[1]) < 1e-6, `${actual} is not ${expected}`);
+
+  // Drawn uphill: the higher end is still the top, and the look reaches 110 m down.
+  const long = runPreview(data, { points: [[20, 35], [20, 25], [20, 5]] });
+  near(long.eye, [20, 5]);
+  near(long.target, [20, 16]);
+  assert.equal(long.lookM, 110);
+  // A short run is looked down halfway.
+  near(runPreview(data, { points: [[5, 10], [5, 16]] }).target, [5, 13]);
+  // A sharp bend past 40 m ends the look there; a wiggle before 40 m does not.
+  near(runPreview(data, { points: [[10, 2], [10, 10], [30, 10]] }).target, [10, 10]);
+  const wiggle = runPreview(data, { points: [[10, 2], [12, 4], [10, 6], [10, 30]] });
+  near(wiggle.target, [10, 6 + (110 - 40 * Math.SQRT2) / 10]);
+  // An area is looked down from its highest corner to its lowest, a step inside its edge.
+  const area = runPreview(data, { area: true, points: [[2, 2], [12, 2], [12, 12], [2, 12], [2, 2]] });
+  const diagonal = metres => 2 + metres / 10 / Math.SQRT2;   // Down the square from the corner at [2, 2].
+  near(area.eye, [diagonal(10), diagonal(10)]);
+  near(area.target, [diagonal(10 + (100 * Math.SQRT2 - 10) / 2), diagonal(10 + (100 * Math.SQRT2 - 10) / 2)]);
+  assert.equal(runPreview(data, { points: [[3, 3]] }), null);
 });
