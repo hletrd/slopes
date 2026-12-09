@@ -17,6 +17,10 @@ const LIFT_CLEARANCE = 12;
 const PARKING_LABEL_M2 = 1500;
 const AT_RESORT_M = 400;   // How far outside the mapped area a visitor still counts as being at the resort.
 const CAPTURE_SIDE = 2400;
+const MAGNETIC_DECLINATION = -8.5;   // Degrees, about the same at every Korean resort.
+const MOVING_MPS = 1.2;              // From this speed the GPS course beats the compass.
+// GPS mode's camera, in metres from the visitor.
+const GPS_VIEW = { behind: 230, above: 150, ahead: 90, clearance: 60 };
 // Texture side in pixels; phones get less to stay within GPU memory.
 const TEXTURE_MAX = () => (matchMedia('(max-width: 768px)').matches ? 2048 : 4096);
 
@@ -93,6 +97,16 @@ export function gridPoint(meta, latitude, longitude) {
 // --- matching official status to OSM runs and lifts -------------------------------------------------------
 
 const ROMAN = { 'ⅰ': '1', 'ⅱ': '2', 'ⅲ': '3', 'ⅳ': '4', 'ⅴ': '5', 'ⅵ': '6', 'ⅶ': '7', 'ⅷ': '8', 'ⅸ': '9', 'ⅹ': '10' };
+
+// Which way the visitor faces, in degrees clockwise from magnetic north, from a deviceorientation reading. It takes the
+// direction between the screen's top edge and the phone's back, so it holds whether the phone lies flat or stands upright.
+export function compassHeading(alpha, beta, gamma, screenAngle = 0) {
+  const [a, b, g, s] = [alpha, beta, gamma, screenAngle].map(degrees => degrees * Math.PI / 180);
+  const [sa, ca, sb, cb, sg, cg] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(g), Math.cos(g)];
+  const east = Math.cos(s) * -sa * cb + Math.sin(s) * (ca * cg - sa * sb * sg) - (cg * sa * sb + ca * sg);
+  const north = Math.cos(s) * ca * cb + Math.sin(s) * (cg * sa + ca * sb * sg) - (sa * sg - ca * cg * sb);
+  return (Math.atan2(east, north) * 180 / Math.PI + 360) % 360;
+}
 
 export function normalizeName(value) {
   const base = String(value || '').toLowerCase()
@@ -389,8 +403,8 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   for (const { run, rings, color, state } of runs) {
     if (!rings) continue;
     const closed = state === 'closed';
-    parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${closed ? 0.35 : 0.9}" stroke="#fff" stroke-opacity="${closed ? 0.5 : 0.95}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
-    parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="${closed ? 0.22 : 0.62}" stroke="${color}" stroke-opacity="${closed ? 0.5 : 0.95}" stroke-width="${m(3)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(24)} ${m(16)}"` : ''}/>`);
+    parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${closed ? 0.6 : 1}" stroke="#fff" stroke-opacity="${closed ? 0.6 : 1}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
+    parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="${closed ? 0.06 : 0.16}" stroke="${color}" stroke-opacity="${closed ? 0.7 : 1}" stroke-width="${m(closed ? 4 : 6)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(24)} ${m(16)}"` : ''}/>`);
     if (!run.area) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${closed ? 0.4 : 0.9}" stroke-width="${m(closed ? 5 : 7)}" stroke-linecap="round" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(32)} ${m(22)}"` : ''}/>`);
   }
   for (const { run, rings, color, state } of runs) {
@@ -435,7 +449,7 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
 
 // --- relief -----------------------------------------------------------------------------------------------
 
-// Shaded relief with a light elevation tint, lit from the north-west like printed trail maps. `fade` is the width in
+// Shaded relief in forest green, so the white runs stand out, lit from the north-west like printed trail maps. `fade` is the width in
 // grid pixels of the rim that turns transparent, so the 3D terrain melts into the sky instead of ending in a cliff.
 function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, data.meta.width, data.meta.height], fade = 0) {
   const { meta } = data;
@@ -460,9 +474,10 @@ function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, dat
       const norm = Math.hypot(nx, ny, nz);
       const shade = Math.max(0, (nx * light[0] + ny * light[1] + nz * light[2]) / norm);
       const t = (heightAt(data, x, y) - low) / span;
-      // Low ground reads as pale grey-green, high ground as snow.
-      const base = dark ? [120 + 60 * t, 128 + 55 * t, 135 + 50 * t] : [212 + 40 * t, 220 + 33 * t, 214 + 39 * t];
-      const k = 0.55 + 0.6 * shade;
+      const base = dark ? [44 + 18 * t, 78 + 14 * t, 52 + 18 * t] : [92 + 26 * t, 140 + 14 * t, 78 + 26 * t];
+      // A fine grain makes the green read as woods.
+      const grain = Math.sin(px * 12.9898 + py * 78.233) * 43758.5453;
+      const k = (0.45 + 0.75 * shade) * (0.93 + 0.14 * (grain - Math.floor(grain)));
       const i = (py * width + px) * 4;
       image.data[i] = Math.min(255, base[0] * k);
       image.data[i + 1] = Math.min(255, base[1] * k);
@@ -522,6 +537,9 @@ export async function mountSlopeMap(container, options) {
   let hovered = null;
   let location = null;
   let stopLocating = null;
+  let following = false;   // GPS mode: the 3D camera rides behind the visitor.
+  let course = null;
+  let compass = null;
   let onBookmarks = null;
 
   const teardown = () => {
@@ -529,6 +547,7 @@ export async function mountSlopeMap(container, options) {
     destroyed = true;
     ticket++;
     stopLocating?.();
+    setFollowing(false);
     removeEventListener(BOOKMARKS_CHANGED, onBookmarks);
     view?.destroy();
     view = null;
@@ -959,7 +978,7 @@ export async function mountSlopeMap(container, options) {
       controls.enableDamping = true;
       controls.maxPolarAngle = Math.PI * 0.47;
       controls.screenSpacePanning = false;   // Panning follows the ground instead of sinking into it.
-      controls.minDistance = reach * 0.12;
+      controls.minDistance = Math.min(reach * 0.12, GPS_VIEW.behind);
       controls.maxDistance = span;
       controls.update();
 
@@ -975,7 +994,8 @@ export async function mountSlopeMap(container, options) {
       const placeMarker = () => {
         marker.hidden = !location;
         if (!location) return;
-        projected.copy(toWorld(location.x, location.y, 2)).project(camera);
+        marker.classList.toggle('is-following', following);
+        projected.copy(following && ride ? ride.ground : toWorld(location.x, location.y, 2)).project(camera);
         marker.hidden = projected.z > 1;
         marker.style.left = `${(projected.x + 1) * 50}%`;
         marker.style.top = `${(1 - projected.y) * 50}%`;
@@ -1021,11 +1041,42 @@ export async function mountSlopeMap(container, options) {
           node.style.transform = `translate(${box[0].toFixed(1)}px, ${box[1].toFixed(1)}px)`;
         }
       };
+      // GPS mode. `ride` glides between position fixes and turns, and flies in from wherever the camera was.
+      let ride = null;
+      const downhillAt = ({ x, y }) => {
+        const d = 20 / mpp;
+        return Math.atan2(heightAt(data, x - d, y) - heightAt(data, x + d, y), heightAt(data, x, y + d) - heightAt(data, x, y - d));
+      };
+      const rideCamera = () => {
+        const now = performance.now();
+        const ground = toWorld(location.x, location.y, 2);
+        const facing = course ?? compass;
+        const heading = facing === null ? downhillAt(location) : facing * Math.PI / 180;
+        ride ||= { ground: ground.clone(), heading, time: now, started: now, position: camera.position.clone(), target: controls.target.clone() };
+        const ease = 1 - Math.exp(-Math.min(0.1, (now - ride.time) / 1000) / 0.45);
+        ride.time = now;
+        const turn = Math.atan2(Math.sin(heading - ride.heading), Math.cos(heading - ride.heading));
+        ride.heading += turn * ease;
+        ride.ground.lerp(ground, ease);
+        const forward = new THREE.Vector3(Math.sin(ride.heading), 0, -Math.cos(ride.heading));
+        const position = ride.ground.clone().addScaledVector(forward, -GPS_VIEW.behind);
+        const below = (heightAt(data, position.x / mpp + meta.width / 2, position.z / mpp + meta.height / 2) - low) * EXAGGERATION;
+        position.y = Math.max(ride.ground.y + GPS_VIEW.above, below + GPS_VIEW.clearance);
+        const target = ride.ground.clone().addScaledVector(forward, GPS_VIEW.ahead);
+        const flight = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (now - ride.started) / 1500);
+        const blend = flight * flight * (3 - 2 * flight);
+        camera.position.lerpVectors(ride.position, position, blend);
+        controls.target.lerpVectors(ride.target, target, blend);
+        camera.lookAt(controls.target);
+        camera.updateMatrixWorld();
+        if (flight < 1 || Math.abs(turn) > 0.002 || ride.ground.distanceTo(ground) > 0.1) requestRender();
+      };
       const requestRender = () => { if (!frame && !disposed) frame = requestAnimationFrame(render); };
       function render() {
         frame = 0;
         if (!visible || disposed) return;
-        controls.update();
+        if (following && location) rideCamera();
+        else { ride = null; controls.update(); }
         // The fog starts right behind the farthest run, so the mountains beyond stay out of the picture.
         const farthest = Math.max(...runPoints.map(point => point.distanceTo(camera.position)));
         scene.fog.near = farthest;
@@ -1139,6 +1190,11 @@ export async function mountSlopeMap(container, options) {
         showInfo(sameHit(selected, hit) ? null : hit);
       });
       controls.addEventListener('start', () => { tooltip.hidden = true; });
+      // Dragging or zooming takes the camera back from GPS mode; a tap on a run does not.
+      renderer.domElement.addEventListener('pointermove', event => {
+        if (following && down && Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6) setFollowing(false);
+      });
+      renderer.domElement.addEventListener('wheel', () => setFollowing(false), { passive: true });
 
       let refreshes = 0;
       let reliefDark = dark;
@@ -1172,6 +1228,7 @@ export async function mountSlopeMap(container, options) {
           return canvas;
         },
         resetView() {
+          setFollowing(false);
           frameView();
           controls.update();
           requestRender();
@@ -1244,6 +1301,48 @@ export async function mountSlopeMap(container, options) {
     setTimeout(() => element.remove(), 3500);
   }
 
+  const onCompass = event => {
+    const angle = screen.orientation?.angle ?? 0;
+    let next;
+    if (Number.isFinite(event.webkitCompassHeading)) next = event.webkitCompassHeading + angle;
+    else if (event.absolute && event.alpha !== null) next = compassHeading(event.alpha, event.beta, event.gamma, angle);
+    else return;
+    next = (next + MAGNETIC_DECLINATION + 360) % 360;
+    if (compass !== null && Math.abs((next - compass + 540) % 360 - 180) < 1.5) return;
+    compass = next;
+    if (course === null) view?.setLocation?.();
+  };
+  const compassEvent = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+
+  let gpsButton = null;
+  let wakeLock = null;
+  const keepAwake = async () => {
+    if (!following || document.hidden) return;
+    try {
+      const lock = await navigator.wakeLock?.request('screen');
+      if (following) wakeLock = lock; else lock?.release();
+    } catch (_) { /* Low battery can refuse it; the map still works. */ }
+  };
+  function setFollowing(next) {
+    if (following === next) return;
+    following = next;
+    gpsButton?.setAttribute('aria-pressed', String(next));
+    if (next) {
+      // Safari asks for the compass, and only right after a tap. Without it the view turns once the visitor moves.
+      Promise.resolve(window.DeviceOrientationEvent?.requestPermission?.() ?? 'granted')
+        .then(state => { if (following && state === 'granted') addEventListener(compassEvent, onCompass); }).catch(() => {});
+      document.addEventListener('visibilitychange', keepAwake);
+      keepAwake();
+    } else {
+      removeEventListener(compassEvent, onCompass);
+      document.removeEventListener('visibilitychange', keepAwake);
+      wakeLock?.release().catch(() => {});
+      wakeLock = null;
+      compass = null;
+    }
+    view?.setLocation?.();
+  }
+
   // Follows the visitor while they are at the resort. The position never leaves the device. `quiet` is the automatic
   // start, for visitors who already allowed it: it says nothing when they are elsewhere.
   function locate(button, quiet = false) {
@@ -1251,6 +1350,8 @@ export async function mountSlopeMap(container, options) {
       navigator.geolocation.clearWatch(watch);
       stopLocating = null;
       location = null;
+      course = null;
+      setFollowing(false);
       button.setAttribute('aria-pressed', 'false');
       view?.setLocation?.();
     };
@@ -1264,12 +1365,13 @@ export async function mountSlopeMap(container, options) {
         return;
       }
       location = { x, y };
+      course = coords.speed > MOVING_MPS && Number.isFinite(coords.heading) ? coords.heading : null;
       view?.setLocation?.();
     }, error => {
       if (error.code === error.TIMEOUT && location) return;
       stop();
       if (!quiet) showNotice(error.code === error.PERMISSION_DENIED ? text.locationDenied || '위치 권한을 허용해 주세요.' : text.locationFailed || '위치를 찾지 못했습니다.');
-    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
     stopLocating = stop;
     button.setAttribute('aria-pressed', 'true');
   }
@@ -1300,6 +1402,7 @@ export async function mountSlopeMap(container, options) {
   function syncButtons() {
     for (const button of toolbar.querySelectorAll('button[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     if (resetButton) resetButton.hidden = mode !== '3d';
+    if (gpsButton) gpsButton.hidden = mode !== '3d';
   }
 
   async function setMode(next) {
@@ -1307,6 +1410,7 @@ export async function mountSlopeMap(container, options) {
     const isCurrent = () => !destroyed && mine === ticket;
     const builtFrom = version;
     mode = next;
+    if (next !== '3d') setFollowing(false);
     syncButtons();
     view?.destroy();
     view = null;
@@ -1363,6 +1467,14 @@ export async function mountSlopeMap(container, options) {
   if (navigator.geolocation) {
     const button = addButton('crosshair', text.locate || '내 위치', self => { if (stopLocating) stopLocating(); else locate(self); });
     button.setAttribute('aria-pressed', 'false');
+    gpsButton = addButton('cursor-fill', text.gpsMode || 'GPS 모드', () => {
+      if (following) { view?.resetView?.(); return; }
+      // An automatic start may still be waiting quietly; the visitor now wants to hear why nothing happens.
+      if (!location) stopLocating?.();
+      if (!stopLocating) locate(button);
+      setFollowing(true);
+    });
+    gpsButton.setAttribute('aria-pressed', 'false');
     navigator.permissions?.query({ name: 'geolocation' }).then(({ state }) => {
       if (state === 'granted' && !destroyed && !stopLocating) locate(button, true);
     }).catch(() => {});
