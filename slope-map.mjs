@@ -22,8 +22,10 @@ const MOVING_MPS = 1.2;              // From this speed the GPS course beats the
 // GPS mode's camera, in metres from the visitor.
 const GPS_VIEW = { behind: 230, above: 150, ahead: 90, clearance: 60 };
 // The run preview's camera: eye height and how far down the run it looks, in metres; a bend sharper than `bend`
-// degrees at least `minLook` metres down ends the look early. `glide` is the flight there, in milliseconds.
-const PREVIEW = { eye: 1.8, look: 110, minLook: 40, bend: 45, glide: 1800 };
+// degrees at least `minLook` metres down ends the look early. `glide` is the flight there, in milliseconds, and
+// `belowRollover` how many degrees below a rollover the camera looks (see previewPitch). The eye stands on the highest
+// point of a run's first `crest` metres, and steps up to as far again down a rollover to see over it.
+const PREVIEW = { eye: 1.8, look: 110, minLook: 40, bend: 45, glide: 1800, belowRollover: 7, crest: 60 };
 // Texture side in pixels; phones get less to stay within GPU memory.
 const TEXTURE_MAX = () => (matchMedia('(max-width: 768px)').matches ? 2048 : 4096);
 
@@ -258,6 +260,18 @@ function pointAtDistance(points, distance) {
   return points[points.length - 1];
 }
 
+// The rest of a line from `distance` pixels along it.
+function lineFrom(points, distance) {
+  if (distance <= 0) return points;
+  let walked = 0;
+  for (let i = 1; i < points.length; i++) {
+    const step = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    if (walked + step > distance) return [pointAtDistance(points, distance), ...points.slice(i)];
+    walked += step;
+  }
+  return [points[points.length - 1]];
+}
+
 const pointAlong = (points, fraction) => pointAtDistance(points, polylineLength(points) * fraction);
 
 export function featureMetrics(data, feature) {
@@ -288,45 +302,156 @@ export function featureMetrics(data, feature) {
   };
 }
 
-// Where to stand to look straight down a run, in grid pixels: `eye` at its top and `target`, the point down the run to
-// look at. A line is walked from its higher end, an area from its highest corner to its lowest. The look reaches
-// PREVIEW.look metres down, half of a short run, or as far as the first sharp bend past PREVIEW.minLook.
-export function runPreview(data, run) {
-  const points = run?.points || [];
-  if (points.length < 2) return null;
-  const mpp = data.meta.metersPerPixel;
-  const height = ([x, y]) => heightAt(data, x, y);
-  let line = points;
-  if (run.area) {
-    let high = points[0], low = points[0];
-    for (const point of points) {
-      if (height(point) > height(high)) high = point;
-      if (height(point) < height(low)) low = point;
-    }
-    line = [high, low];
-  } else if (height(points[points.length - 1]) > height(points[0])) {
-    line = [...points].reverse();
-  }
-  const lengthM = polylineLength(line) * mpp;
-  if (lengthM < 2) return null;
-  // An area's highest corner lies on its edge: a step inwards stands on the run.
-  const start = run.area ? Math.min(10, lengthM * 0.1) : 0;
-  const eye = pointAtDistance(line, start / mpp);
-  let look = Math.min(PREVIEW.look, (lengthM - start) / 2);
+// The look down `line` from `eye`, in grid pixels: `target` lies PREVIEW.look metres along the line, half of a short line,
+// or at the first sharp bend past PREVIEW.minLook. The line starts where the look starts, at or beside the eye.
+function lookDown(line, eye, mpp) {
+  let look = Math.min(PREVIEW.look, polylineLength(line) * mpp / 2);
   let walked = 0;
   for (let i = 1; i < line.length - 1; i++) {
     walked += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) * mpp;
-    if (walked - start >= look) break;
-    if (walked - start < PREVIEW.minLook) continue;
+    if (walked >= look) break;
+    if (walked < PREVIEW.minLook) continue;
     // The way from the eye to this vertex against the way on from it, so a jagged first segment does not count.
     const way = Math.atan2(line[i][1] - eye[1], line[i][0] - eye[0]);
     const next = Math.atan2(line[i + 1][1] - line[i][1], line[i + 1][0] - line[i][0]);
     if (Math.abs(Math.atan2(Math.sin(next - way), Math.cos(next - way))) > PREVIEW.bend * Math.PI / 180) {
-      look = walked - start;
+      look = walked;
       break;
     }
   }
-  return { eye, target: pointAtDistance(line, (start + look) / mpp), lookM: look };
+  return { eye, target: pointAtDistance(line, look / mpp), lookM: look };
+}
+
+// Whether the ground at `target` shows from eye height above `eye`, both grid points: the ground between, every 5 m,
+// stays below the line of sight.
+export function inSight(data, eye, target) {
+  const mpp = data.meta.metersPerPixel;
+  const from = heightAt(data, ...eye) + PREVIEW.eye, to = heightAt(data, ...target);
+  const reachM = Math.hypot(target[0] - eye[0], target[1] - eye[1]) * mpp;
+  for (let d = 5; d < reachM - 2.5; d += 5) {
+    const t = d / reachM;
+    if (heightAt(data, eye[0] + (target[0] - eye[0]) * t, eye[1] + (target[1] - eye[1]) * t) > from + (to - from) * t) return false;
+  }
+  return true;
+}
+
+// A run's centre line from its higher end to its lower one.
+function downhillLine(data, points) {
+  return heightAt(data, ...points[points.length - 1]) > heightAt(data, ...points[0]) ? [...points].reverse() : points;
+}
+
+// Where to stand to look straight down a run, in grid pixels: `eye` at its top and `target`, the point down the run to
+// look at (see lookDown). A line is walked from its higher end, an area from its highest corner to its lowest.
+export function runPreview(data, run) {
+  const points = run?.points || [];
+  if (points.length < 2) return null;
+  const mpp = data.meta.metersPerPixel;
+  if (!run.area) {
+    const line = downhillLine(data, points);
+    const lengthM = polylineLength(line) * mpp;
+    if (lengthM < 2) return null;
+    // A line often starts just behind the crest, at a lift's top station: the eye stands on the highest point of the
+    // line's first stretch, so the hump does not hide the run.
+    let crest = 0;
+    for (let walked = 5; walked <= Math.min(PREVIEW.crest, lengthM * 0.3); walked += 5) {
+      if (heightAt(data, ...pointAtDistance(line, walked / mpp)) > heightAt(data, ...pointAtDistance(line, crest / mpp))) crest = walked;
+    }
+    // Where the run rolls over, the eye steps down to the edge, until the look's target comes into sight.
+    let first = null;
+    for (let step = 0; step <= PREVIEW.crest; step += 5) {
+      const rest = lineFrom(line, (crest + step) / mpp);
+      if (polylineLength(rest) * mpp < 20) break;
+      const plan = lookDown(rest, rest[0], mpp);
+      first ||= plan;
+      if (inSight(data, plan.eye, plan.target)) return plan;
+    }
+    return first || lookDown(line, line[0], mpp);
+  }
+  const height = ([x, y]) => heightAt(data, x, y);
+  let high = points[0], low = points[0];
+  for (const point of points) {
+    if (height(point) > height(high)) high = point;
+    if (height(point) < height(low)) low = point;
+  }
+  const lengthM = Math.hypot(low[0] - high[0], low[1] - high[1]) * mpp;
+  if (lengthM < 2) return null;
+  // The highest corner lies on the area's edge: a step inwards stands on the run.
+  const eye = pointAtDistance([high, low], Math.min(10, lengthM * 0.1) / mpp);
+  return lookDown([eye, low], eye, mpp);
+}
+
+// The way down the terrain from a grid point: steps of 10 m, each down the steepest slope where it stands, up to
+// PREVIEW.look metres. `heading`, a grid direction, stands in where the ground is flat. Stops at a valley floor or the
+// grid's edge.
+export function fallLine(data, point, heading = [0, 1]) {
+  const { meta } = data;
+  const mpp = meta.metersPerPixel;
+  const d = 20 / mpp, step = 10 / mpp;
+  let direction = Math.hypot(...heading) ? heading.map(v => v / Math.hypot(...heading)) : [0, 1];
+  const line = [point];
+  for (let walked = 0; walked < PREVIEW.look; walked += 10) {
+    const [x, y] = line[line.length - 1];
+    const gx = heightAt(data, x - d, y) - heightAt(data, x + d, y);
+    const gy = heightAt(data, x, y - d) - heightAt(data, x, y + d);
+    const fall = Math.hypot(gx, gy);
+    // Under 1 % (0.4 m over the 40 m between samples) the ground reads as flat; turning back means the valley floor.
+    if (fall > 0.4) {
+      const down = [gx / fall, gy / fall];
+      if (line.length > 1 && down[0] * direction[0] + down[1] * direction[1] < 0) break;
+      direction = down;
+    }
+    const next = [x + direction[0] * step, y + direction[1] * step];
+    if (next[0] < 0 || next[1] < 0 || next[0] > meta.width || next[1] > meta.height) break;
+    line.push(next);
+  }
+  if (line.length < 2) line.push([point[0] + direction[0] * step, point[1] + direction[1] * step]);
+  const look = polylineLength(line) * mpp;
+  return { eye: point, target: line[line.length - 1], lookM: look };
+}
+
+// The point of a line nearest `point`, its distance, and the index of the vertex that follows it.
+export function nearestOnLine(line, point) {
+  let best = { distance: Infinity, near: line[0], index: 1 };
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = line[i - 1], [bx, by] = line[i];
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((point[0] - ax) * dx + (point[1] - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const near = [ax + t * dx, ay + t * dy];
+    const distance = Math.hypot(near[0] - point[0], near[1] - point[1]);
+    if (distance < best.distance) best = { distance, near, index: i };
+  }
+  return best;
+}
+
+// Where to stand and look from a point the visitor picked, in grid pixels. On a run (`run`, a line) the look follows its
+// centre line down from the point nearest the pick, kept beside it as far as the pick is; elsewhere, on an area run or
+// near a run's bottom or where it climbs it follows the fall line. `heading` is the way the camera faces, for flat ground.
+export function previewFrom(data, point, run, heading) {
+  const mpp = data.meta.metersPerPixel;
+  if (run && !run.area && run.points?.length >= 2) {
+    const line = downhillLine(data, run.points);
+    const { near, index } = nearestOnLine(line, point);
+    const rest = [near, ...line.slice(index)].filter((p, i, all) => !i || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]);
+    if (polylineLength(rest) * mpp >= 20) {
+      const { target, lookM } = lookDown(rest, near, mpp);
+      // Where the run climbs over a bump, the look follows the fall line instead.
+      if (heightAt(data, ...target) < heightAt(data, ...near) + 2) {
+        return { eye: point, target: [target[0] + point[0] - near[0], target[1] + point[1] - near[1]], lookM };
+      }
+    }
+  }
+  return fallLine(data, point, heading);
+}
+
+// How far below the horizon the preview camera looks, in radians, from its eye height and the ground ahead as
+// [distance, height] pairs out to the target, the last pair. On an even slope it looks at the target. Where the run rolls
+// over and hides the target it looks just below the rollover, which then sits a third of the way down the view, so the
+// view shows the run dropping away rather than the snow at the visitor's feet. Never less than about 3 degrees down.
+export function previewPitch(eye, ground) {
+  const down = ([distance, height]) => Math.atan2(eye - height, distance);
+  const toTarget = down(ground[ground.length - 1]);
+  const rollover = Math.min(...ground.map(down));
+  return Math.max(Math.atan(0.05), Math.min(toTarget, rollover + PREVIEW.belowRollover * Math.PI / 180));
 }
 
 function pointToPolylineDistance(x, y, points) {
@@ -510,6 +635,52 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   }
   parts.push('</svg>');
   return parts.join('');
+}
+
+// The run preview's minimap: runs and lifts over the focus area, in heightmap pixel units like buildSvg. Strokes keep
+// their screen width however small the map is drawn.
+export function minimapSvg(meta, matches = [], liftMatches = []) {
+  const [left, top, right, bottom] = meta.focus || [0, 0, meta.width, meta.height];
+  const thin = 'vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"';
+  const parts = [`<svg xmlns="${SVG_NS}" viewBox="${left} ${top} ${right - left} ${bottom - top}" preserveAspectRatio="none" aria-hidden="true">`];
+  const runs = meta.runs.map((run, i) => ({
+    run, rings: runRings(run), closed: !run.retired && Boolean(matches[i] && !matches[i].open),
+    color: run.retired ? RETIRED_COLOR : DIFFICULTY_COLORS[resolveDifficulty(run, matches[i])] || UNKNOWN_COLOR,
+  }));
+  // Retired runs first, so the ones in use draw over them.
+  runs.sort((a, b) => Boolean(b.run.retired) - Boolean(a.run.retired));
+  for (const { rings, color, closed } of runs) {
+    if (rings) parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-opacity="${closed ? 0.45 : 0.8}" fill-rule="evenodd" stroke="${color}" stroke-width="1" ${thin}/>`);
+  }
+  for (const { run, rings, color, closed } of runs) {
+    if (run.area) continue;
+    if (!rings) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="3.5" ${thin}/>`);
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${closed ? 0.5 : 1}" stroke-width="${rings ? 1.2 : 2}" ${thin}/>`);
+  }
+  meta.lifts.forEach((lift, i) => {
+    const closed = !lift.retired && liftMatches[i] && !liftMatches[i].open;
+    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="${lift.retired ? RETIRED_COLOR : '#202124'}" stroke-opacity="${closed ? 0.45 : 0.9}" stroke-width="1" ${thin}/>`);
+  });
+  parts.push('</svg>');
+  return parts.join('');
+}
+
+// Where a 3D camera stands on the minimap, as fractions of the focus area from its top left, and which way it looks, in
+// degrees clockwise from the map's top (north). `camera` and `target` are world points: x east and z south, in metres
+// from the grid's centre.
+export function minimapPose(meta, focus, camera, target) {
+  const mpp = meta.metersPerPixel;
+  const [x, y] = [camera.x / mpp + meta.width / 2, camera.z / mpp + meta.height / 2];
+  return {
+    left: (x - focus[0]) / (focus[2] - focus[0]),
+    top: (y - focus[1]) / (focus[3] - focus[1]),
+    heading: (Math.atan2(target.x - camera.x, camera.z - target.z) * 180 / Math.PI + 360) % 360,
+  };
+}
+
+// The grid point under a spot on the minimap, given as fractions of its width and height as in minimapPose.
+export function minimapPoint(focus, left, top) {
+  return [focus[0] + left * (focus[2] - focus[0]), focus[1] + top * (focus[3] - focus[1])];
 }
 
 // --- relief -----------------------------------------------------------------------------------------------
@@ -1157,6 +1328,15 @@ export async function mountSlopeMap(container, options) {
       // The run preview's glide from wherever the camera was. It runs in a straight line, which is clear of the
       // mountains whenever the run's top was in sight, and is kept above the ground when it was not.
       let glide = null;
+      // Preview mode: standing on the snow, from a run preview until the default view, GPS mode or a zoom far out. A
+      // click then moves the visitor instead of picking a run, and the minimap shows where they stand.
+      let previewing = false;
+      const setPreviewing = next => {
+        if (previewing === next) return;
+        previewing = next;
+        minimap.hidden = !next;
+        viewport.classList.toggle('is-previewing', next);
+      };
       const glideCamera = () => {
         const t = glide.duration ? Math.min(1, (performance.now() - glide.started) / glide.duration) : 1;
         const blend = t * t * (3 - 2 * t);
@@ -1193,6 +1373,11 @@ export async function mountSlopeMap(container, options) {
           camera.updateProjectionMatrix();
         }
         if (highlightLine) highlightLine.visible = clearance > 40 * scale;
+        if (previewing && !glide && (following || clearance > 300 || camera.position.distanceTo(controls.target) > Math.max(800, reach * 0.2))) {
+          setPreviewing(false);
+          controls.minDistance = limits.minDistance;
+        }
+        if (previewing) placeMinimapMarker();
         // The fog starts right behind the farthest run, so the mountains beyond stay out of the picture.
         const farthest = Math.max(...runPoints.map(point => point.distanceTo(camera.position)));
         scene.fog.near = farthest;
@@ -1224,10 +1409,54 @@ export async function mountSlopeMap(container, options) {
 
       stage.replaceChildren(renderer.domElement, labelLayer);
       buildLabels();
+
+      // The minimap sits in the toolbar on a row of its own, so it stays below the buttons however they wrap.
+      const minimap = document.createElement('div');
+      minimap.className = 'slope-map-minimap';
+      minimap.hidden = true;
+      const minimapMap = document.createElement('div');
+      minimapMap.className = 'slope-map-minimap-map';
+      minimapMap.title = text.minimap || '미니맵';
+      const minimapMarker = document.createElement('div');
+      minimapMarker.className = 'slope-map-minimap-marker';
+      minimapMarker.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true"><path/><circle r="4.5"/></svg>';
+      const cone = minimapMarker.querySelector('path');
+      let coneHalf = null;
+      const drawMinimap = () => {
+        const relief = reliefCanvas(data, Math.min(2, 360 / Math.max(columns, rows)), dark, focus);
+        relief.className = 'slope-map-minimap-relief';
+        minimapMap.innerHTML = minimapSvg(meta, matches, liftMatches);
+        minimapMap.prepend(relief);
+        minimapMap.append(minimapMarker);
+      };
+      drawMinimap();
+      minimap.append(minimapMap);
+      toolbar.append(minimap);
+      // The longer side spans 180 pixels, 112 on a phone.
+      const sizeMinimap = () => {
+        const side = matchMedia('(max-width: 768px)').matches ? 112 : 180;
+        minimapMap.style.width = `${Math.round(side * Math.min(1, columns / rows))}px`;
+        minimapMap.style.height = `${Math.round(side * Math.min(1, rows / columns))}px`;
+      };
+      sizeMinimap();
+      const placeMinimapMarker = () => {
+        const { left, top, heading } = minimapPose(meta, focus, camera.position, controls.target);
+        minimapMarker.hidden = left < 0 || left > 1 || top < 0 || top > 1;
+        minimapMarker.style.left = `${(left * 100).toFixed(2)}%`;
+        minimapMarker.style.top = `${(top * 100).toFixed(2)}%`;
+        minimapMarker.style.transform = `translate(-50%, -50%) rotate(${heading.toFixed(1)}deg)`;
+        // The cone spans the camera's field of view across the screen.
+        const half = Math.min(1.4, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
+        if (half === coneHalf) return;
+        coneHalf = half;
+        const [x, y] = [20 * Math.sin(half), -20 * Math.cos(half)];
+        cone.setAttribute('d', `M0 0L${(-x).toFixed(2)} ${y.toFixed(2)}A20 20 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}Z`);
+      };
       const resize = () => {
         const { clientWidth, clientHeight } = stage;
         if (!clientWidth || !clientHeight) return;
         renderer.setSize(clientWidth, clientHeight, false);
+        sizeMinimap();
         camera.aspect = clientWidth / clientHeight;
         camera.updateProjectionMatrix();
         requestRender();
@@ -1247,6 +1476,7 @@ export async function mountSlopeMap(container, options) {
       const frameView = () => {
         Object.assign(controls, limits);
         glide = null;
+        setPreviewing(false);
         const target = defaultTarget.clone();
         camera.position.copy(defaultPos);
         for (let round = 0; round < 12; round++) {
@@ -1269,12 +1499,16 @@ export async function mountSlopeMap(container, options) {
       setHighlight(selected || hovered);
 
       const raycaster = new THREE.Raycaster();
-      const pickAt = (clientX, clientY) => {
+      // The grid point of the terrain under a screen point, or null over the sky.
+      const groundAt = (clientX, clientY) => {
         const box = renderer.domElement.getBoundingClientRect();
         raycaster.setFromCamera(new THREE.Vector2((clientX - box.left) / box.width * 2 - 1, -(clientY - box.top) / box.height * 2 + 1), camera);
         const hit = raycaster.intersectObject(terrainMesh)[0];
-        if (!hit) return null;
-        return nearestFeature(meta, hit.point.x / mpp + meta.width / 2, hit.point.z / mpp + meta.height / 2, 42 * scale / mpp);
+        return hit ? [hit.point.x / mpp + meta.width / 2, hit.point.z / mpp + meta.height / 2] : null;
+      };
+      const pickAt = (clientX, clientY) => {
+        const spot = groundAt(clientX, clientY);
+        return spot && nearestFeature(meta, ...spot, 42 * scale / mpp);
       };
 
       let down = null;
@@ -1304,6 +1538,11 @@ export async function mountSlopeMap(container, options) {
         dragging = false;
         if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6) { down = null; return; }
         down = null;
+        if (previewing) {
+          const spot = groundAt(event.clientX, event.clientY);
+          if (spot) standAt(spot, nearestFeature(meta, ...spot, 42 * scale / mpp));
+          return;
+        }
         const hit = pickAt(event.clientX, event.clientY);
         showInfo(sameHit(selected, hit) ? null : hit);
       });
@@ -1324,30 +1563,58 @@ export async function mountSlopeMap(container, options) {
         return point;
       };
 
+      // Glides to stand at a plan's eye, at eye height, looking at its target, and enters preview mode. The orbit then
+      // turns around the point looked at, so dragging looks about and zooming out climbs back up.
+      const glideTo = plan => {
+        if (!plan || ![...plan.eye, ...plan.target].every(Number.isFinite)) return;
+        setFollowing(false);
+        ride = null;
+        const position = surfaceAt(...plan.eye);
+        position.y += eyeLift;
+        const target = surfaceAt(...plan.target);
+        // The ground ahead, every 5 m, sets how far down to look.
+        const reachM = Math.hypot(position.x - target.x, position.z - target.z);
+        const ground = [];
+        for (let d = 5; d < reachM; d += 5) {
+          ground.push([d, groundBelow(position.clone().lerp(target, d / reachM))]);
+        }
+        ground.push([reachM, target.y]);
+        target.y = position.y - reachM * Math.tan(previewPitch(position.y, ground));
+        const offset = position.clone().sub(target);
+        controls.minDistance = Math.min(limits.minDistance, offset.length() * 0.5);
+        controls.maxPolarAngle = Math.max(limits.maxPolarAngle, Math.acos(offset.y / offset.length()) + 0.02);
+        // A long flight takes PREVIEW.glide, a step along the run less.
+        const instant = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const duration = instant ? 0 : Math.min(PREVIEW.glide, 600 + camera.position.distanceTo(position) * 0.6);
+        glide = { from: camera.position.clone(), fromTarget: controls.target.clone(), position, target, started: performance.now(), duration };
+        setPreviewing(true);
+        tooltip.hidden = true;
+        requestRender();
+      };
+      // Stands at a grid point and looks downhill: down the run there, if any, else down the fall line.
+      const standAt = (spot, hit) => {
+        if (hit?.kind === 'run' && !sameHit(selected, hit)) showInfo(hit);
+        glideTo(previewFrom(data, spot, hit?.kind === 'run' ? meta.runs[hit.index] : null,
+          [controls.target.x - camera.position.x, controls.target.z - camera.position.z]));
+      };
+      minimapMap.addEventListener('click', event => {
+        const box = minimapMap.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        const spot = minimapPoint(focus, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+        // A tap on the small map reaches 10 screen pixels, and one beside a run stands on it.
+        const hit = nearestFeature(meta, ...spot, 10 * columns / box.width);
+        const run = hit?.kind === 'run' && meta.runs[hit.index];
+        standAt(run && !run.area ? nearestOnLine(run.points, spot).near : spot, hit);
+      });
+
       let refreshes = 0;
       let reliefDark = dark;
       return {
         setHighlight,
         setLocation: requestRender,
-        // Stands at the top of a run at eye height and looks down it. The orbit then turns around the point looked
-        // at, so dragging looks about and zooming out climbs back up.
+        // Stands at the top of a run at eye height and looks down it (see glideTo).
         preview(index) {
-          const plan = runPreview(data, meta.runs[index]);
-          if (!plan) return;
-          setFollowing(false);
-          ride = null;
-          const position = surfaceAt(...plan.eye);
-          position.y += eyeLift;
-          const target = surfaceAt(...plan.target);
-          // Always a little downwards, so the snow ahead fills the lower half of the view.
-          target.y = Math.min(target.y, position.y - 0.05 * Math.hypot(position.x - target.x, position.z - target.z));
-          const offset = position.clone().sub(target);
-          controls.minDistance = Math.min(limits.minDistance, offset.length() * 0.5);
-          controls.maxPolarAngle = Math.max(limits.maxPolarAngle, Math.acos(offset.y / offset.length()) + 0.02);
-          const instant = matchMedia('(prefers-reduced-motion: reduce)').matches;
-          glide = { from: camera.position.clone(), fromTarget: controls.target.clone(), position, target, started: performance.now(), duration: instant ? 0 : PREVIEW.glide };
-          tooltip.hidden = true;
-          requestRender();
+          glideTo(runPreview(data, meta.runs[index]));
         },
         async capture() {
           // Drawn and read in one go, since the browser clears the WebGL buffer after each frame.
@@ -1393,6 +1660,7 @@ export async function mountSlopeMap(container, options) {
             material.map = makeTexture(terrainRelief());
           }
           buildLabels();
+          drawMinimap();
           scene.background.set(dark ? '#1b2230' : '#cfe3f3');
           scene.fog.color.copy(scene.background);
           cableMaterial.color.set(dark ? '#f1f3f4' : '#202124');
@@ -1424,6 +1692,8 @@ export async function mountSlopeMap(container, options) {
           renderer.forceContextLoss();
           renderer.domElement.remove();
           labelLayer.remove();
+          minimap.remove();
+          viewport.classList.remove('is-previewing');
         },
       };
     } catch (error) {

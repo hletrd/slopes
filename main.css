@@ -3235,6 +3235,68 @@ body.light-mode .location-name.clickable:hover {
   display: none;
 }
 
+/* The run preview's minimap: a row of its own at the end of the toolbar, so it stays below the buttons. */
+.slope-map-minimap {
+  flex: 0 0 100%;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.slope-map-minimap[hidden],
+.slope-map-minimap-marker[hidden] {
+  display: none;
+}
+
+.slope-map-minimap-map {
+  position: relative;
+  overflow: hidden;
+  margin-top: 2px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+  background-color: #2c4e34;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
+body.light-mode .slope-map-minimap-map {
+  border-color: rgba(32, 33, 36, 0.55);
+}
+
+.slope-map-minimap-map canvas,
+.slope-map-minimap-map > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.slope-map-minimap-marker {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  pointer-events: none;
+}
+
+.slope-map-minimap-marker svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.slope-map-minimap-marker path {
+  fill: rgba(26, 115, 232, 0.4);
+  stroke: #1a73e8;
+  stroke-width: 1.5;
+}
+
+.slope-map-minimap-marker circle {
+  fill: #1a73e8;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
 .slope-map-mount {
   position: relative;
 }
@@ -3607,5 +3669,20 @@ body.light-mode .webcam-offline-badge {
     right: 8px;
     top: 48px;
     bottom: auto;
+  }
+
+  /* While previewing, the minimap takes the top right, so the card moves down into the legend's place, above the credit. */
+  .slope-map-viewport.is-previewing .slope-map-info {
+    top: auto;
+    bottom: 60px;
+  }
+
+  .slope-map-viewport.is-previewing .slope-map-legend {
+    visibility: hidden;
+  }
+
+  .slope-map-minimap-marker {
+    width: 40px;
+    height: 40px;
   }
 }

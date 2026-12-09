@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boundingRectangle, standTops, wallBase } from '../../slope-map-buildings.mjs';
-import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
+import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, previewFrom, fallLine, previewPitch, inSight, minimapSvg, minimapPose, minimapPoint, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -224,4 +224,94 @@ test('a run preview stands at the top of the run and looks down it', () => {
   near(area.eye, [diagonal(10), diagonal(10)]);
   near(area.target, [diagonal(10 + (100 * Math.SQRT2 - 10) / 2), diagonal(10 + (100 * Math.SQRT2 - 10) / 2)]);
   assert.equal(runPreview(data, { points: [[3, 3]] }), null);
+});
+
+// A 40 x 40 grid, 10 m a pixel, with heights from `height(x, y)`.
+const terrain = height => {
+  const heights = new Float32Array(40 * 40);
+  for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) heights[y * 40 + x] = height(x, y);
+  return { meta: { width: 40, height: 40, metersPerPixel: 10 }, heights };
+};
+const nearPoint = (actual, expected, tolerance = 1e-6) => assert.ok(Math.hypot(actual[0] - expected[0], actual[1] - expected[1]) < tolerance, `${actual} is not ${expected}`);
+
+test('a picked point on a run looks down the run from the nearest point of its centre line', () => {
+  const slope = terrain((x, y) => 1000 - y * 10);
+  const run = { points: [[20, 35], [20, 5]] };
+  // 20 m beside the line: the eye stays where it was picked and looks 110 m down along the line.
+  const beside = previewFrom(slope, [22, 10], run);
+  nearPoint(beside.eye, [22, 10]);
+  nearPoint(beside.target, [22, 21]);   // Parallel to the line, as far beside it as the pick.
+  // Near the bottom too little run is left: the look follows the fall line to the grid's edge instead.
+  nearPoint(previewFrom(slope, [20, 34], run).target, [20, 40]);
+  // Where the run climbs back up over a bump first, the look follows the fall line too.
+  nearPoint(previewFrom(slope, [20, 10], { points: [[20, 10], [20, 5], [20, 35]] }).target, [20, 21]);
+  // Off the runs, and on an area run, the look follows the fall line.
+  const off = previewFrom(slope, [5, 5], null);
+  nearPoint(off.target, [5, 16]);
+  assert.equal(off.lookM, 110);
+  nearPoint(previewFrom(slope, [5, 5], { area: true, points: [[2, 2], [12, 2], [12, 12], [2, 2]] }).target, [5, 16]);
+});
+
+test('a run preview climbs a hump at the start and steps down a rollover until the run below shows', () => {
+  // The line starts 30 m behind the crest at y = 5, then runs down an even slope.
+  const slope = terrain((x, y) => 1000 - y * 10);
+  const behind = runPreview(slope, { points: [[20, 8], [20, 5], [20, 35]] });
+  nearPoint(behind.eye, [20, 5]);
+  nearPoint(behind.target, [20, 16]);
+  assert.ok(inSight(slope, behind.eye, behind.target));
+  // A gentle shelf, then a steep drop easing into a valley: from the top the shelf hides the drop.
+  const shelf = terrain((x, y) => (y <= 6 ? 1000 - y * 0.5 : y <= 10 ? 997 - (y - 6) * 20 : 917 - (y - 10) * 5));
+  assert.ok(!inSight(shelf, [20, 2], [20, 13]));
+  const edge = runPreview(shelf, { points: [[20, 2], [20, 38]] });
+  assert.ok(edge.eye[1] > 5.5 && edge.eye[1] <= 7.5, `${edge.eye}`);
+  assert.ok(inSight(shelf, edge.eye, edge.target));
+});
+
+test('the preview looks at the target on an even slope and just below a rollover that hides it', () => {
+  const degrees = radians => radians * 180 / Math.PI;
+  // Eye at 102 m over an even 20 % slope: straight at the target.
+  const even = [5, 10, 50, 100].map(d => [d, 100 - d * 0.2]);
+  assert.ok(Math.abs(previewPitch(102, even) - Math.atan2(102 - 80, 100)) < 1e-9);
+  // Flat for 30 m, then a drop: 7 degrees below the edge, not down at the hidden target.
+  const rollover = [[10, 100], [20, 100], [30, 100], [60, 70], [100, 30]];
+  assert.ok(Math.abs(degrees(previewPitch(102, rollover)) - (degrees(Math.atan2(2, 30)) + 7)) < 1e-9);
+  // Uphill ahead still looks a little down.
+  assert.ok(Math.abs(previewPitch(102, [[50, 120], [100, 140]]) - Math.atan(0.05)) < 1e-9);
+});
+
+test('the fall line follows the steepest slope, keeps the heading on flat ground and stops at a valley floor', () => {
+  nearPoint(fallLine(terrain(() => 500), [10, 10], [3, 0]).target, [21, 10]);
+  const valley = fallLine(terrain(x => Math.abs(x - 20) * 10), [15, 10], [0, 1]);
+  assert.ok(valley.target[0] >= 20 && valley.target[0] <= 21 && Math.abs(valley.target[1] - 10) < 1e-6, `${valley.target}`);
+});
+
+test('the minimap places the camera on the focus area and turns its cone the way it looks', () => {
+  const meta = { width: 40, height: 40, metersPerPixel: 10 };
+  const focus = [10, 10, 30, 30];
+  const camera = { x: 0, z: 0 };
+  const pose = minimapPose(meta, focus, camera, { x: 0, z: -100 });
+  assert.deepEqual([pose.left, pose.top, pose.heading], [0.5, 0.5, 0]);   // The grid's centre, looking north.
+  assert.equal(minimapPose(meta, focus, camera, { x: 100, z: 0 }).heading, 90);
+  assert.equal(minimapPose(meta, focus, camera, { x: 0, z: 100 }).heading, 180);
+  assert.equal(minimapPose(meta, focus, camera, { x: -100, z: 0 }).heading, 270);
+  const corner = minimapPose(meta, focus, { x: -100, z: -100 }, { x: 0, z: 0 });
+  assert.deepEqual([corner.left, corner.top, corner.heading], [0, 0, 135]);
+  // A tap goes back to the grid point under it.
+  assert.deepEqual(minimapPoint(focus, 0.25, 0.75), [15, 25]);
+  assert.deepEqual(minimapPoint(focus, pose.left, pose.top), [20, 20]);
+});
+
+test('the minimap draws runs in their colours, retired ones grey-brown, with strokes of fixed screen width', () => {
+  const svg = minimapSvg({
+    width: 40, height: 40, metersPerPixel: 10, focus: [5, 5, 35, 35],
+    runs: [{ difficulty: 'expert', points: [[10, 10], [10, 30]] }, { difficulty: 'easy', retired: true, points: [[20, 10], [20, 30]] }],
+    lifts: [{ points: [[30, 10], [30, 30]] }],
+  });
+  assert.ok(svg.includes('viewBox="5 5 30 30"'));
+  assert.ok(svg.includes(`stroke="${DIFFICULTY_COLORS.expert}"`));
+  assert.ok(svg.includes(`stroke="${RETIRED_COLOR}"`));
+  assert.ok(!svg.includes(`stroke="${DIFFICULTY_COLORS.easy}"`));
+  assert.equal((svg.match(/<path /g) || []).length, (svg.match(/non-scaling-stroke/g) || []).length);
+  // Retired runs draw first, under the ones in use.
+  assert.ok(svg.indexOf(RETIRED_COLOR) < svg.indexOf(DIFFICULTY_COLORS.expert));
 });
