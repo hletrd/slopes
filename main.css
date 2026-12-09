@@ -2635,6 +2635,10 @@ body.light-mode .location-name.clickable:hover {
   transition: transform 0.2s ease;
 }
 
+.slope-map-summary::after {
+  margin-left: 0;
+}
+
 .slope-status[open] .slope-status-summary::after,
 .slope-map-card[open] .slope-map-summary::after {
   transform: rotate(180deg);
@@ -2935,9 +2939,10 @@ body.light-mode .location-name.clickable:hover {
   transform: translateX(-50%);
 }
 
+/* Beside the card's arrow. The negative margins keep the tap area from making the card taller. */
 .slope-map-bookmark {
-  margin-left: auto;
-  padding: 4px 8px;
+  margin: -8px -8px -8px auto;
+  padding: 8px 10px;
   border: none;
   background: none;
   color: inherit;
