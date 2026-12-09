@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boundingRectangle } from '../../slope-map-buildings.mjs';
-import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview } from '../../slope-map.mjs';
+import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -87,6 +87,32 @@ test('buildings, parking lots and places are drawn, and buildings can be left ou
   assert.ok(svg.includes('#b98d62') && svg.includes('>스키하우스<') && svg.includes('>P<'));
   assert.ok(buildSvg(around, [null], { language: 'en' }).includes('>Ski House<'));
   assert.ok(!buildSvg(around, [null], { buildings: false }).includes('#b98d62'));
+});
+
+test('retired runs and lifts draw in their own colour whatever the day\'s status says', () => {
+  const retired = {
+    width: 100, height: 80, metersPerPixel: 15,
+    runs: [
+      { id: 1, name: '레드', difficulty: 'advanced', retired: true, points: [[10, 10], [20, 40]] },
+      { id: 2, name: '뉴레드', difficulty: 'advanced', points: [[30, 10], [35, 40]] },
+      { id: 3, name: '레드', difficulty: 'easy', points: [[50, 10], [52, 20]] },
+    ],
+    lifts: [{ id: 9, name: '옛 리프트', type: 'chair_lift', retired: true, points: [[5, 70], [25, 20]] }],
+  };
+  const status = { slopes: [{ name: '레드', open: true }, { name: '뉴레드', open: false }], lifts: [{ name: '옛 리프트', open: true }] };
+  const svg = buildSvg(retired, matchRuns(retired, status), { liftMatches: matchLifts(retired, status) });
+  const strokes = colour => (svg.match(new RegExp(`stroke="${colour}"[^>]*`, 'g')) || []);
+  // The retired run's line and the retired lift's cable, but no difficulty colour on the retired run.
+  assert.equal(strokes(RETIRED_COLOR).length, 2);
+  assert.ok(strokes(RETIRED_COLOR).every(attributes => !attributes.includes('stroke-opacity="0.45"')));
+  assert.equal(strokes(RETIRED_COLOR).filter(attributes => attributes.includes('stroke-dasharray')).length, 1);
+  // Retired runs draw first, under the rest; only the closed run (뉴레드) and the lift are dashed.
+  assert.ok(svg.indexOf(RETIRED_COLOR) < svg.indexOf(DIFFICULTY_COLORS.advanced));
+  assert.equal((svg.match(/stroke-dasharray/g) || []).length, 2);
+  // The shared name goes on the run in use, even though the retired one is longer.
+  assert.equal((svg.match(/>레드</g) || []).length, 1);
+  assert.ok(!/fill="#5c4a3b"[^>]*>레드</.test(svg));
+  assert.ok(/fill="#5c4a3b"[^>]*>옛 리프트</.test(svg));
 });
 
 test('resolveDifficulty falls back to official Korean difficulty level when OSM lacks difficulty', () => {

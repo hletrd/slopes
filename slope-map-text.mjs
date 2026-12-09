@@ -1,6 +1,6 @@
 // Labels for the slope map viewer, built from the site's translations (lang/*.json).
 export const slopeMapText = t => ({
-  ...Object.fromEntries(['easy', 'intermediate', 'advanced', 'expert', 'open', 'grooming', 'closed', 'unnamed', 'unnamedLift',
+  ...Object.fromEntries(['easy', 'intermediate', 'advanced', 'expert', 'open', 'grooming', 'closed', 'retired', 'unnamed', 'unnamedLift',
     'fullscreen', 'resetView', 'preview', 'standalone', 'locate', 'gpsMode', 'locationAway', 'locationDenied', 'locationFailed', 'bookmark', 'length', 'drop', 'elevation', 'grade', 'maxGrade', 'width',
     'seats', 'seatsValue', 'speed', 'capacity', 'capacityValue', 'grip', 'detachable', 'fixedGrip', 'maker', 'year'].map(key => [key, t(`slopeMap.${key}`)])),
   capture: t('buttons.capture'), captureHint: t('messages.captureHint'), captureError: t('errors.captureError'), savePhoto: t('buttons.savePhoto'), close: t('buttons.close'),

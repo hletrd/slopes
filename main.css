@@ -2911,6 +2911,12 @@ body.light-mode .location-name.clickable:hover {
   font-size: 11px;
 }
 
+/* Runs and lifts closed for good, in slope-map.mjs's RETIRED_LABEL_COLOR. */
+.slope-map-labels .is-retired {
+  color: #5c4a3b;
+  font-weight: 600;
+}
+
 .slope-map-location {
   position: absolute;
   z-index: 2;
@@ -3078,6 +3084,11 @@ body.light-mode .location-name.clickable:hover {
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.7) 0 4px, transparent 4px 6px);
 }
 
+/* A white rim would drown the thin grey-brown swatch on the dark legend. */
+.slope-map-legend i.is-retired {
+  border-color: #c2ab95;
+}
+
 .slope-map-credit {
   margin-left: auto;
   color: #e5e7eb;
@@ -3176,6 +3187,7 @@ body.light-mode .location-name.clickable:hover {
 .slope-map-info-state.is-open { color: #4ade80; }
 .slope-map-info-state.is-grooming { color: #fbbf24; }
 .slope-map-info-state.is-closed { color: #9ca3af; }
+.slope-map-info-state.is-retired { color: #cbb7a2; }
 
 .slope-map-info-close {
   border: none;
