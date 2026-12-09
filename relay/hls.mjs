@@ -1,6 +1,14 @@
 import { isDirectStream } from '../stream-routing.mjs';
 
 const PREFIX = '/relay/hls/';
+// High1 sends each connection only about 70 KB/s, a fifth of what its video needs, so its segments are fetched in parts.
+const SPLIT_HOSTS = new Set(['59.30.12.195:1935']);
+const SPLIT_PARTS = 8;
+const FIRST_PART = 480 * 1024;
+const SPLIT_SEGMENTS = 8;       // Segments at a time, which keeps the relay to 64 connections there.
+const SPLIT_TTL = 60000;        // A camera that restarts counts its segments from 1 again.
+const SPLIT_TIMEOUT = 20000;
+const splitSegment = url => SPLIT_HOSTS.has(url.host) && url.pathname.endsWith('.ts');
 
 export function relayUrl(value, base) {
   const url = new URL(value, base);
@@ -46,7 +54,8 @@ export class HlsCache {
       throw new Error('Unlisted stream host');
     }
     // Signed sources share one cache entry whatever token the viewer sent.
-    const key = this.tokens ? this.tokens.key(url) : url.href;
+    // So do segments whose names differ only in the viewer's session number.
+    const key = splitSegment(url) ? url.href.replace(/_w\d+(?=_\d+\.ts)/, '') : this.tokens ? this.tokens.key(url) : url.href;
     const cached = this.entries.get(key);
     if (cached && cached.expires > Date.now()) {
       this.hits++;
@@ -60,13 +69,14 @@ export class HlsCache {
       this.hits++;
       return this.pending.get(key);
     }
-    if (this.lane(url.host).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
+    if (this.lane(url).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
     this.misses++;
     const request = this.loadQueued(url);
     this.pending.set(key, request);
     try {
       const entry = await request;
       this.store(key, entry);
+      if (entry.next) this.get(entry.next).catch(() => {});
       return entry;
     } catch (error) {
       // A live playlist that is a few seconds old keeps players going; an error would stop them.
@@ -81,16 +91,24 @@ export class HlsCache {
   get active() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.active, 0); }
   get queued() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.waiters.length, 0); }
 
-  lane(host) {
-    if (!this.hosts.has(host)) this.hosts.set(host, { active: 0, waiters: [] });
-    return this.hosts.get(host);
+  lane(url) {
+    const split = splitSegment(url);
+    const name = split ? `${url.host} segments` : url.host;
+    if (!this.hosts.has(name)) this.hosts.set(name, { active: 0, waiters: [], limit: split ? SPLIT_SEGMENTS : this.maxPending });
+    return this.hosts.get(name);
   }
 
   async loadQueued(url) {
-    const lane = this.lane(url.host);
-    if (lane.active < this.maxPending) lane.active++;
+    const lane = this.lane(url);
+    const asked = Date.now();
+    if (lane.active < lane.limit) lane.active++;
     else await new Promise(resolve => lane.waiters.push(resolve));
-    try { return await this.load(url); }
+    try {
+      if (!splitSegment(url)) return await this.load(url);
+      // Players have given up on a segment that waited this long.
+      if (Date.now() - asked > SPLIT_TIMEOUT) throw new Error('Segment waited too long');
+      return await this.loadInParts(url);
+    }
     finally {
       const next = lane.waiters.shift();
       if (next) next(); else lane.active--;
@@ -110,6 +128,35 @@ export class HlsCache {
   remove(key) {
     this.bytes -= this.entries.get(key).body.length;
     this.entries.delete(key);
+  }
+
+  async loadInParts(url) {
+    const abort = new AbortController();
+    const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(SPLIT_TIMEOUT)]);
+    const request = (start, end) => this.fetchImpl(url, { signal, redirect: 'error', headers: { Range: `bytes=${start}-${end}` } });
+    const part = async (response, start, end, total) => {
+      if (response.status !== 206 || response.headers.get('content-range') !== `bytes ${start}-${end}/${total}`) throw new Error('Unexpected segment part');
+      const body = Buffer.from(await response.arrayBuffer());
+      if (body.length !== end - start + 1) throw new Error('Incomplete segment part');
+      return body;
+    };
+    try {
+      const first = await request(0, FIRST_PART - 1);
+      const total = Number(/^bytes 0-\d+\/(\d+)$/.exec(first.headers.get('content-range') || '')?.[1]);
+      if (first.status !== 206 || !total) throw new Error(`Upstream status ${first.status}`);
+      if (total > this.maxObjectBytes) throw new Error('Stream object too large');
+      const parts = [part(first, 0, Math.min(FIRST_PART, total) - 1, total)];
+      const size = Math.max(1, Math.ceil((total - FIRST_PART) / (SPLIT_PARTS - 1)));
+      for (let start = FIRST_PART; start < total; start += size) {
+        const end = Math.min(start + size, total) - 1;
+        parts.push(request(start, end).then(response => part(response, start, end, total)));
+      }
+      const body = Buffer.concat(await Promise.all(parts), total);
+      return { body, type: first.headers.get('content-type') || 'video/mp2t', maxAge: SPLIT_TTL / 1000, expires: Date.now() + SPLIT_TTL };
+    } catch (error) {
+      abort.abort();
+      throw error;
+    }
   }
 
   async load(initialUrl) {
@@ -149,6 +196,7 @@ export class HlsCache {
       const playlist = url.pathname.endsWith('.m3u8') || /mpegurl/i.test(response.headers.get('content-type') || '');
       const type = response.headers.get('content-type') || 'application/octet-stream';
       const media = /\.(?:ts|m4s|mp4|m4a|aac|mp3|vtt|webm)$/i.test(url.pathname) || /^(?:video|audio)\//i.test(type);
+      let next = null;
       let ttl = media ? this.segmentTtl : this.playlistTtl;
       if (playlist) {
         const text = body.toString('utf8');
@@ -156,9 +204,12 @@ export class HlsCache {
         const target = /^#EXT-X-TARGETDURATION:(\d+)\s*$/m.exec(text);
         const master = /^#EXT-X-(?:STREAM-INF|I-FRAME-STREAM-INF|MEDIA):/m.test(text);
         ttl = master ? this.masterTtl : target ? Math.max(this.playlistTtl, Math.min(5000, Number(target[1]) * 500)) : this.playlistTtl;
+        // The newest segment is fetched ahead, since it takes nearly as long to arrive as to play.
+        const newest = text.split(/\r?\n/).findLast(line => line.trim() && !line.startsWith('#'));
+        if (newest && splitSegment(new URL(newest, url))) next = new URL(newest, url).href;
         body = Buffer.from(rewritePlaylist(text, url, this.allowedHosts));
       }
-      return { playlist, body, type: playlist ? 'application/vnd.apple.mpegurl' : type,
+      return { playlist, next, body, type: playlist ? 'application/vnd.apple.mpegurl' : type,
         maxAge: !playlist && media ? Math.floor(this.segmentTtl / 1000) : 0, expires: Date.now() + ttl };
     }
     throw new Error('Too many redirects');

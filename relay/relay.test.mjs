@@ -419,3 +419,27 @@ test('Muju tokens fall back to the viewer token when the official page fails', a
   assert.equal(await tokens.sign(other), other);
   assert.equal(tokens.key(other), other.href);
 });
+
+test('High1 segments arrive in parts, are shared across sessions and fetched ahead', async () => {
+  const media = Buffer.from(Array.from({ length: 3_000_001 }, (_, i) => i % 251));
+  const ranges = [];
+  let broken = false;
+  const fetchImpl = async (url, { headers } = {}) => {
+    if (url.pathname.endsWith('.m3u8')) return new Response('#EXTM3U\n#EXT-X-TARGETDURATION:11\n#EXTINF:10,\nmedia_w11_4.ts\n#EXTINF:10,\nmedia_w11_5.ts\n');
+    const [, start, end] = /^bytes=(\d+)-(\d+)$/.exec(headers.Range).map(Number);
+    ranges.push(`${url.pathname.split('/').pop()} ${start}`);
+    const last = Math.min(end, media.length - 1);
+    if (broken && start) return new Response('', { status: 404 });
+    return new Response(media.subarray(start, last + 1), { status: 206, headers: { 'Content-Type': 'video/mp2t', 'Content-Range': `bytes ${start}-${last}/${media.length}` } });
+  };
+  const cache = new HlsCache({ allowedHosts: new Set(['59.30.12.195:1935']), fetchImpl });
+  const base = 'http://59.30.12.195:1935/live/_definst_/ch1.stream/';
+  await cache.get(`${base}chunklist_w11.m3u8`);
+  const ahead = await cache.get(`${base}media_w22_5.ts`);
+  assert.ok(ahead.body.equals(media));
+  assert.equal(ranges.length, 8);
+  assert.ok(ranges.every(range => range.startsWith('media_w11_5.ts')));
+  broken = true;
+  await assert.rejects(cache.get(`${base}media_w22_6.ts`));
+  assert.equal(cache.active, 0);
+});
