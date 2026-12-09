@@ -14,6 +14,10 @@ and the output is committed. Next to this script, slope_maps/ holds what OSM lac
   english.json   the English names the resorts use, by run or lift id, where OSM has none or another
   surroundings.json  buildings, parking lots, roads and ponds, from fetch_surroundings.py
   places.json    names of ski houses, hotels and summits
+  retired.json   runs and lifts closed for good ("retired"), with the source of each, and ways still in use
+                 that would otherwise count as retired ("active")
+Runs and lifts are retired by retired.json, by a disused or abandoned lifecycle tag in OSM, and all of them at a
+resort closed in links.json. The page draws them apart from the runs that are only closed today.
 
 Data: (c) OpenStreetMap contributors, ODbL. Elevation: AWS Terrain Tiles (Mapzen/Tilezen), SRTM in Korea.
 """
@@ -65,7 +69,10 @@ CREDIT = '© OpenStreetMap contributors | SRTM, GMTED2010: U.S. Geological Surve
 SNOW_CREDIT = 'Contains modified Copernicus Sentinel data'
 LANDSAT_CREDIT = 'Landsat: U.S. Geological Survey'
 BUILDING_CREDIT = 'Overture Maps Foundation, Shi et al. (CC BY 4.0)'
-Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs surroundings places english')
+# OSM lifecycle prefixes and tags of a run or lift that is out of use for good.
+LIFECYCLE = ('disused', 'abandoned')
+Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs surroundings places english closed retired',
+                                 defaults=(frozenset(), {}))
 
 
 def mercator(lat, lon, zoom):
@@ -113,6 +120,10 @@ def features_near(points):
 (
   way["piste:type"="downhill"]({bbox});
   way["aerialway"]({bbox});
+  way["disused:piste:type"="downhill"]({bbox});
+  way["abandoned:piste:type"="downhill"]({bbox});
+  way["disused:aerialway"]({bbox});
+  way["abandoned:aerialway"]({bbox});
 );
 out tags geom;"""
     return overpass(query)['elements']
@@ -125,9 +136,23 @@ def saved_features(path):
     elements = []
     for way in root.iter('way'):
         tags = {tag.get('k'): tag.get('v') for tag in way.iter('tag')}
-        if tags.get('piste:type') == 'downhill' or 'aerialway' in tags:
+        if piste_type(tags) == 'downhill' or aerialway(tags):
             elements.append({'id': int(way.get('id')), 'tags': tags, 'geometry': [nodes[nd.get('ref')] for nd in way.iter('nd') if nd.get('ref') in nodes]})
     return elements
+
+
+def piste_type(tags):
+    return tags.get('piste:type') or next((tags[f'{prefix}:piste:type'] for prefix in LIFECYCLE if f'{prefix}:piste:type' in tags), None)
+
+
+def aerialway(tags):
+    return tags.get('aerialway') or next((tags[f'{prefix}:aerialway'] for prefix in LIFECYCLE if f'{prefix}:aerialway' in tags), None)
+
+
+def lifecycle_retired(tags):
+    """disused=yes, abandoned=yes, piste:abandoned=yes, or a disused:/abandoned: prefix on the piste or aerialway key."""
+    return (any(tags.get(key) == 'yes' for key in (*LIFECYCLE, 'piste:abandoned'))
+            or any(f'{prefix}:{key}' in tags for prefix in LIFECYCLE for key in ('piste:type', 'aerialway')))
 
 
 def load_sources():
@@ -139,7 +164,8 @@ def load_sources():
          for r in catalog if r['id'] not in SKIP and r.get('coordinates')},
         {r['id']: r['name'] for r in catalog}, read(ROOT / 'maps' / 'aliases.json'),
         read(DATA / 'traced.json'), read(DATA / 'outlines.json'), read(DATA / 'specs.json'),
-        read(DATA / 'surroundings.json'), read(DATA / 'places.json'), read(DATA / 'english.json'))
+        read(DATA / 'surroundings.json'), read(DATA / 'places.json'), read(DATA / 'english.json'),
+        frozenset(r['id'] for r in catalog if r.get('closed')), read(DATA / 'retired.json'))
 
 
 def collect(resort_id, sources, osm_dir=None):
@@ -163,23 +189,29 @@ def collect(resort_id, sources, osm_dir=None):
         override = way_overrides.get(str(element['id'])) or {}
         feature = {'id': element['id'], 'coords': coords,
                    'name': override.get('name') or tags.get('name:ko') or tags.get('name'),
-                   'name_en': override.get('name_en') or tags.get('name:en'), 'official': override.get('official')}
+                   'name_en': override.get('name_en') or tags.get('name:en'), 'official': override.get('official'),
+                   'retired': lifecycle_retired(tags)}
         # Wellihilli names carry the level: "에코 E1 (최상급)".
         level = re.search(r'\s*\((초급|초중급|중급|상급|최상급)\)$', feature['name'] or '')
         if level:
             feature['name'] = feature['name'][:level.start()]
-        if tags.get('piste:type') == 'downhill':
+        if piste_type(tags) == 'downhill':
             difficulty = override.get('difficulty') or tags.get('piste:difficulty') or (level and LEVELS[level[1]])
             runs.append({**feature, 'ref': tags.get('piste:ref') or tags.get('ref'),
                          'difficulty': difficulty if difficulty in DIFFICULTIES else None,
                          'area': tags.get('area') == 'yes' and coords[0] == coords[-1]})
-        elif tags.get('aerialway') in LIFT_TYPES:
-            lifts.append({**feature, 'type': override.get('type') or tags['aerialway']})
+        elif aerialway(tags) in LIFT_TYPES:
+            lifts.append({**feature, 'type': override.get('type') or aerialway(tags)})
     if any(run['name'] for run in runs):
         # Drop unnamed snowfield outline polygons (area=yes without name/difficulty) that sit under named runs.
         runs = [run for run in runs if not (run['area'] and not run['name'] and not run['difficulty'])]
     runs += [{'area': False, **run, 'coords': [tuple(p) for p in run['points']]} for run in traced.get('runs', [])]
     lifts += [{'type': 'chair_lift', **lift, 'coords': [tuple(p) for p in lift['points']]} for lift in traced.get('lifts', [])]
+    hand = sources.retired.get(resort_id) or {}
+    for feature in runs + lifts:
+        key = str(feature['id'])
+        feature['retired'] = key not in (hand.get('active') or {}) and bool(
+            resort_id in sources.closed or feature.get('retired') or key in (hand.get('retired') or {}))
     return runs, lifts
 
 
@@ -285,7 +317,7 @@ def build(resort_id, sources, cache, osm_dir=None):
 
     def clean(feature):
         out = {'id': feature['id'], 'points': project(feature['coords'], 0.12)}
-        for key in ('name', 'name_en', 'ref', 'difficulty', 'type', 'area', 'official'):
+        for key in ('name', 'name_en', 'ref', 'difficulty', 'type', 'area', 'official', 'retired'):
             if feature.get(key):
                 out[key] = feature[key]
         if str(feature['id']) in english:

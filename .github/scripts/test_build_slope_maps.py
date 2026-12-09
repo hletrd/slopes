@@ -40,6 +40,36 @@ class GeometryTests(unittest.TestCase):
         runs, lifts = maps.collect('pine', sources)
         self.assertEqual((runs[0]['coords'], runs[0]['area']), ([(37.0, 127.0), (37.001, 127.0)], False))
         self.assertEqual(lifts[0]['type'], 'chair_lift')
+        self.assertFalse(runs[0]['retired'] or lifts[0]['retired'])
+
+    def test_every_run_and_lift_of_a_closed_resort_is_retired(self):
+        traced = {'pine': {'only': True, 'runs': [{'id': 1, 'name': 'A', 'points': [[37.0, 127.0], [37.001, 127.0]]}],
+                           'lifts': [{'id': 2, 'name': 'B', 'points': [[37.001, 127.0], [37.0, 127.0]]}]}}
+        sources = maps.Sources({'pine': [(37.0, 127.0)]}, {'pine': 'Pine'}, {}, traced, {}, {}, {}, {}, {}, frozenset({'pine'}))
+        runs, lifts = maps.collect('pine', sources)
+        self.assertTrue(runs[0]['retired'] and lifts[0]['retired'])
+
+    def test_lifecycle_tags_and_the_hand_list_retire_runs(self):
+        way = lambda way_id, tags: {'id': way_id, 'tags': tags, 'geometry': [{'lat': 37.0, 'lon': 127.0}, {'lat': 37.001, 'lon': 127.0}]}
+        elements = [
+            way(1, {'piste:type': 'downhill', 'name': 'open'}),
+            way(2, {'piste:type': 'downhill', 'disused': 'yes'}),
+            way(3, {'abandoned:piste:type': 'downhill'}),
+            way(4, {'piste:type': 'downhill'}),
+            way(5, {'piste:type': 'downhill', 'disused': 'yes'}),
+            way(6, {'disused:aerialway': 'chair_lift'}),
+            way(7, {'aerialway': 'chair_lift'}),
+        ]
+        retired = {'muju': {'retired': {'4': 'source'}, 'active': {'5': 'still runs'}}}
+        sources = maps.Sources({'muju': [(37.0, 127.0)]}, {'muju': 'Muju'}, {}, {}, {}, {}, {}, {}, {}, frozenset(), retired)
+        original = maps.features_near
+        maps.features_near = lambda points: elements
+        try:
+            runs, lifts = maps.collect('muju', sources)
+        finally:
+            maps.features_near = original
+        self.assertEqual({run['id']: run['retired'] for run in runs}, {1: False, 2: True, 3: True, 4: True, 5: False})
+        self.assertEqual({lift['id']: (lift['type'], lift['retired']) for lift in lifts}, {6: ('chair_lift', True), 7: ('chair_lift', False)})
 
 
 if __name__ == '__main__':
