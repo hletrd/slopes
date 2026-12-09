@@ -6,6 +6,7 @@ import { WebSocket } from 'ws';
 import { createRelay, CameraPool } from './server.mjs';
 import { HlsCache, rewritePlaylist } from './hls.mjs';
 import { createEgressProxy } from './egress-proxy.mjs';
+import { connectionPacer, createUpstream } from './upstream.mjs';
 import { MujuTokens } from './muju-token.mjs';
 import { relayVideoUrl } from '../stream-routing.mjs';
 
@@ -451,8 +452,10 @@ test('High1 segments that wait too long for a slot fail instead of piling up', a
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const host = '59.30.12.195:1935';
   const cache = new HlsCache({ allowedHosts: new Set([host]), splitHosts: new Set([host]), fetchImpl: () => new Promise(() => {}) });
-  for (let i = 0; i < 4; i++) cache.get(`http://${host}/ch1.stream/media_w1_${i}.ts`).catch(() => {});
-  const late = assert.rejects(cache.get(`http://${host}/ch1.stream/media_w1_99.ts`), /waited too long/);
+  for (let i = 0; i < 4; i++) cache.get(`http://${host}/ch${i}.stream/media_w1_1.ts`).catch(() => {});
+  await Promise.resolve();
+  const late = assert.rejects(cache.get(`http://${host}/ch9.stream/media_w1_1.ts`), /waited too long/);
+  await Promise.resolve();
   assert.equal(cache.queued, 1);
   t.mock.timers.tick(6000);
   await late;
@@ -543,4 +546,63 @@ test('High1 segments use one connection each unless the host is listed for split
   await cache.get(`http://${host}/live/_definst_/ch1.stream/media_w5_9.ts`);
   await cache.get(`http://${host}/live/_definst_/ch1.stream/media_w6_9.ts`);
   assert.deepEqual(requests, [undefined]);
+});
+
+test('each camera has one upstream request at a time while cameras run side by side', async () => {
+  const active = new Map();
+  let peakPerCamera = 0;
+  let peakTotal = 0;
+  const camera = url => url.pathname.includes('.stream/') ? url.pathname.split('/')[3] : url.pathname.includes('cam23') ? 'cam23' : 'cam24';
+  const cache = new HlsCache({ allowedHosts: new Set(['wowza.test', 'plain.test']), fetchImpl: async url => {
+    const key = `${url.host} ${camera(url)}`;
+    active.set(key, (active.get(key) || 0) + 1);
+    peakPerCamera = Math.max(peakPerCamera, active.get(key));
+    peakTotal = Math.max(peakTotal, [...active.values()].reduce((a, b) => a + b, 0));
+    await sleep(5);
+    active.set(key, active.get(key) - 1);
+    if (url.pathname.endsWith('cam23.m3u8')) return new Response('#EXTM3U\n#EXTINF:4,\ncam2321210.ts\n#EXTINF:4,\ncam2321211.ts\n');
+    if (url.pathname.endsWith('cam24.m3u8')) return new Response('#EXTM3U\n#EXTINF:4,\ncam2421210.ts\n');
+    if (url.pathname.endsWith('.m3u8')) return new Response('#EXTM3U\n#EXTINF:4,\nmedia_1.ts\n');
+    return new Response('segment', { headers: { 'Content-Type': 'video/mp2t' } });
+  } });
+  await cache.get('http://plain.test/ramdisk/cam23.m3u8');
+  await cache.get('http://plain.test/ramdisk/cam24.m3u8');
+  assert.equal(cache.streamOf(new URL('http://plain.test/ramdisk/cam2321211.ts')), cache.streamOf(new URL('http://plain.test/ramdisk/cam23.m3u8')));
+  await Promise.all([
+    ...['chunklist.m3u8', 'media_1.ts', 'media_2.ts', 'media_3.ts'].map(name => cache.get(`http://wowza.test/live/_definst_/ch1.stream/${name}`)),
+    ...['media_1.ts', 'media_2.ts'].map(name => cache.get(`http://wowza.test/live/_definst_/ch2.stream/${name}`)),
+    cache.get('http://plain.test/ramdisk/cam2321210.ts'), cache.get('http://plain.test/ramdisk/cam2321211.ts'),
+    cache.get('http://plain.test/ramdisk/cam2421210.ts'),
+  ]);
+  assert.equal(peakPerCamera, 1);
+  assert.ok(peakTotal >= 3);
+  assert.equal(cache.streams.size, 0);
+});
+
+test('new connections to a host come in a small burst, then at a steady pace', () => {
+  let time = 0;
+  const pace = connectionPacer({ burst: 4, intervalMs: 250, now: () => time });
+  assert.deepEqual(Array.from({ length: 6 }, () => pace('high1')), [0, 0, 0, 0, 250, 500]);
+  assert.equal(pace('other'), 0);
+  time = 10000;
+  assert.equal(pace('high1'), 0);
+});
+
+test('kept-alive connections are reused and counted per host', async t => {
+  const { createServer } = await import('node:http');
+  let sockets = 0;
+  const server = createServer((request, response) => response.end('ok'));
+  server.on('connection', () => sockets++);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const upstream = createUpstream();
+  t.after(() => { server.close(); upstream.close(); });
+  const url = `http://127.0.0.1:${server.address().port}/a.ts`;
+  // A camera's requests come seconds apart; the pause lets the finished response free its connection.
+  for (let i = 0; i < 3; i++) {
+    assert.equal(await (await upstream.fetch(url)).text(), 'ok');
+    await sleep(20);
+  }
+  assert.equal(sockets, 1);
+  assert.deepEqual(upstream.connections, { [`127.0.0.1:${server.address().port}`]: 1 });
 });

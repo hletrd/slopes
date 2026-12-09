@@ -20,6 +20,8 @@ const DOWN_MAX = 300000;
 const VIA_PENDING = 32;
 const splitSegment = url => SESSION_HOSTS.has(url.host) && url.pathname.endsWith('.ts');
 
+const STREAM_MEMORY = 20000;      // Segment-to-camera entries remembered from playlists.
+
 export function relayUrl(value, base) {
   const url = new URL(value, base);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
@@ -46,7 +48,7 @@ export function rewritePlaylist(text, base, allowedHosts) {
 
 export class HlsCache {
   constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 384 * 1024 * 1024,
-    maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 12, maxQueued = 64,
+    maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 48, maxQueued = 128,
     playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null, via = {}, splitHosts = new Set() }) {
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
       playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via, splitHosts });
@@ -57,6 +59,8 @@ export class HlsCache {
     this.misses = 0;
     this.hosts = new Map();   // Download slots per host, so one slow resort cannot hold up the others.
     this.health = new Map();  // Failed connections per host.
+    this.streams = new Map(); // Last request queued per camera, so each camera has one request, and connection, at a time.
+    this.segments = new Map(); // Segment URL -> camera, learned from playlists whose cameras share a directory.
   }
 
   async get(value, ahead = false) {
@@ -137,7 +141,42 @@ export class HlsCache {
     return this.hosts.get(name);
   }
 
+  // Wowza servers (.stream/ directories) keep one camera per directory. Elsewhere a segment belongs to the playlist
+  // that listed it, and anything else is its own stream.
+  streamOf(url) {
+    const dir = url.pathname.slice(0, url.pathname.lastIndexOf('/') + 1);
+    if (dir.endsWith('.stream/')) return `${url.host}${dir}`;
+    return this.segments.get(url.href) || `${url.host}${url.pathname.replace(/\.m3u8$/, '')}`;
+  }
+
+  rememberSegments(text, playlist) {
+    const stream = this.streamOf(playlist);
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim() || line.startsWith('#')) continue;
+      const href = new URL(line.trim(), playlist).href;
+      this.segments.delete(href);
+      this.segments.set(href, stream);
+    }
+    while (this.segments.size > STREAM_MEMORY) this.segments.delete(this.segments.keys().next().value);
+  }
+
   async loadQueued(url, ahead) {
+    // Requests for one camera run one after another; the next starts when the last ends, on the same connection.
+    const stream = this.streamOf(url);
+    const previous = this.streams.get(stream);
+    let done;
+    const turn = new Promise(resolve => { done = resolve; });
+    this.streams.set(stream, turn);
+    try {
+      if (previous) await previous;
+      return await this.loadInLane(url, ahead);
+    } finally {
+      done();
+      if (this.streams.get(stream) === turn) this.streams.delete(stream);
+    }
+  }
+
+  async loadInLane(url, ahead) {
     const lane = this.lane(url);
     if (lane.active < lane.limit) lane.active++;
     else {
@@ -252,6 +291,7 @@ export class HlsCache {
         // The newest segment is fetched ahead and first in line, since it takes nearly as long to arrive as to play.
         const newest = text.split(/\r?\n/).findLast(line => line.trim() && !line.startsWith('#'));
         if (newest && splitSegment(new URL(newest, url))) next = new URL(newest, url).href;
+        if (!master) this.rememberSegments(text, url);
         body = Buffer.from(rewritePlaylist(text, url, this.allowedHosts));
       }
       return { playlist, next, body, type: playlist ? 'application/vnd.apple.mpegurl' : type,

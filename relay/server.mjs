@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { HlsCache } from './hls.mjs';
+import { createUpstream } from './upstream.mjs';
 import { MujuTokens } from './muju-token.mjs';
 import { VideoDecoder } from './video-decoder.mjs';
 
@@ -211,7 +212,7 @@ export class CameraPool {
 
 export function createRelay({ cameras, allowedHosts, imageUrls = [], createConnection,
   allowedOrigins = ['http://ski.atik.kr', 'https://ski.atik.kr'], idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64,
-  fetchImpl, tokens, via, splitHosts }) {
+  fetchImpl, tokens, via, splitHosts, upstream }) {
   const pool = new CameraPool({ createConnection, idleMs, retryMs, staleMs });
   const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens, via, splitHosts });
   // Still cameras are small devices on plain HTTP; one fetch every IMAGE_TTL serves every viewer. Only the exact
@@ -239,7 +240,8 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
       response.end(JSON.stringify({ cameras: pool.stats(), clients: wsServer.clients.size, sent: pool.sent,
         history: [...pool.history].map(([key, entry]) => ({ key, ...entry })),
         hls: { entries: hls.entries.size, bytes: hls.bytes, pending: hls.pending.size,
-          active: hls.active, queued: hls.queued, hits: hls.hits, misses: hls.misses, unavailable: hls.unavailable } }));
+          active: hls.active, queued: hls.queued, hits: hls.hits, misses: hls.misses, unavailable: hls.unavailable,
+          streams: hls.streams.size, connections: upstream?.connections } }));
       return;
     }
     if (url.pathname === '/relay/vivaldi/status' && ['GET', 'HEAD'].includes(request.method)) {
@@ -343,9 +345,11 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = JSON.parse(await readFile(process.env.RELAY_CONFIG || new URL('config.json', import.meta.url)));
   const params = await decryptSiteInfo(config.siteInfoText);
+  const upstream = createUpstream();
   const relay = createRelay({ cameras: new Set(config.cameras), allowedHosts: config.allowedHosts, imageUrls: config.imageUrls,
     allowedOrigins: config.allowedOrigins, maxClients: config.maxClients, maxPerIp: config.maxPerIp, tokens: new MujuTokens(),
     via: JSON.parse(process.env.RELAY_VIA || '{}'),
+    fetchImpl: upstream.fetch, upstream,
     splitHosts: new Set((process.env.RELAY_SPLIT_HOSTS || '').split(',').filter(Boolean)),
     createConnection: (key, options) => {
       const [serial, channel] = key.split(':');
