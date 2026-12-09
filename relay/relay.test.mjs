@@ -7,6 +7,7 @@ import { createRelay, CameraPool } from './server.mjs';
 import { HlsCache, rewritePlaylist } from './hls.mjs';
 import { createEgressProxy } from './egress-proxy.mjs';
 import { connectionPacer, createUpstream } from './upstream.mjs';
+import { relayedStreams, sourceOf, Warmer } from './warm.mjs';
 import { MujuTokens } from './muju-token.mjs';
 import { relayVideoUrl } from '../stream-routing.mjs';
 
@@ -605,4 +606,61 @@ test('kept-alive connections are reused and counted per host', async t => {
   }
   assert.equal(sockets, 1);
   assert.deepEqual(upstream.connections, { [`127.0.0.1:${server.address().port}`]: 1 });
+});
+
+test('warm cameras are the relayed HLS ones, and relay paths map back to sources', () => {
+  const catalog = [{ links: [
+    { video: 'http://59.30.12.195:1935/live/_definst_/ch1.stream/playlist.m3u8' },
+    { video: '/stream_proxy/http/118.46.149.144:8080/ramdisk/cam0.m3u8' },
+    { video: 'https://live.yongpyong.co.kr/cam01/index.m3u8' },
+    { video: 'TW0014A15451:1', video_type: 'vivaldi' },
+    { video: 'https://www.youtube.com/embed/x' },
+  ] }, { links: null }];
+  assert.deepEqual(relayedStreams(catalog), ['http://59.30.12.195:1935/live/_definst_/ch1.stream/playlist.m3u8',
+    'http://118.46.149.144:8080/ramdisk/cam0.m3u8']);
+  assert.equal(sourceOf('/relay/hls/http/59.30.12.195:1935/live/_definst_/ch1.stream/chunklist_w9.m3u8', 'http://x/'),
+    'http://59.30.12.195:1935/live/_definst_/ch1.stream/chunklist_w9.m3u8');
+  assert.equal(sourceOf('media_1.ts', 'http://a.test/live/x.m3u8'), 'http://a.test/live/media_1.ts');
+});
+
+test('a warm camera follows its playlist and caches each new segment once', async () => {
+  let sequence = 1;
+  const fetched = [];
+  const host = 'origin.test';
+  const cache = new HlsCache({ allowedHosts: new Set([host]), playlistTtl: 1, fetchImpl: async url => {
+    fetched.push(url.pathname);
+    if (url.pathname.endsWith('playlist.m3u8')) return new Response('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nchunklist.m3u8\n');
+    if (url.pathname.endsWith('chunklist.m3u8')) return new Response(`#EXTM3U\n#EXT-X-TARGETDURATION:0\n#EXTINF:1,\nmedia_${sequence}.ts\n`);
+    return new Response('segment', { headers: { 'Content-Type': 'video/mp2t' } });
+  } });
+  const warmer = new Warmer({ hls: cache, readCatalog: async () => [] });
+  warmer.update([`http://${host}/live/_definst_/cam.stream/playlist.m3u8`]);
+  try {
+    await waitFor(() => fetched.includes('/live/_definst_/cam.stream/media_1.ts'));
+    sequence = 2;
+    await waitFor(() => fetched.includes('/live/_definst_/cam.stream/media_2.ts'));
+  } finally { warmer.stop(); }
+  assert.equal(fetched.filter(path => path.endsWith('media_1.ts')).length, 1);
+  assert.equal(warmer.stats.cameras, 1);
+  assert.equal(warmer.stats.fresh, 1);
+  assert.ok((await cache.get(`http://${host}/live/_definst_/cam.stream/media_2.ts`)).body.equals(Buffer.from('segment')));
+});
+
+test('viewers get the last playlist while the camera is busy with a segment', async () => {
+  let release;
+  let version = 1;
+  const host = 'slow.test';
+  const cache = new HlsCache({ allowedHosts: new Set([host]), playlistTtl: 1, staleMs: 10000, fetchImpl: async url => {
+    if (url.pathname.endsWith('.ts')) { await new Promise(resolve => { release = resolve; }); return new Response('segment'); }
+    return new Response(`#EXTM3U\n#EXTINF:4,\nmedia_${version}.ts\n`);
+  } });
+  const list = `http://${host}/live/_definst_/cam.stream/chunklist.m3u8`;
+  const first = await cache.get(list);
+  const segment = cache.get(`http://${host}/live/_definst_/cam.stream/media_1.ts`);
+  await sleep(5);
+  version = 2;
+  assert.equal(await cache.get(list), first);
+  release();
+  await segment;
+  await waitFor(() => cache.entries.get(list)?.body.toString().includes('media_2'));
 });

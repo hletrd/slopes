@@ -79,16 +79,29 @@ export class HlsCache {
       if (cached.error) throw cached.error;
       return cached;
     }
-    if (cached) this.remove(key);
+    // A live playlist a few seconds old is still good to play from. It is served while the camera's one connection
+    // is busy with a segment, and the refresh follows behind that download.
+    const stale = cached?.playlist && !cached.error && Date.now() - cached.expires < this.staleMs ? cached : null;
+    if (cached && !stale) this.remove(key);
     if (this.pending.has(key)) {
       this.hits++;
-      return this.pending.get(key);
+      return stale || this.pending.get(key);
     }
     if (this.down(url.host)) throw new Error('Upstream unavailable');
     if (!ahead && this.lane(url).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
+    const busy = this.streams.has(this.streamOf(url));
     this.misses++;
     const request = this.loadQueued(url, ahead);
     this.pending.set(key, request);
+    const done = this.settle(key, request, cached);
+    if (stale && busy) {
+      done.catch(() => {});
+      return stale;
+    }
+    return done;
+  }
+
+  async settle(key, request, cached) {
     try {
       const entry = await request;
       this.store(key, entry);
@@ -200,6 +213,7 @@ export class HlsCache {
   }
 
   store(key, entry) {
+    if (this.entries.has(key)) this.remove(key);
     while ((this.bytes + entry.body.length > this.maxBytes || this.entries.size >= this.maxEntries) && this.entries.size) {
       this.remove(this.entries.keys().next().value);
     }

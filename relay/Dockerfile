@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libvpx7 && rm -
 WORKDIR /app/relay
 COPY relay/package*.json ./
 RUN npm ci --omit=dev --omit=optional --ignore-scripts
-COPY relay/server.mjs relay/hls.mjs relay/upstream.mjs relay/video-decoder.mjs relay/muju-token.mjs ./
+COPY relay/server.mjs relay/hls.mjs relay/upstream.mjs relay/warm.mjs relay/video-decoder.mjs relay/muju-token.mjs ./
 COPY relay/certs ./certs
 COPY vivaldi.js /app/vivaldi.js
 COPY stream-routing.mjs /app/stream-routing.mjs

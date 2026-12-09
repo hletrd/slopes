@@ -20,10 +20,15 @@ services:
     container_name: slopes-relay
     ports:
       - "127.0.0.1:8790:8790"   # /healthz from the host
+    environment:
+      # Every relayed HLS camera in the catalog downloads continuously; viewers are served from this cache.
+      RELAY_WARM_CATALOG: /app/www/links.json
+      RELAY_CACHE_MB: "1024"
     volumes:
       - ./config.json:/app/relay/config.json:ro
+      - ./www:/app/www:ro
     read_only: true
-    mem_limit: 2g
+    mem_limit: 3g
     cpus: 4
     pids_limit: 512
     networks: [edge]

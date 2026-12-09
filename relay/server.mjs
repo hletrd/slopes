@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { HlsCache } from './hls.mjs';
 import { createUpstream } from './upstream.mjs';
+import { Warmer } from './warm.mjs';
 import { MujuTokens } from './muju-token.mjs';
 import { VideoDecoder } from './video-decoder.mjs';
 
@@ -212,9 +213,13 @@ export class CameraPool {
 
 export function createRelay({ cameras, allowedHosts, imageUrls = [], createConnection,
   allowedOrigins = ['http://ski.atik.kr', 'https://ski.atik.kr'], idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64,
-  fetchImpl, tokens, via, splitHosts, upstream }) {
+  fetchImpl, tokens, via, splitHosts, upstream, cacheBytes, warmCatalog }) {
   const pool = new CameraPool({ createConnection, idleMs, retryMs, staleMs });
-  const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens, via, splitHosts });
+  const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens, via, splitHosts,
+    ...(cacheBytes ? { maxBytes: cacheBytes } : {}) });
+  // With a catalog, every relayed HLS camera downloads continuously (warm.mjs); viewers are served from the cache.
+  const warmer = warmCatalog ? new Warmer({ hls, catalogPath: warmCatalog }) : null;
+  warmer?.start();
   // Still cameras are small devices on plain HTTP; one fetch every IMAGE_TTL serves every viewer. Only the exact
   // picture URLs from the catalog are fetched, so viewers cannot reach other camera endpoints or bypass the cache.
   const imageAllowed = new Set(imageUrls);
@@ -241,7 +246,7 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
         history: [...pool.history].map(([key, entry]) => ({ key, ...entry })),
         hls: { entries: hls.entries.size, bytes: hls.bytes, pending: hls.pending.size,
           active: hls.active, queued: hls.queued, hits: hls.hits, misses: hls.misses, unavailable: hls.unavailable,
-          streams: hls.streams.size, connections: upstream?.connections } }));
+          streams: hls.streams.size, connections: upstream?.connections }, warm: warmer?.stats ?? null }));
       return;
     }
     if (url.pathname === '/relay/vivaldi/status' && ['GET', 'HEAD'].includes(request.method)) {
@@ -337,6 +342,7 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
     for (const client of wsServer.clients) client.terminate();
     await new Promise(resolve => wsServer.close(resolve));
     pool.close();
+    warmer?.stop();
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   } };
@@ -350,6 +356,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     allowedOrigins: config.allowedOrigins, maxClients: config.maxClients, maxPerIp: config.maxPerIp, tokens: new MujuTokens(),
     via: JSON.parse(process.env.RELAY_VIA || '{}'),
     fetchImpl: upstream.fetch, upstream,
+    cacheBytes: Number(process.env.RELAY_CACHE_MB || 0) * 1024 * 1024,
+    warmCatalog: process.env.RELAY_WARM_CATALOG,
     splitHosts: new Set((process.env.RELAY_SPLIT_HOSTS || '').split(',').filter(Boolean)),
     createConnection: (key, options) => {
       const [serial, channel] = key.split(':');
