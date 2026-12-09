@@ -714,6 +714,15 @@ const Sidebar = React.memo(function Sidebar({
         >
           {isRegion && <i className="bi bi-geo-alt menu-group-icon" aria-hidden="true" />}
           {getResortNameI18n(resort.id, resort.name)}
+          {resort.passes?.includes("X6") && (
+            <span
+              className="resort-pass-badge resort-pass-x6 is-compact"
+              title={t("weather.passX6Title")}
+              aria-label={t("weather.passX6Title")}
+            >
+              X6
+            </span>
+          )}
           {webcams.length > 0 && (
             <span
               className="dropdown-toggle"

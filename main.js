@@ -2048,6 +2048,14 @@ document.addEventListener('DOMContentLoaded', async function () {
         menuItem.setAttribute('data-resort-id', resortId);
       }
       menuItem.textContent = resortDisplayName;
+      if (Array.isArray(resort.passes) && resort.passes.includes('X6')) {
+        const badge = document.createElement('span');
+        badge.className = 'resort-pass-badge resort-pass-x6 is-compact';
+        badge.title = t('weather.passX6Title');
+        badge.setAttribute('aria-label', t('weather.passX6Title'));
+        badge.textContent = 'X6';
+        menuItem.appendChild(badge);
+      }
       if (!resort.coordinates?.length) markAsGroup(menuItem, 'bi-geo-alt');
       menuItemContainer.appendChild(menuItem);
 
