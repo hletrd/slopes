@@ -10,6 +10,10 @@ services:
       - "127.0.0.1:8790:8790"
     volumes:
       - ./config.json:/app/relay/config.json:ro
+    # Per-host settings live in .env beside this file; see README.
+    environment:
+      RELAY_SPLIT_HOSTS: ${RELAY_SPLIT_HOSTS:-}
+      RELAY_VIA: ${RELAY_VIA:-}
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

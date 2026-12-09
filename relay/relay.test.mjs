@@ -433,7 +433,7 @@ test('High1 segments arrive in parts, are shared across sessions and fetched ahe
     if (broken && start) return new Response('', { status: 404 });
     return new Response(media.subarray(start, last + 1), { status: 206, headers: { 'Content-Type': 'video/mp2t', 'Content-Range': `bytes ${start}-${last}/${media.length}` } });
   };
-  const cache = new HlsCache({ allowedHosts: new Set(['59.30.12.195:1935']), fetchImpl });
+  const cache = new HlsCache({ allowedHosts: new Set(['59.30.12.195:1935']), splitHosts: new Set(['59.30.12.195:1935']), fetchImpl });
   const base = 'http://59.30.12.195:1935/live/_definst_/ch1.stream/';
   await cache.get(`${base}chunklist_w11.m3u8`);
   const ahead = await cache.get(`${base}media_w22_5.ts`);
@@ -448,7 +448,7 @@ test('High1 segments arrive in parts, are shared across sessions and fetched ahe
 test('High1 segments that wait too long for a slot fail instead of piling up', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const host = '59.30.12.195:1935';
-  const cache = new HlsCache({ allowedHosts: new Set([host]), fetchImpl: () => new Promise(() => {}) });
+  const cache = new HlsCache({ allowedHosts: new Set([host]), splitHosts: new Set([host]), fetchImpl: () => new Promise(() => {}) });
   for (let i = 0; i < 4; i++) cache.get(`http://${host}/ch1.stream/media_w1_${i}.ts`).catch(() => {});
   const late = assert.rejects(cache.get(`http://${host}/ch1.stream/media_w1_99.ts`), /waited too long/);
   assert.equal(cache.queued, 1);
@@ -529,4 +529,16 @@ test('the egress proxy passes live playlists and segments and refuses anything e
   }
   assert.equal((await fetch(`${base}/live/_definst_/ch1.stream/a.ts`, { method: 'POST' })).status, 404);
   assert.deepEqual(fetched, ['http://59.30.12.195:1935/live/_definst_/ch1.stream/chunklist_w12.m3u8']);
+});
+
+test('High1 segments use one connection each unless the host is listed for splitting', async () => {
+  const host = '59.30.12.195:1935';
+  const requests = [];
+  const cache = new HlsCache({ allowedHosts: new Set([host]), fetchImpl: async (url, { headers } = {}) => {
+    requests.push(headers?.Range);
+    return new Response('segment', { headers: { 'Content-Type': 'video/mp2t' } });
+  } });
+  await cache.get(`http://${host}/live/_definst_/ch1.stream/media_w5_9.ts`);
+  await cache.get(`http://${host}/live/_definst_/ch1.stream/media_w6_9.ts`);
+  assert.deepEqual(requests, [undefined]);
 });

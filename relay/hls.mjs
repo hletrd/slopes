@@ -1,8 +1,10 @@
 import { isDirectStream } from '../stream-routing.mjs';
 
 const PREFIX = '/relay/hls/';
-// High1 sends each connection only about 70 KB/s, a fifth of what its video needs, so its segments are fetched in parts.
-const SPLIT_HOSTS = new Set(['59.30.12.195:1935']);
+// High1 (Wowza) names segments after the viewer's session, so they are shared under one name and fetched ahead.
+const SESSION_HOSTS = new Set(['59.30.12.195:1935']);
+// From OCI, High1 sent each connection only about 70 KB/s, a fifth of what its video needs, so hosts listed in
+// RELAY_SPLIT_HOSTS have their segments fetched in parts. Elsewhere each segment uses one connection.
 const SPLIT_PARTS = 8;
 const FIRST_PART = 480 * 1024;
 const SPLIT_SEGMENTS = 4;       // Segments at a time, so at most 32 connections there. High1's server dropped every stream once while 128 were open.
@@ -16,7 +18,7 @@ const DOWN_MAX = 300000;
 // Through the home line (RELAY_VIA) one connection carries about 560 KB/s, so High1 segments arrive whole,
 // every watched camera at once.
 const VIA_PENDING = 32;
-const splitSegment = url => SPLIT_HOSTS.has(url.host) && url.pathname.endsWith('.ts');
+const splitSegment = url => SESSION_HOSTS.has(url.host) && url.pathname.endsWith('.ts');
 
 export function relayUrl(value, base) {
   const url = new URL(value, base);
@@ -45,9 +47,9 @@ export function rewritePlaylist(text, base, allowedHosts) {
 export class HlsCache {
   constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 384 * 1024 * 1024,
     maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 12, maxQueued = 64,
-    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null, via = {} }) {
+    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null, via = {}, splitHosts = new Set() }) {
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
-      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via });
+      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via, splitHosts });
     this.entries = new Map();
     this.pending = new Map();
     this.bytes = 0;
@@ -125,7 +127,7 @@ export class HlsCache {
   // Hosts listed in via are fetched through another network, for resorts that block or slow the relay's address.
   route(url) { return this.via[url.host] ? new URL(`${url.pathname}${url.search}`, this.via[url.host]) : url; }
 
-  split(url) { return splitSegment(url) && !this.via[url.host]; }
+  split(url) { return splitSegment(url) && this.splitHosts.has(url.host) && !this.via[url.host]; }
 
   lane(url) {
     const split = this.split(url);
