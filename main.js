@@ -714,7 +714,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           videoContainer,
           playerId,
           currentWebcam ? currentWebcam.video_type : favorite.videoType,
-          offline ? false : null
+          gridAutoplay(offline, currentWebcam ? currentWebcam.video_type : favorite.videoType)
         );
         if (player) activePlayers.push(player);
       }
@@ -728,6 +728,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
 
     updateAllResortsWeather();
+    setTimeout(manageVideoPlayback, 500);
   }
 
   let draggedItem = null;
@@ -1710,7 +1711,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
       videosGrid.appendChild(videoCard);
 
-      const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-grid-${index}`, webcam.video_type, offline ? false : null);
+      const player = createVideoPlayer(videoUrl, videoContainer, `${resortId}-grid-${index}`, webcam.video_type, gridAutoplay(offline, webcam.video_type));
       if (player) activePlayers.push(player);
 
       addBookmarkButton(
@@ -2545,6 +2546,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         },
         notSupportedMessage: t('errors.videoPlayback')
       });
+
+      player.slopesSource = { src: videoUrl, type: 'application/x-mpegURL' };
 
       addCaptureButton(container, () => {
         const video = player.el().querySelector('video');
@@ -3456,9 +3459,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       activePlayers.forEach(player => {
-        if (isPlaybackPlayer(player) && !player.paused()) {
-          player.pause();
-        }
+        if (isPlaybackPlayer(player)) pauseAndUnload(player);
       });
       activeVivaldiPlayers.forEach(player => {
         if (!player.paused()) {
@@ -3514,23 +3515,38 @@ document.addEventListener('DOMContentLoaded', async function () {
     const playersToPlay = visiblePlayers.slice(0, MAX_CONCURRENT).map(p => p.player);
 
     allPlayers.forEach(player => {
-      if (playersToPlay.includes(player)) {
-        // Should play
-        if (player.paused()) {
-          const playPromise = player.play();
-          if (playPromise !== undefined && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {
-              // Auto-play was prevented
-            });
-          }
-        }
-      } else {
-        // Should pause
-        if (!player.paused()) {
-          player.pause();
-        }
-      }
+      if (playersToPlay.includes(player)) resumePlayer(player);
+      else pauseAndUnload(player);
     });
+  }
+
+  // A paused live stream keeps downloading, so a camera off screen for a while lets go of its stream.
+  const UNLOAD_DELAY = 8000;
+
+  function pauseAndUnload(player) {
+    if (!player.paused()) player.pause();
+    if (!player.slopesSource || player.slopesUnloaded || player.slopesUnloadTimer) return;
+    player.slopesUnloadTimer = setTimeout(() => {
+      player.slopesUnloadTimer = null;
+      if (player.isDisposed() || !player.paused()) return;
+      player.slopesUnloaded = true;
+      player.reset();
+    }, UNLOAD_DELAY);
+  }
+
+  function resumePlayer(player) {
+    clearTimeout(player.slopesUnloadTimer);
+    player.slopesUnloadTimer = null;
+    if (player.slopesUnloaded) {
+      player.slopesUnloaded = false;
+      player.src(player.slopesSource);
+    }
+    if (player.paused()) player.play()?.catch(() => {});
+  }
+
+  // Grid cards start paused and manageVideoPlayback starts the ones on screen; it cannot reach YouTube embeds.
+  function gridAutoplay(offline, videoType) {
+    return offline || videoType !== 'youtube' ? false : null;
   }
 
   /* Bug Report Modal Logic */
