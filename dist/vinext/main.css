@@ -3446,6 +3446,16 @@ body.light-mode .resort-pass-x6 {
   color: #0369a1;
 }
 
+/* The same badge beside a resort's name in the sidebar. */
+.resort-pass-badge.is-compact {
+  margin-left: 6px;
+  padding: 0 5px;
+  font-size: 0.62rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+
 body.light-mode .webcam-offline-badge {
   background-color: rgba(107, 114, 128, 0.16);
   color: #4b5563;
