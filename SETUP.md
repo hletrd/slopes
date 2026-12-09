@@ -6,7 +6,7 @@ Video relay setup and deployment: [relay/README.md](relay/README.md). The curren
 - PHP-FPM (for `report.php`)
 
 ## 2. Directory Structure
-Ensure the code is deployed to `/var/www/ski`.
+Since 2026-12-09 ski.atik.kr runs on Mac mini #3 (`ops/mac3/`); the data root there is `~/flash-shared/slopes-relay/www`, mounted at `/var/www/ski` in the nginx and cron containers, so the paths below still apply inside them. The NGINX block below is the earlier OCI configuration. Ensure the code is deployed to `/var/www/ski`.
 ```bash
 /var/www/ski/
 ├── index.html

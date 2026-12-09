@@ -39,7 +39,7 @@ The Vivaldi upstream omits its intermediate certificate. `certs/thawte-tls-rsa-c
 
 ## Deployment
 
-On `atik.kr`, source and generated configuration live in `/home/ubuntu/slopes-relay`. Copy `compose.yaml` from this directory to that deployment root, retain the `relay/` source subdirectory plus root `vivaldi.js` and `stream-routing.mjs`, and run:
+Since 2026-12-09 the relay runs on Mac mini #3 with the rest of ski.atik.kr; deploy it with `ops/mac3/deploy.sh` (see `ops/mac3/README.md`). The steps below describe the earlier OCI host `atik.kr`, where source and generated configuration live in `/home/ubuntu/slopes-relay`. Copy `compose.yaml` from this directory to that deployment root, retain the `relay/` source subdirectory plus root `vivaldi.js` and `stream-routing.mjs`, and run:
 
 ```sh
 docker compose up -d --build
