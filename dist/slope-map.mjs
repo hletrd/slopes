@@ -32,6 +32,10 @@ export const DIFFICULTY_COLORS = {
   expert: '#c62f3a', freeride: '#d9822b', extreme: '#d9822b',
 };
 const UNKNOWN_COLOR = '#7c6fd6';
+// Runs and lifts closed for good (`retired` in the map data): a muted grey-brown that is no difficulty's colour.
+export const RETIRED_COLOR = '#8a7360';
+const RETIRED_LABEL_COLOR = '#5c4a3b';
+const RETIRED_CABLE = { dark: '#c2ab95', light: '#8a7360' };
 
 const LEVEL_TO_DIFFICULTY = [
   [/익스트림|파크|park/i, 'freeride'],
@@ -404,15 +408,20 @@ function mapLabels(meta, matches, liftMatches, language, osmNames) {
     const label = osmNames ? runLabel(run, language, matches[i]) : matches[i]?.name;
     if (!label) return;
     const weight = run.area ? Math.sqrt(polygonArea(run.points)) : polylineLength(run.points);
-    if (longest.get(label)?.weight >= weight) return;
+    const retired = Boolean(run.retired);
+    // A name shared by a run in use and a retired one goes on the one in use.
+    const kept = longest.get(label);
+    if (kept && (kept.retired !== retired ? retired : kept.weight >= weight)) return;
     const spots = run.area ? [polygonCentroid(run.points)] : [0.5, 0.35, 0.65, 0.2, 0.8].map(t => pointAlong(run.points, t));
-    longest.set(label, { kind: 'run', label, weight, spots, closed: Boolean(matches[i] && !matches[i].open) });
+    longest.set(label, { kind: 'run', label, weight, spots, retired, closed: !retired && Boolean(matches[i] && !matches[i].open) });
   });
   const lifts = meta.lifts.map((lift, i) => ({
     kind: 'lift', label: liftLabel(lift, language, liftMatches[i]), weight: polylineLength(lift.points),
-    spots: [0.5, 0.3, 0.7, 0.9, 0.1].map(t => pointAlong(lift.points, t)), closed: Boolean(liftMatches[i] && !liftMatches[i].open),
+    spots: [0.5, 0.3, 0.7, 0.9, 0.1].map(t => pointAlong(lift.points, t)), retired: Boolean(lift.retired),
+    closed: !lift.retired && Boolean(liftMatches[i] && !liftMatches[i].open),
   })).filter(({ label }) => label);
-  const byWeight = (x, y) => y.weight - x.weight;
+  // Retired runs and lifts get a spot only after the ones in use.
+  const byWeight = (x, y) => x.retired - y.retired || y.weight - x.weight;
   const places = (meta.places || []).map(place => ({ kind: 'place', label: (language === 'en' && place.name_en) || place.name, spots: place.points }));
   const parking = (meta.parking || []).filter(({ points }) => polygonArea(points) * meta.metersPerPixel ** 2 > PARKING_LABEL_M2)
     .map(({ points }) => ({ kind: 'parking', label: 'P', spots: [polygonCentroid(points)] }));
@@ -426,7 +435,8 @@ const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b
 // Builds the map as an SVG string in heightmap pixel units, cropped to meta.focus. `matches` comes from matchRuns.
 // `size` sets the intrinsic pixel size, so the SVG rasterizes sharply when drawn into a large texture.
 // Widths are in metres (divided by the grid's metres per pixel), so every zoom level draws runs alike.
-// Open runs are bold; closed runs keep their difficulty colour but fade and dash.
+// Open runs are bold; closed runs keep their difficulty colour but fade and dash. Retired runs and lifts, closed for good,
+// draw in RETIRED_COLOR under the rest, whatever the day's status says.
 // The 3D view leaves out the buildings, since they stand on the terrain there.
 export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [], buildings = true } = {}) {
   const scale = drawingScale(meta);
@@ -441,13 +451,21 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   }
   const runs = meta.runs.map((run, i) => {
     const difficulty = resolveDifficulty(run, matches[i]);
+    if (run.retired) return { run, rings: runRings(run), color: RETIRED_COLOR, state: 'retired' };
     return { run, rings: runRings(run), color: difficulty ? DIFFICULTY_COLORS[difficulty] : UNKNOWN_COLOR, state: matches[i] ? (matches[i].open ? 'open' : 'closed') : 'unknown' };
   });
-  // Closed runs first so open ones draw on top where they share a trail.
-  runs.sort((a, b) => (b.state === 'closed') - (a.state === 'closed'));
+  // Retired, then closed runs first so open ones draw on top where they share a trail.
+  const layer = { retired: 0, closed: 1, unknown: 2, open: 2 };
+  runs.sort((a, b) => layer[a.state] - layer[b.state]);
 
   for (const { run, rings, color, state } of runs) {
     if (!rings) continue;
+    if (state === 'retired') {
+      parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="0.22" stroke="#fff" stroke-opacity="0.45" stroke-width="${m(8)}" stroke-linejoin="round"/>`);
+      parts.push(`<path d="${ringsPath(rings)}" fill="none" stroke="${color}" stroke-width="${m(4)}" stroke-linejoin="round"/>`);
+      if (!run.area) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="0.8" stroke-width="${m(5)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+      continue;
+    }
     const closed = state === 'closed';
     parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${closed ? 0.6 : 1}" stroke="#fff" stroke-opacity="${closed ? 0.6 : 1}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
     parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="${closed ? 0.06 : 0.16}" stroke="${color}" stroke-opacity="${closed ? 0.7 : 1}" stroke-width="${m(closed ? 4 : 6)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(24)} ${m(16)}"` : ''}/>`);
@@ -455,20 +473,21 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   }
   for (const { run, rings, color, state } of runs) {
     if (rings || run.area) continue;
-    const strokeWidth = { open: 26, unknown: 20, closed: 14 }[state];
-    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${state === 'closed' ? 0.5 : 0.9}" stroke-width="${m(strokeWidth + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    const strokeWidth = { open: 26, unknown: 20, closed: 14, retired: 16 }[state];
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${{ closed: 0.5, retired: 0.6 }[state] ?? 0.9}" stroke-width="${m(strokeWidth + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
     parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${state === 'closed' ? 0.55 : 1}" stroke-width="${m(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"${state === 'closed' ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
   }
   if (buildings) {
     for (const { points } of meta.buildings || []) parts.push(`<path d="${pathData(points, true)}" fill="#b98d62" stroke="#75522f" stroke-width="${m(2)}" stroke-linejoin="round"/>`);
   }
   meta.lifts.forEach((lift, i) => {
-    const closed = liftMatches[i] && !liftMatches[i].open;
+    const closed = !lift.retired && liftMatches[i] && !liftMatches[i].open;
     const opacity = closed ? '0.45' : '1';
+    const color = lift.retired ? RETIRED_COLOR : '#202124';
     parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#fff" stroke-opacity="${closed ? 0.4 : 0.8}" stroke-width="${m(13)}"/>`);
-    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="#202124" stroke-opacity="${opacity}" stroke-width="${m(6)}" stroke-dasharray="${m(30)} ${m(14)}"/>`);
+    parts.push(`<path d="${pathData(lift.points)}" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${m(6)}" stroke-dasharray="${m(30)} ${m(14)}"/>`);
     for (const [x, y] of [lift.points[0], lift.points[lift.points.length - 1]]) {
-      parts.push(`<circle cx="${x}" cy="${y}" r="${m(12)}" fill="#202124" fill-opacity="${opacity}" stroke="#fff" stroke-opacity="${opacity}" stroke-width="${m(5)}"/>`);
+      parts.push(`<circle cx="${x}" cy="${y}" r="${m(12)}" fill="${color}" fill-opacity="${opacity}" stroke="#fff" stroke-opacity="${opacity}" stroke-width="${m(5)}"/>`);
     }
   });
   if (labels) {
@@ -476,7 +495,7 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
     const extent = Math.max(right - left, bottom - top) * meta.metersPerPixel;
     const runFont = Math.min(65, extent / 50) / meta.metersPerPixel;
     const placed = [];
-    for (const { kind, label, spots, closed } of mapLabels(meta, matches, liftMatches, language, osmNames)) {
+    for (const { kind, label, spots, closed, retired } of mapLabels(meta, matches, liftMatches, language, osmNames)) {
       const font = kind === 'run' ? runFont : runFont * 0.8;
       const half = [...label].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.62), 0) * font / 2;
       const spot = spots.filter(([x, y]) => x > left && x < right && y > top && y < bottom).map(([x, y]) => [Math.min(Math.max(x, left + half), right - half), y])
@@ -485,7 +504,7 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
       const [x, y] = spot;
       placed.push([x - half, y - font * 0.6, x + half, y + font * 0.6]);
       const escaped = label.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-      const fill = LABEL_COLORS[kind] || (closed ? '#4b535e' : '#111');
+      const fill = retired ? RETIRED_LABEL_COLOR : LABEL_COLORS[kind] || (closed ? '#4b535e' : '#111');
       parts.push(`<text x="${x.toFixed(2)}" y="${(y + font * 0.35).toFixed(2)}" font-size="${font.toFixed(2)}" font-weight="700" text-anchor="middle" fill="${fill}" stroke="#fff" stroke-width="${(font * 0.24).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" font-family="Pretendard Variable, Pretendard, Apple SD Gothic Neo, Noto Sans KR, sans-serif">${escaped}</text>`);
     }
   }
@@ -655,17 +674,17 @@ export async function mountSlopeMap(container, options) {
       const match = liftMatches[hit.index];
       const name = liftLabel(lift, language, match) || text.unnamedLift || '리프트';
       const liftType = text.liftTypes?.[lift.type] || lift.type || '';
-      const stateKind = match ? (match.open ? (inGrooming ? 'grooming' : 'open') : 'closed') : null;
-      return { kind: 'lift', feature: lift, match, name, badge: liftType, color: '#202124', stateKind, metrics: featureMetrics(data, lift) };
+      const stateKind = lift.retired ? 'retired' : match ? (match.open ? (inGrooming ? 'grooming' : 'open') : 'closed') : null;
+      return { kind: 'lift', feature: lift, match, name, badge: liftType, color: lift.retired ? RETIRED_COLOR : '#202124', stateKind, metrics: featureMetrics(data, lift) };
     }
     const run = meta.runs[hit.index];
     const match = matches[hit.index];
     const name = (match?.merged ? match.name : osmNames ? runLabel(run, language, match) : match?.name) || text.unnamed || '연결 코스';
     const diff = resolveDifficulty(run, match);
     const badge = language === 'en' ? (difficultyLabel(diff) || match?.level || '') : (match?.level || difficultyLabel(diff));
-    const color = diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;
+    const color = run.retired ? RETIRED_COLOR : diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;
     const isGrooming = Boolean(match?.grooming || (inGrooming && match?.open));
-    const stateKind = match ? (isGrooming ? 'grooming' : match.open ? 'open' : 'closed') : null;
+    const stateKind = run.retired ? 'retired' : match ? (isGrooming ? 'grooming' : match.open ? 'open' : 'closed') : null;
     return { kind: 'run', feature: run, match, name, badge, color, stateKind, metrics: featureMetrics(data, run) };
   }
 
@@ -673,6 +692,7 @@ export async function mountSlopeMap(container, options) {
     if (stateKind === 'grooming') return text.grooming || '정설 중';
     if (stateKind === 'open') return text.open || '운영 중';
     if (stateKind === 'closed') return text.closed || '미운영';
+    if (stateKind === 'retired') return text.retired || '영구 폐쇄';
     return '';
   }
 
@@ -687,21 +707,20 @@ export async function mountSlopeMap(container, options) {
   }
 
   function renderLegend() {
+    const item = (label, className, background) => {
+      const node = document.createElement('span');
+      const swatch = document.createElement('i');
+      if (className) swatch.className = className;
+      if (background) swatch.style.background = background;
+      node.append(swatch, label);
+      return node;
+    };
+    // At a resort closed for good every run is retired, so the difficulty colours have nothing to explain.
+    const inUse = meta.runs.some(run => !run.retired);
     const items = [['easy', text.easy || '초급'], ['intermediate', text.intermediate || '중급'], ['advanced', text.advanced || '상급'], ['expert', text.expert || '최상급']];
-    legend.replaceChildren(...items.map(([key, label]) => {
-      const item = document.createElement('span');
-      const swatch = document.createElement('i');
-      swatch.style.background = DIFFICULTY_COLORS[key];
-      item.append(swatch, label);
-      return item;
-    }));
-    if (matches.some(Boolean)) {
-      const closed = document.createElement('span');
-      const swatch = document.createElement('i');
-      swatch.className = 'is-closed';
-      closed.append(swatch, text.closed || '미운영');
-      legend.append(closed);
-    }
+    legend.replaceChildren(...(inUse ? items.map(([key, label]) => item(label, '', DIFFICULTY_COLORS[key])) : []));
+    if (matches.some((match, i) => match && !meta.runs[i].retired)) legend.append(item(text.closed || '미운영', 'is-closed'));
+    if (meta.runs.some(run => run.retired) || meta.lifts.some(lift => lift.retired)) legend.append(item(text.retired || '영구 폐쇄', 'is-retired', RETIRED_COLOR));
   }
 
   function sameHit(a, b) {
@@ -1007,10 +1026,11 @@ export async function mountSlopeMap(container, options) {
       );
       const runPoints = meta.runs.flatMap(({ points }) => points.map(([x, y]) => toWorld(x, y)));
       const cableMaterial = new THREE.LineBasicMaterial({ color: dark ? '#f1f3f4' : '#202124' });
+      const retiredCableMaterial = new THREE.LineBasicMaterial({ color: dark ? RETIRED_CABLE.dark : RETIRED_CABLE.light });
       const lifts = new THREE.Group();
       for (const lift of meta.lifts) {
         const points = lift.points.map(([x, y]) => toWorld(x, y, LIFT_CLEARANCE * scale));
-        lifts.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), cableMaterial));
+        lifts.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lift.retired ? retiredCableMaterial : cableMaterial));
       }
       scene.add(lifts);
 
@@ -1064,9 +1084,9 @@ export async function mountSlopeMap(container, options) {
         marker.style.top = `${(1 - projected.y) * 50}%`;
       };
       const buildLabels = () => {
-        labels = mapLabels(meta, matches, liftMatches, language, osmNames).map(({ kind, label, spots, closed }) => {
+        labels = mapLabels(meta, matches, liftMatches, language, osmNames).map(({ kind, label, spots, closed, retired }) => {
           const node = document.createElement('span');
-          node.className = `is-${kind}${closed ? ' is-closed' : ''}`;
+          node.className = `is-${kind}${closed ? ' is-closed' : ''}${retired ? ' is-retired' : ''}`;
           node.textContent = label;
           return { node, spots: spots.map(([x, y]) => toWorld(x, y, kind === 'place' ? 20 : (kind === 'lift' ? LIFT_CLEARANCE : 4) * scale)) };
         });
@@ -1376,6 +1396,7 @@ export async function mountSlopeMap(container, options) {
           scene.background.set(dark ? '#1b2230' : '#cfe3f3');
           scene.fog.color.copy(scene.background);
           cableMaterial.color.set(dark ? '#f1f3f4' : '#202124');
+          retiredCableMaterial.color.set(dark ? RETIRED_CABLE.dark : RETIRED_CABLE.light);
           requestRender();
           return null;
         },
@@ -1397,6 +1418,7 @@ export async function mountSlopeMap(container, options) {
           overlayMaterial.dispose();
           lifts.children.forEach(line => line.geometry.dispose());
           cableMaterial.dispose();
+          retiredCableMaterial.dispose();
           buildings.dispose();
           renderer.dispose();
           renderer.forceContextLoss();
