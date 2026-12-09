@@ -7,6 +7,8 @@ import type { WebcamLink } from "@/lib/types";
 
 declare const videojs: any;
 const STREAM_RETRY_DELAYS = [1500, 4000, 8000];
+// A paused live stream keeps downloading, so a camera off screen for a while lets go of its stream.
+const UNLOAD_DELAY = 8000;
 
 interface VideoPlayerProps {
   webcam: WebcamLink;
@@ -231,10 +233,9 @@ export function VideoPlayer({
     videoEl.id = `webcam-player-${playerId}`;
     videoEl.className = "video-js vjs-theme-forest vjs-big-play-centered";
     videoEl.setAttribute("controls", "");
-    if (autoplay) videoEl.setAttribute("autoplay", "");
     videoEl.setAttribute("muted", "");
     videoEl.setAttribute("playsinline", "");
-    videoEl.setAttribute("preload", autoplay ? "auto" : "none");
+    videoEl.setAttribute("preload", "none");
     videoEl.setAttribute("crossorigin", "anonymous");
 
     const source = document.createElement("source");
@@ -243,6 +244,39 @@ export function VideoPlayer({
     videoEl.appendChild(source);
 
     playerHost.appendChild(videoEl);
+
+    // With autoplay on, only the cameras on screen play, as main.js does.
+    let visible = false;
+    let unloaded = false;
+    let unloadTimer: ReturnType<typeof setTimeout> | undefined;
+    const syncPlayback = () => {
+      const player = playerRef.current;
+      if (!autoplay || !player || player.isDisposed()) return;
+      if (visible && !document.hidden) {
+        clearTimeout(unloadTimer);
+        unloadTimer = undefined;
+        if (unloaded) {
+          unloaded = false;
+          player.src({ src: videoUrl, type: "application/x-mpegURL" });
+        }
+        if (player.paused()) player.play()?.catch(() => {});
+        return;
+      }
+      if (!player.paused()) player.pause();
+      if (unloaded || unloadTimer) return;
+      unloadTimer = setTimeout(() => {
+        unloadTimer = undefined;
+        if (player.isDisposed() || !player.paused()) return;
+        unloaded = true;
+        player.reset();
+      }, UNLOAD_DELAY);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.3;
+      syncPlayback();
+    }, { threshold: [0, 0.3] });
+    observer.observe(playerHost);
+    document.addEventListener("visibilitychange", syncPlayback);
 
     // Wait for videojs to be available (loaded via CDN in layout)
     let retryCount = 0;
@@ -265,10 +299,10 @@ export function VideoPlayer({
       }
       try {
         const player = videojs(`webcam-player-${playerId}`, {
-          autoplay,
+          autoplay: false,
           muted: true,
           controls: true,
-          preload: autoplay ? "auto" : "none",
+          preload: "none",
           fluid: true,
           html5: {
             hls: {
@@ -344,6 +378,8 @@ export function VideoPlayer({
         });
 
         playerRef.current = player;
+        unloaded = false;
+        player.ready(syncPlayback);
       } catch (e) {
         console.error("Error creating video player:", e);
         playerHost.innerHTML = `<div class="error-message">${t("errors.videoPlayerError") || "Video player error"}</div>`;
@@ -356,6 +392,9 @@ export function VideoPlayer({
     initPlayer();
 
     return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
+      clearTimeout(unloadTimer);
       disposedRef.current = true;
       if (playerRef.current && typeof playerRef.current.dispose === "function") {
         try {
