@@ -1107,7 +1107,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         videoContainer.after(weatherContainer);
       } else {
         // Pages without cameras keep the map above the weather on every refresh.
-        const anchor = section.querySelector('.slope-map-card') || section.querySelector('h2');
+        const anchor = section.querySelector('.slope-map-card') || section.querySelector('.resort-info-links') || section.querySelector('h2');
         if (anchor) {
           anchor.after(weatherContainer);
         } else {
@@ -1519,7 +1519,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
     details.appendChild(body);
 
-    const title = section.querySelector('h2');
+    const title = section.querySelector('.resort-info-links') || section.querySelector('h2');
     if (title) title.after(details);
     else section.prepend(details);
   }
@@ -1620,7 +1620,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       else closeSlopeMap();
     });
 
-    const anchor = section.querySelector('.slope-status') || section.querySelector('h2');
+    const anchor = section.querySelector('.slope-status') || section.querySelector('.resort-info-links') || section.querySelector('h2');
     if (anchor) anchor.after(card);
     else section.prepend(card);
     try { if (localStorage.getItem('slopeMapOpen') === '1') card.open = true; } catch (_) {}
@@ -1666,7 +1666,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       videosGrid = document.createElement('div');
       videosGrid.className = 'videos-grid';
 
-      const title = mainSection.querySelector('h2');
+      const title = mainSection.querySelector('.resort-info-links') || mainSection.querySelector('h2');
       if (title) {
         title.after(videosGrid);
       } else {
@@ -1902,6 +1902,33 @@ document.addEventListener('DOMContentLoaded', async function () {
     const groupedNorthKorea = resorts.filter(r => r.is_north_korea);
     let groupsInserted = false;
 
+    // Official pages for dining, rentals, ski lessons and transport, shown under the resort title.
+    const RESORT_INFO_LINKS = [
+      ['dining', 'bi-cup-hot'],
+      ['rental', 'bi-tag'],
+      ['lesson', 'bi-person-arms-up'],
+      ['transport', 'bi-bus-front'],
+    ];
+
+    function resortInfoLinks(resort) {
+      const links = RESORT_INFO_LINKS.filter(([key]) => resort.info?.[key]);
+      if (!links.length) return null;
+      const nav = document.createElement('nav');
+      nav.className = 'resort-info-links';
+      nav.setAttribute('aria-label', t('resortInfo.label'));
+      links.forEach(([key, icon]) => {
+        const link = document.createElement('a');
+        link.className = 'resort-info-link';
+        link.href = resort.info[key];
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.innerHTML = `<i class="bi ${icon}" aria-hidden="true"></i>`;
+        link.appendChild(document.createTextNode(t(`resortInfo.${key}`)));
+        nav.appendChild(link);
+      });
+      return nav;
+    }
+
     function buildResortSection(resort, hasSubmenu) {
       const resortId = resort.id;
       const resortDisplayName = getResortName(resort);
@@ -1936,6 +1963,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         contentTitle.appendChild(badge);
       }
       contentSection.appendChild(contentTitle);
+      const infoLinks = resortInfoLinks(resort);
+      if (infoLinks) contentSection.appendChild(infoLinks);
       mainContent.appendChild(contentSection);
       return contentSection;
     }

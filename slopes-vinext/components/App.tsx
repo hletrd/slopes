@@ -649,6 +649,30 @@ interface SidebarProps {
   onWebcamClick: (resortId: string, webcamIndex: number) => void;
 }
 
+// Official pages for dining, rentals, ski lessons and transport, shown under the resort title.
+const RESORT_INFO_LINKS = [
+  ["dining", "bi-cup-hot"],
+  ["rental", "bi-tag"],
+  ["lesson", "bi-person-arms-up"],
+  ["transport", "bi-bus-front"],
+] as const;
+
+function ResortInfoLinks({ resort }: { resort: Resort }) {
+  const { t } = useI18n();
+  const links = RESORT_INFO_LINKS.filter(([key]) => resort.info?.[key]);
+  if (!links.length) return null;
+  return (
+    <nav className="resort-info-links" aria-label={t("resortInfo.label")}>
+      {links.map(([key, icon]) => (
+        <a key={key} className="resort-info-link" href={resort.info![key]} target="_blank" rel="noopener noreferrer">
+          <i className={`bi ${icon}`} aria-hidden="true" />
+          {t(`resortInfo.${key}`)}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function orderedWebcams(webcams: WebcamLink[]) {
   return webcams
     .map((wc, idx) => ({ wc, idx }))
@@ -1542,6 +1566,7 @@ export function App({
                     </span>
                   )}
                 </h2>
+                <ResortInfoLinks resort={activeResort} />
                 <SlopeStatus status={slopeStatus?.resorts[activeResort.id]} officialUrl={activeResort.status} />
                 <SlopeMap resortId={activeResort.id} resortName={getResortNameI18n(activeResort.id, activeResort.name)} status={isStatusVisible(slopeStatus?.resorts[activeResort.id]) ? slopeStatus?.resorts[activeResort.id] : undefined} darkMode={settings.darkMode} />
                 <div className="videos-grid">

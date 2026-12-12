@@ -21,6 +21,7 @@ export interface Resort {
   homepage?: string;
   passes?: string[];
   status?: string;
+  info?: Partial<Record<"dining" | "rental" | "lesson" | "transport", string>>;
   is_north_korea?: boolean;
   closed?: boolean;
   fetch?: boolean;

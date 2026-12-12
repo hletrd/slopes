@@ -74,7 +74,13 @@
       }
     ],
     "name": "곤지암리조트",
-    "status": "https://www.konjiamresort.co.kr/ski/slopeOpenClose.dev"
+    "status": "https://www.konjiamresort.co.kr/ski/slopeOpenClose.dev",
+    "info": {
+      "dining": "https://www.konjiamresort.co.kr/Food/cafeteriaIntro.dev",
+      "rental": "https://www.konjiamresort.co.kr/funny/useChargeSkiMeTimePass.dev",
+      "lesson": "https://www.konjiamresort.co.kr/ski/schoolLesson.dev",
+      "transport": "https://www.konjiamresort.co.kr/contact/comeway.dev"
+    }
   },
   {
     "coordinates": [
@@ -160,7 +166,13 @@
     "status": "https://www.jisanresort.co.kr/w/ski/slopes/info.asp",
     "passes": [
       "X6"
-    ]
+    ],
+    "info": {
+      "dining": "https://www.jisanresort.co.kr/w/ski/lodge/place/place01.asp",
+      "rental": "https://www.jisanresort.co.kr/w/ski/lodge/place/place05.asp",
+      "lesson": "https://www.jisanresort.co.kr/w/ski/lesson/academy/info01.asp",
+      "transport": "https://www.jisanresort.co.kr/w/ski/use/map.asp"
+    }
   },
   {
     "coordinates": [
@@ -233,7 +245,13 @@
     "status": "https://www.elysian.co.kr/about-gangchon/ski",
     "passes": [
       "X6"
-    ]
+    ],
+    "info": {
+      "dining": "https://www.elysian.co.kr/about/dining",
+      "rental": "https://www.elysian.co.kr/about-gangchon/ski#rental-information",
+      "lesson": "https://www.elysian.co.kr/about-gangchon/ski#ski-school-sec",
+      "transport": "https://www.elysian.co.kr/shuttle-bus-reservation"
+    }
   },
   {
     "coordinates": [
@@ -370,7 +388,13 @@
       }
     ],
     "name": "비발디파크",
-    "status": "https://www.sonohotelsresorts.com/skiboard/status"
+    "status": "https://www.sonohotelsresorts.com/skiboard/status",
+    "info": {
+      "dining": "https://www.sonohotelsresorts.com/skiboard/dining",
+      "rental": "https://www.sonohotelsresorts.com/skiboard/discount",
+      "lesson": "https://www.sonohotelsresorts.com/skiboard/skischool",
+      "transport": "https://www.sonohotelsresorts.com/skiboard/location"
+    }
   },
   {
     "coordinates": [
@@ -426,7 +450,13 @@
       }
     ],
     "name": "오크밸리",
-    "status": "https://oakvalley.co.kr/ski/introduction/slope"
+    "status": "https://oakvalley.co.kr/ski/introduction/slope",
+    "info": {
+      "dining": "https://oakvalley.co.kr/dining/ski",
+      "rental": "https://oakvalley.co.kr/ski/introduction/rental",
+      "lesson": "https://oakvalley.co.kr/ski/introduction/overview",
+      "transport": "https://oakvalley.co.kr/overview/location"
+    }
   },
   {
     "coordinates": [
@@ -485,7 +515,13 @@
     "status": "https://m.wellihillipark.com/snowpark/schedule/open-slope",
     "passes": [
       "X6"
-    ]
+    ],
+    "info": {
+      "dining": "https://www.wellihillipark.com/condo/convenience-facility/eat-drink",
+      "rental": "https://www.wellihillipark.com/snowpark/rental",
+      "lesson": "https://www.wellihillipark.com/snowpark/ski-school/lecture/intro",
+      "transport": "https://www.wellihillipark.com/home/guide/map/shuttle"
+    }
   },
   {
     "coordinates": [
@@ -551,7 +587,13 @@
       }
     ],
     "name": "휘닉스 파크",
-    "status": "https://phoenixhnr.co.kr/static/pyeongchang/snowpark/slope-lift?tabId=2"
+    "status": "https://phoenixhnr.co.kr/static/pyeongchang/snowpark/slope-lift?tabId=2",
+    "info": {
+      "dining": "https://phoenixhnr.co.kr/static/pyeongchang/eating/menu-guide",
+      "rental": "https://phoenixhnr.co.kr/static/pyeongchang/snowpark/facilities/season/rental",
+      "lesson": "https://phoenixhnr.co.kr/static/pyeongchang/snowpark/school/school-info",
+      "transport": "https://phoenixhnr.co.kr/static/pyeongchang/guide/traffic/ski-bus"
+    }
   },
   {
     "coordinates": [
@@ -600,7 +642,13 @@
     "status": "https://m.alpensia.com/ski/slope-now.do?lang=ko",
     "passes": [
       "X6"
-    ]
+    ],
+    "info": {
+      "dining": "https://www.alpensia.com/ski/petit-mont.do",
+      "rental": "https://www.alpensia.com/ski/use-info.do",
+      "lesson": "https://www.alpensia.com/ski/ski-school.do",
+      "transport": "https://www.alpensia.com/guide/directions-public.do"
+    }
   },
   {
     "coordinates": [
@@ -714,7 +762,13 @@
     "status": "https://www.yongpyong.co.kr/kor/skiNboard/slope/openStatusBoard.do",
     "passes": [
       "X6"
-    ]
+    ],
+    "info": {
+      "dining": "https://www.yongpyong.co.kr/kor/convenience/refection/foodCourt.do",
+      "rental": "https://www.yongpyong.co.kr/kor/skiNboard/utilizationFee/rentCharge.do",
+      "lesson": "https://www.yongpyong.co.kr/kor/skiNboard/useInfo/ypSkiSchool.do",
+      "transport": "https://www.yongpyong.co.kr/kor/customer/location/bus01.do"
+    }
   },
   {
     "coordinates": [
@@ -847,7 +901,13 @@
     "status": "https://www.high1.com/ski/slopeView.do?key=748&mode=p",
     "passes": [
       "X6"
-    ]
+    ],
+    "info": {
+      "dining": "https://www.high1.com/ski/contents.do?key=743",
+      "rental": "https://www.high1.com/ski/contents.do?key=738",
+      "lesson": "https://www.high1.com/ski/contents.do?key=929",
+      "transport": "https://www.high1.com/www/contents.do?key=945"
+    }
   },
   {
     "coordinates": [
@@ -922,7 +982,13 @@
       }
     ],
     "name": "오투리조트",
-    "status": "https://www.o2resort.com/SKI/slopeOpen.jsp"
+    "status": "https://www.o2resort.com/SKI/slopeOpen.jsp",
+    "info": {
+      "dining": "https://www.o2resort.com/SKI/skihouseRestaurant.jsp",
+      "rental": "https://www.o2resort.com/GDE/totalPrice_skiRental.jsp",
+      "lesson": "https://www.o2resort.com/SKI/skischool01.jsp",
+      "transport": "https://www.o2resort.com/GDE/trafficeReport01.jsp"
+    }
   },
   {
     "coordinates": [
@@ -1036,7 +1102,13 @@
       }
     ],
     "name": "무주 덕유산 리조트",
-    "status": "https://www.mdysresort.com/convert_main_slope_221207.asp"
+    "status": "https://www.mdysresort.com/convert_main_slope_221207.asp",
+    "info": {
+      "dining": "https://www.mdysresort.com/facility/food_02.asp",
+      "rental": "https://www.mdysresort.com/ski/charge.asp",
+      "lesson": "https://www.mdysresort.com/ski/ski_school.asp",
+      "transport": "https://www.mdysresort.com/guide/shuttle_bus.asp"
+    }
   },
   {
     "coordinates": [
@@ -1075,7 +1147,13 @@
       }
     ],
     "name": "에덴밸리리조트",
-    "fetch": false
+    "fetch": false,
+    "info": {
+      "dining": "https://golf.edenvalley.co.kr/Facilities/view.asp?location=02",
+      "rental": "https://golf.edenvalley.co.kr/Club/view.asp?location=06",
+      "lesson": "https://edenvalley-skischool.pages.dev/",
+      "transport": "https://golf.edenvalley.co.kr/Board/view.asp?location=06"
+    }
   },
   {
     "coordinates": [

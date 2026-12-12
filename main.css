@@ -3615,6 +3615,43 @@ body.light-mode .slope-status-source {
   color: #1b6abf;
 }
 
+/* Official resort pages (links.json "info"), under the resort title */
+.resort-info-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 12px;
+}
+
+.resort-info-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+  text-decoration: none;
+}
+
+.resort-info-link:hover,
+.resort-info-link:focus-visible {
+  border-color: #6ea8fe;
+  color: #6ea8fe;
+}
+
+body.light-mode .resort-info-link {
+  border-color: rgba(71, 85, 105, 0.3);
+  color: #334155;
+}
+
+body.light-mode .resort-info-link:hover,
+body.light-mode .resort-info-link:focus-visible {
+  border-color: #1b6abf;
+  color: #1b6abf;
+}
+
 body.light-mode .slope-map {
   background-color: #cfe3f3;
 }
