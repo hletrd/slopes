@@ -3879,6 +3879,7 @@ body.light-mode .webcam-offline-badge {
 
 .weather-map-card {
   margin-top: 24px;
+  padding: 12px;
 }
 
 .weather-map-card-title {
