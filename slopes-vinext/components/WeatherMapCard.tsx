@@ -53,7 +53,7 @@ export function WeatherMapCard({ resorts }: { resorts: Resort[] }) {
   }, [language, resorts.length]);
 
   return (
-    <section className="all-resorts-weather weather-map-card">
+    <section className="weather-map-card">
       <h3 className="weather-map-card-title">
         <span>{t("weatherMap.title")}</span>
         <a href="/weather-map.html">{t("weatherMap.expand")}</a>
