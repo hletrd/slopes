@@ -599,5 +599,43 @@
     "rental": "Rentals",
     "lesson": "Ski lessons",
     "transport": "Shuttle & transport"
+  },
+  "weatherMap": {
+    "title": "Weather map",
+    "expand": "Full screen",
+    "open": "Open the weather map",
+    "loading": "Loading the weather map.",
+    "loadFailed": "Could not load the weather map.",
+    "play": "Play",
+    "pause": "Pause",
+    "time": "Time",
+    "observed": "Observed {time}",
+    "sourceObs": "KMA high-resolution analysis {time}",
+    "sourceForecast": "KMA short-range forecast issued {time}",
+    "layers": {
+      "tmp": "Temperature",
+      "pcp": "Rain",
+      "sno": "Snow",
+      "reh": "Humidity",
+      "wind": "Wind"
+    },
+    "legend": {
+      "tmp": "Temperature",
+      "pcp": "Precipitation per hour",
+      "sno": "New snow per hour",
+      "snowDepth": "Snow depth",
+      "reh": "Relative humidity",
+      "wind": "Wind speed"
+    },
+    "directions": {
+      "0": "from N",
+      "1": "from NE",
+      "2": "from E",
+      "3": "from SE",
+      "4": "from S",
+      "5": "from SW",
+      "6": "from W",
+      "7": "from NW"
+    }
   }
 }

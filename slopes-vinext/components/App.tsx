@@ -11,6 +11,7 @@ import { getResortWebcams } from "@/lib/utils";
 import type { Resort, SlopeStatusData, WeatherLocation, WebcamLink } from "@/lib/types";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { WeatherDisplay, AllResortsWeather } from "@/components/WeatherDisplay";
+import { WeatherMapCard } from "@/components/WeatherMapCard";
 import { SlopeStatus } from "@/components/SlopeStatus";
 import { SlopeMap } from "@/components/SlopeMap";
 import { useResortBookmarks } from "@/hooks/useResortBookmarks";
@@ -1063,6 +1064,8 @@ function HomeContent({
         resortNames={resorts.map(r => ({ id: r.id, name: r.name }))}
         onSelectResort={onSelectResort}
       />
+
+      <WeatherMapCard resorts={resorts} />
     </div>
   );
 }

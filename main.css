@@ -3719,3 +3719,242 @@ body.light-mode .webcam-offline-badge {
     height: 40px;
   }
 }
+
+/* --- Weather map (weather-map.mjs): weather-map.html and the home card --------------------------------------------- */
+.weather-map {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.weather-map-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.weather-map-tab {
+  flex: none;
+  padding: 5px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.weather-map-tab.active {
+  border-color: #6ea8fe;
+  background-color: #6ea8fe;
+  color: #0b1220;
+}
+
+.weather-map-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: #101826;
+  touch-action: none;
+}
+
+.weather-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.weather-map-tip {
+  position: absolute;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.weather-map-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+}
+
+.weather-map-tip[hidden],
+.weather-map-status[hidden] {
+  display: none;
+}
+
+.weather-map-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.weather-map-play {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background-color: #2a3446;
+  color: #f8fafc;
+  font-size: 1.2rem;
+}
+
+.weather-map-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: #6ea8fe;
+}
+
+.weather-map-time {
+  flex: none;
+  min-width: 9.5em;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.weather-map-time.is-observed {
+  color: #6ee7b7;
+}
+
+.weather-map-legend {
+  position: relative;
+  padding-bottom: 16px;
+}
+
+.weather-map-legend-title {
+  margin-bottom: 3px;
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.weather-map-legend-bar {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.weather-map-legend-ticks span {
+  position: absolute;
+  bottom: 0;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+
+.weather-map-legend-ticks span:first-child {
+  transform: none;
+}
+
+.weather-map-legend-ticks span:last-child {
+  transform: translateX(-100%);
+}
+
+.weather-map-source {
+  color: #8b97a8;
+  font-size: 0.75rem;
+  white-space: pre-line;
+}
+
+.weather-map-compact .weather-map-stage {
+  height: min(70vw, 420px);
+  cursor: pointer;
+}
+
+.weather-map-card {
+  margin-top: 24px;
+}
+
+.weather-map-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 12px 4px;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.weather-map-card-title a {
+  color: #6ea8fe;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+body.weather-map-app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+}
+
+.weather-map-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.weather-map-mount {
+  flex: 1;
+  min-height: 0;
+  padding: 8px calc(12px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
+}
+
+.weather-map-full .weather-map-stage {
+  flex: 1;
+}
+
+@media (display-mode: standalone) {
+  body.weather-map-app {
+    height: 100vh;
+  }
+}
+
+body.light-mode .weather-map-tab {
+  color: #334155;
+}
+
+body.light-mode .weather-map-tab.active {
+  border-color: #1b6abf;
+  background-color: #1b6abf;
+  color: #fff;
+}
+
+body.light-mode .weather-map-stage {
+  background-color: #dbe6f1;
+}
+
+body.light-mode .weather-map-play {
+  background-color: #e2e8f0;
+  color: #0f172a;
+}
+
+body.light-mode .weather-map-time,
+body.light-mode .weather-map-legend-title {
+  color: #1e293b;
+}
+
+body.light-mode .weather-map-time.is-observed {
+  color: #047857;
+}
+
+body.light-mode .weather-map-card-title a {
+  color: #1b6abf;
+}

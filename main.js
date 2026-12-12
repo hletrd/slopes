@@ -1731,9 +1731,28 @@ document.addEventListener('DOMContentLoaded', async function () {
     setTimeout(manageVideoPlayback, 500); // Give some time for DOM to settle
   }
 
+  // The home card loads the weather map module once it comes near the screen.
+  function setupWeatherMapCard() {
+    const card = document.getElementById('weather-map-card');
+    const mount = document.getElementById('weather-map-home');
+    if (!card || !mount || card.dataset.ready || !('DecompressionStream' in window)) return;
+    card.dataset.ready = 'true';
+    card.hidden = false;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      import('./weather-map.mjs').then(({ mountWeatherMap }) => mountWeatherMap(mount, {
+        t, lang: i18n.getLanguage(), resorts: data, resortName: getResortName, compact: true,
+        onOpen: layer => { location.href = `weather-map.html?layer=${layer}`; },
+      })).catch(error => console.warn('Weather map:', error));
+    }, { rootMargin: '300px' });
+    observer.observe(card);
+  }
+
   function initializeResorts(resorts) {
     data = resorts;
     populateQuadSelects();
+    setupWeatherMapCard();
 
     sidebar.innerHTML = '<div class="site-title"><a href="./">Slopes cam</a></div>';
     const defaultContent = document.getElementById('default-message');
@@ -1783,6 +1802,13 @@ document.addEventListener('DOMContentLoaded', async function () {
     forecastSubmenuItem.setAttribute('data-target', 'misc-forecast');
     forecastSubmenuItem.textContent = t('nav.forecast');
     miscSubmenu.appendChild(forecastSubmenuItem);
+
+    // The weather map has its own page, like the slope map.
+    const weatherMapSubmenuItem = document.createElement('div');
+    weatherMapSubmenuItem.className = 'submenu-item';
+    weatherMapSubmenuItem.textContent = t('weatherMap.title');
+    weatherMapSubmenuItem.addEventListener('click', () => { location.href = 'weather-map.html'; });
+    miscSubmenu.appendChild(weatherMapSubmenuItem);
 
     const forecastSection = document.createElement('div');
     forecastSection.className = 'content-section';

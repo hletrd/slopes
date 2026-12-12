@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slopes-cam-v21';
+const CACHE_NAME = 'slopes-cam-v22';
 const NETWORK_TIMEOUT = 4000;
 const urlsToCache = [
   './',
@@ -16,6 +16,10 @@ const urlsToCache = [
   './slope-map-text.mjs',
   './slope-map-app.mjs',
   './manifest-slope-map.json',
+  './weather-map.html',
+  './weather-map.mjs',
+  './weather-map-app.mjs',
+  './weather-map-base.json',
   './i18n.js',
   './lang/ko.json',
   './lang/en.json',
@@ -70,7 +74,7 @@ self.addEventListener('fetch', event => {
   if (isLocalhost || event.request.method !== 'GET') return;
 
   const requestUrl = new URL(event.request.url);
-  if (requestUrl.pathname.startsWith('/relay/') || /\/(weather|weather\.grid|forecast|slope-status)\.json$/.test(requestUrl.pathname)) return;
+  if (requestUrl.pathname.startsWith('/relay/') || requestUrl.pathname.startsWith('/weather-map-data/') || /\/(weather|weather\.grid|forecast|slope-status)\.json$/.test(requestUrl.pathname)) return;
 
   if (requestUrl.origin === self.location.origin) {
     // Site files come from the network first so every load runs the deployed code. The cached copy is used when the
