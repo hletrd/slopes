@@ -1,4 +1,4 @@
-# Scheduled jobs for ski.atik.kr: webcam scraper, weather, slope status and the daily webcam audit.
+# Scheduled jobs for ski.atik.kr: webcam scraper, weather, weather map, slope status and the daily webcam audit.
 FROM node:26-bookworm-slim AS node
 
 FROM python:3.14-slim
