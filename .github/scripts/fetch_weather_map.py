@@ -426,7 +426,7 @@ def update(out_dir, work_dir, key, now, budget=240, fetch=fetch_frame):
     if count:
       log(f'run {run:%Y%m%d%H} has {count} frames so far')
       return
-    log(f'run {run:%Y%m%d%H} not available yet')
+    log(f'run {run:%Y%m%d%H} has nothing to publish yet')
 
 
 def main():
