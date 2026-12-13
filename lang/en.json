@@ -613,6 +613,7 @@
     "observed": "Observed {time}",
     "sourceObs": "KMA high-resolution analysis {time}",
     "sourceForecast": "KMA short-range forecast issued {time}",
+    "sourceNowcast": "KMA ultra-short-range forecast issued {time}",
     "layers": {
       "tmp": "Temperature",
       "pcp": "Rain",

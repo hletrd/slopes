@@ -8,6 +8,10 @@ Each run of the forecast (02, 05, ..., 23 KST) becomes one file per variable in 
                           Rows run south to north, as KMA sends them; 255 marks a cell without data (sea).
   index.json              run time, first frame time, frame count, grid projection and how codes map to values.
 
+With --nowcast it fetches the latest 초단기예보 (ultra-short-range forecast) instead: the same grid, issued every hour
+at half past for the six hours that follow, written as nowcast-<var>-<YYYYMMDDHHMM>.bin (frames as above) and
+nowcast.json, laid out like index.json.
+
 With --obs it fetches the latest 고해상도 격자 실황 (500 m objective analysis of station data) instead, averages it to
 1 km on the part of the grid over South Korea, and writes obs-<var>-<YYYYMMDDHHMM>.bin (one frame, no deltas) and
 obs.json. Its cells line up with the forecast grid: obs.json gives the forecast-grid position of the first cell.
@@ -54,6 +58,22 @@ VARIABLES = {
   'wsd': {'kma': 'WSD', 'unit': 'm/s', 'segments': [[0, 0.0, 0.5]]},
   'vec': {'kma': 'VEC', 'unit': '°', 'segments': [[0, 0.0, 7.5]]},
 }
+
+# 초단기예보: issued at HH:30 for HH+1 to HH+6 and out about 13 minutes later. KMA refreshes the grid every ten
+# minutes as well, but the half-hour issue is the official one. Leads past the sixth come back as 0 on every land cell.
+NOWCAST_URL = 'https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-dfs_vsrt_grd'
+NOWCAST_DELAY = timedelta(minutes=15)
+NOWCAST_LEADS = 6
+# The same fields as the forecast, with other names for temperature and 1-hour rain (whole mm on the grid). SNO is
+# 1-hour new snow in cm, as in the forecast.
+NOWCAST_VARIABLES = {name: {**spec, 'kma': {'tmp': 'T1H', 'pcp': 'RN1'}.get(name, spec['kma'])}
+                     for name, spec in VARIABLES.items()}
+
+# What sets the two products apart when fetching and publishing.
+FORECAST = {'url': URL, 'tmfc': '%Y%m%d%H', 'vars': VARIABLES, 'leads': MAX_LEAD_HOURS, 'prefix': '', 'index': 'index.json',
+            'source': 'KMA short-range forecast grid'}
+NOWCAST = {'url': NOWCAST_URL, 'tmfc': '%Y%m%d%H%M', 'vars': NOWCAST_VARIABLES, 'leads': NOWCAST_LEADS, 'prefix': 'nowcast-',
+           'index': 'nowcast.json', 'source': 'KMA ultra-short-range forecast grid'}
 
 
 def encode(value, segments):
@@ -144,30 +164,32 @@ class RunCache:
     temp.write_bytes(frame or b'')
     os.replace(temp, target)
 
-  def last_lead(self):
-    """The last hourly lead, or None while the end of the run is not known yet."""
+  def last_lead(self, leads=MAX_LEAD_HOURS, repeats=True):
+    """The last hourly lead, or None while the end of the run is not known yet. repeats: frames that come again mark
+    the end too (the short-range forecast; the nowcast ends in zeros, which fetch_frame reports as no data)."""
     recent = []
-    for lead in range(1, MAX_LEAD_HOURS + 1):
+    for lead in range(1, leads + 1):
       frame = self.get('tmp', lead)
       if frame is None:
         return None
       if frame is False:
         return lead - 1
-      if frame in recent:
+      if repeats and frame in recent:
         return max(0, lead - 3)
       recent = [recent[-1], frame] if recent else [frame]
-    return MAX_LEAD_HOURS
+    return leads
 
 
-def fetch_frame(run, lead, name, key, attempts=5, session=None):
+def fetch_frame(run, lead, name, key, attempts=5, session=None, product=FORECAST):
   """Codes for one variable at one lead time, False if the run has no data that far, None if KMA did not answer."""
-  params = {'tmfc': run.strftime('%Y%m%d%H'), 'tmef': (run + timedelta(hours=lead)).strftime('%Y%m%d%H'),
-            'vars': VARIABLES[name]['kma'], 'authKey': key}
+  # A nowcast issued at HH:30 has its first lead at HH+1, so the hour of run + lead is the valid hour for both.
+  params = {'tmfc': run.strftime(product['tmfc']), 'tmef': (run + timedelta(hours=lead)).strftime('%Y%m%d%H'),
+            'vars': product['vars'][name]['kma'], 'authKey': key}
   get = session.get if session else requests.get
   for _ in range(attempts):
     try:
       # Answers come within a second; a request that takes longer hangs until it times out, so give up early.
-      response = get(URL, params=params, timeout=(2.5, 2.5))
+      response = get(product['url'], params=params, timeout=(2.5, 2.5))
       if response.status_code != 200:
         continue
       values = parse_grid(response.text)
@@ -175,11 +197,14 @@ def fetch_frame(run, lead, name, key, attempts=5, session=None):
       continue
     if all(value is None for value in values):
       return False
+    # Past its last lead the nowcast answers with 0 on every land cell; a real temperature field never is.
+    if name == 'tmp' and not any(values):
+      return False
     return encode_grid(values, name)
   return None
 
 
-def fill_run(cache, run, key, deadline, workers=12, fetch=fetch_frame):
+def fill_run(cache, run, key, deadline, workers=12, fetch=fetch_frame, product=FORECAST):
   """Fetch what the cache lacks for this run until the deadline. Returns the lead count once every frame is in."""
   local = threading.local()
 
@@ -188,21 +213,22 @@ def fill_run(cache, run, key, deadline, workers=12, fetch=fetch_frame):
       return
     if not hasattr(local, 'session'):
       local.session = requests.Session()
-    frame = fetch(run, lead, name, key, session=local.session)
+    frame = fetch(run, lead, name, key, session=local.session, product=product)
     if frame is not None:
       cache.put(name, lead, frame)
 
+  names, leads = product['vars'], product['leads']
   with ThreadPoolExecutor(workers) as pool:
     # Temperature first: its first lead without data marks the end of the run for every variable.
     list(pool.map(lambda lead: task('tmp', lead),
-                  [lead for lead in range(1, MAX_LEAD_HOURS + 1) if cache.get('tmp', lead) is None]))
-    last = cache.last_lead()
+                  [lead for lead in range(1, leads + 1) if cache.get('tmp', lead) is None]))
+    last = cache.last_lead(leads, product is FORECAST)
     if not last:
       return None
-    jobs = [(name, lead) for name in VARIABLES if name != 'tmp' for lead in range(1, last + 1)
+    jobs = [(name, lead) for name in names if name != 'tmp' for lead in range(1, last + 1)
             if cache.get(name, lead) is None]
     list(pool.map(lambda job: task(*job), jobs))
-  missing = [(name, lead) for name in VARIABLES for lead in range(1, last + 1) if not cache.get(name, lead)]
+  missing = [(name, lead) for name in names for lead in range(1, last + 1) if not cache.get(name, lead)]
   return None if missing else last
 
 
@@ -216,33 +242,42 @@ def leading_frames(cache, last=None):
   return count
 
 
-def publish(out_dir, cache, run, count, complete, now):
+def publish(out_dir, cache, run, count, complete, now, product=FORECAST):
   out = Path(out_dir)
   out.mkdir(parents=True, exist_ok=True)
-  stamp = run.strftime('%Y%m%d%H')
+  nowcast = product is NOWCAST
+  previous = read_index(out_dir, product)
   variables = {}
-  for name, spec in VARIABLES.items():
+  for name, spec in product['vars'].items():
     blob = pack_frames([cache.get(name, lead) for lead in range(1, count + 1)])
     # The frame count is in the name because a partial run is published again once complete, and nginx lets
-    # browsers keep these files without asking again.
-    file = f'{name}-{stamp}-{count}.bin'
+    # browsers keep these files without asking again. Nowcasts are only published whole.
+    file = f'nowcast-{name}-{run:%Y%m%d%H%M}.bin' if nowcast else f'{name}-{run:%Y%m%d%H}-{count}.bin'
     temp = out / f'.{file}.tmp'
     temp.write_bytes(blob)
     os.chmod(temp, 0o644)
     os.replace(temp, out / file)
     variables[name] = {'file': file, 'unit': spec['unit'], 'segments': spec['segments']}
-  index = {'run': run.isoformat(), 'start': (run + timedelta(hours=1)).isoformat(), 'step_hours': 1, 'frames': count,
-           'complete': complete, 'generated': now.isoformat(timespec='seconds'), 'missing': MISSING, 'grid': GRID,
-           'vars': variables, 'source': 'KMA short-range forecast grid'}
-  temp = out / '.index.json.tmp'
+  index = {'run': run.isoformat(), 'start': (run.replace(minute=0) + timedelta(hours=1)).isoformat(), 'step_hours': 1,
+           'frames': count, 'complete': complete, 'generated': now.isoformat(timespec='seconds'), 'missing': MISSING,
+           'grid': GRID, 'vars': variables, 'source': product['source']}
+  temp = out / f'.{product["index"]}.tmp'
   temp.write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
   os.chmod(temp, 0o644)
-  os.replace(temp, out / 'index.json')
+  os.replace(temp, out / product['index'])
   # Files of older runs go once the index no longer points at them; open pages may still be reading the last one.
-  keep = {stamp, (run - timedelta(hours=3)).strftime('%Y%m%d%H')}
-  for path in out.glob('*-*.bin'):
-    if not path.name.startswith('obs-') and path.stem.split('-')[1] not in keep:
-      path.unlink(missing_ok=True)
+  # Each product only clears its own files: <var>-<run>-<count>.bin or nowcast-<var>-<run>.bin.
+  if nowcast:
+    keep = {spec['file'] for each in (index, previous or {}) for spec in each.get('vars', {}).values()}
+    for path in out.glob('nowcast-*.bin'):
+      if path.name not in keep:
+        path.unlink(missing_ok=True)
+  else:
+    stamps = {run.strftime('%Y%m%d%H'), (run - timedelta(hours=3)).strftime('%Y%m%d%H')}
+    for path in out.glob('*-*-*.bin'):
+      name, stamp = path.name.split('-')[:2]
+      if name in VARIABLES and stamp not in stamps:
+        path.unlink(missing_ok=True)
 
 
 def prune_work(work_dir, runs):
@@ -253,9 +288,9 @@ def prune_work(work_dir, runs):
       shutil.rmtree(path, ignore_errors=True)
 
 
-def read_index(out_dir):
+def read_index(out_dir, product=FORECAST):
   try:
-    return json.loads((Path(out_dir) / 'index.json').read_text(encoding='utf-8'))
+    return json.loads((Path(out_dir) / product['index']).read_text(encoding='utf-8'))
   except (OSError, ValueError):
     return None
 
@@ -429,11 +464,42 @@ def update(out_dir, work_dir, key, now, budget=240, fetch=fetch_frame):
     log(f'run {run:%Y%m%d%H} has nothing to publish yet')
 
 
+def latest_nowcasts(now):
+  """The newest half-hour nowcast that should be out by now, then the one an hour before."""
+  ready = now - NOWCAST_DELAY
+  run = ready.replace(minute=30, second=0, microsecond=0)
+  if ready.minute < 30:
+    run -= timedelta(hours=1)
+  return [run, run - timedelta(hours=1)]
+
+
+def update_nowcast(out_dir, work_dir, key, now, budget=45, fetch=fetch_frame):
+  deadline = time.monotonic() + budget
+  runs = latest_nowcasts(now)
+  work = Path(work_dir) / 'nowcast'
+  prune_work(work, runs)
+  index = read_index(out_dir, NOWCAST)
+  published = datetime.fromisoformat(index['run']) if index else None
+  for run in runs:
+    if published and published >= run:
+      log(f'nowcast {run:%Y%m%d%H%M} already published')
+      return
+    cache = RunCache(work, run)
+    last = fill_run(cache, run, key, deadline, fetch=fetch, product=NOWCAST)
+    if last:
+      publish(out_dir, cache, run, last, True, now, NOWCAST)
+      log(f'published nowcast {run:%Y%m%d%H%M}, {last} frames')
+      return
+    log(f'nowcast {run:%Y%m%d%H%M} not complete yet')
+
+
 def main():
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   parser.add_argument('--out', required=True, help='published directory, e.g. /var/www/ski/weather-map-data')
-  parser.add_argument('--work', help='directory for frames between runs (forecast only)')
-  parser.add_argument('--obs', action='store_true', help='publish the latest observations instead of the forecast')
+  parser.add_argument('--work', help='directory for frames between runs (forecasts only)')
+  mode = parser.add_mutually_exclusive_group()
+  mode.add_argument('--obs', action='store_true', help='publish the latest observations instead of the forecast')
+  mode.add_argument('--nowcast', action='store_true', help='publish the latest 초단기예보 instead of the forecast')
   parser.add_argument('--budget', type=float, default=240, help='seconds to spend fetching')
   args = parser.parse_args()
   key = os.environ.get('KMA_API_KEY')
@@ -441,10 +507,12 @@ def main():
     sys.exit('KMA_API_KEY is not set')
   if args.obs:
     update_obs(args.out, key, datetime.now(KST))
-  elif args.work:
-    update(args.out, args.work, key, datetime.now(KST), args.budget)
+  elif not args.work:
+    parser.error('--work is required for the forecasts')
+  elif args.nowcast:
+    update_nowcast(args.out, args.work, key, datetime.now(KST), args.budget)
   else:
-    parser.error('--work is required for the forecast')
+    update(args.out, args.work, key, datetime.now(KST), args.budget)
 
 
 if __name__ == '__main__':

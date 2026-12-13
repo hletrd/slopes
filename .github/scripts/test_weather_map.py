@@ -4,7 +4,7 @@ import tempfile
 import time
 import unittest
 import zlib
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytz
@@ -97,7 +97,7 @@ class RunTests(unittest.TestCase):
   def test_update_publishes_a_complete_run_and_skips_it_next_time(self):
     calls = []
 
-    def fetch(run, lead, name, key, session=None):
+    def fetch(run, lead, name, key, **kwargs):
       calls.append((name, lead))
       if lead > 3:
         return False
@@ -121,7 +121,7 @@ class RunTests(unittest.TestCase):
   def test_update_keeps_fetching_where_it_stopped(self):
     answered = set()
 
-    def fetch(run, lead, name, key, session=None):
+    def fetch(run, lead, name, key, **kwargs):
       if lead > 50:
         return False
       # The first pass gets every other frame, as when the gateway hangs on half the requests.
@@ -144,6 +144,92 @@ class RunTests(unittest.TestCase):
       wm.fill_run(cache, datetime(2026, 12, 13, 5), 'key', time.monotonic() - 1,
                   fetch=lambda *args, **kwargs: calls.append(args))
       self.assertEqual(calls, [])
+
+
+class FakeResponse:
+  def __init__(self, text):
+    self.status_code, self.text = 200, text
+
+
+class NowcastTests(unittest.TestCase):
+  def test_latest_nowcasts_are_the_half_hour_issues(self):
+    runs = wm.latest_nowcasts(KST.localize(datetime(2026, 12, 13, 19, 40)))
+    self.assertEqual([r.strftime('%H:%M') for r in runs], ['18:30', '17:30'])
+    runs = wm.latest_nowcasts(KST.localize(datetime(2026, 12, 13, 19, 47)))
+    self.assertEqual([r.strftime('%H:%M') for r in runs], ['19:30', '18:30'])
+    runs = wm.latest_nowcasts(KST.localize(datetime(2026, 12, 14, 0, 10)))
+    self.assertEqual([r.strftime('%d %H:%M') for r in runs], ['13 23:30', '13 22:30'])
+
+  def test_nowcast_requests_name_the_issue_minute_and_its_variables(self):
+    asked = []
+
+    def get(url, params, timeout):
+      asked.append((url, params))
+      return FakeResponse(grid_text(value=3.0))
+
+    session = type('Session', (), {'get': staticmethod(get)})()
+    run = KST.localize(datetime(2026, 12, 13, 18, 30))
+    frame = wm.fetch_frame(run, 1, 'pcp', 'key', session=session, product=wm.NOWCAST)
+    url, params = asked[0]
+    self.assertEqual(url, wm.NOWCAST_URL)
+    self.assertEqual((params['tmfc'], params['tmef'], params['vars']), ('202612131830', '2026121319', 'RN1'))
+    self.assertEqual(wm.decode(frame[10], wm.NOWCAST_VARIABLES['pcp']['segments']), 3.0)
+
+  def test_zero_temperatures_mark_the_end_of_a_nowcast(self):
+    session = type('Session', (), {'get': staticmethod(lambda url, params, timeout: FakeResponse(grid_text(value=0.0)))})()
+    run = KST.localize(datetime(2026, 12, 13, 18, 30))
+    self.assertIs(wm.fetch_frame(run, 7, 'tmp', 'key', session=session, product=wm.NOWCAST), False)
+    # No rain anywhere is an ordinary answer.
+    self.assertNotIn(wm.fetch_frame(run, 1, 'pcp', 'key', session=session, product=wm.NOWCAST), (False, None))
+
+  def test_update_nowcast_publishes_beside_the_forecast(self):
+    calls = []
+
+    def fetch(run, lead, name, key, product=None, **kwargs):
+      calls.append((product['index'], name, lead))
+      if product is wm.NOWCAST:
+        return wm.encode_grid(wm.parse_grid(grid_text(value=10 + lead)), name)
+      return False if lead > 3 else wm.encode_grid(wm.parse_grid(grid_text(value=lead)), name)
+
+    with tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as work:
+      wm.update(out, work, 'key', KST.localize(datetime(2026, 12, 13, 17, 30)), budget=30, fetch=fetch)
+      now = KST.localize(datetime(2026, 12, 13, 18, 55))
+      wm.update_nowcast(out, work, 'key', now, budget=30, fetch=fetch)
+      index = json.loads((Path(out) / 'nowcast.json').read_text())
+      self.assertEqual((index['run'], index['start'], index['frames']),
+                       ('2026-12-13T18:30:00+09:00', '2026-12-13T19:00:00+09:00', 6))
+      self.assertEqual(index['vars']['tmp']['file'], 'nowcast-tmp-202612131830.bin')
+      frames = wm.unpack_frames((Path(out) / index['vars']['tmp']['file']).read_bytes(), 6)
+      self.assertEqual(wm.decode(frames[5][10], index['vars']['tmp']['segments']), 16.0)
+      self.assertEqual(len([call for call in calls if call[0] == 'nowcast.json']), 36)
+      # The next issue replaces this one; the files of the one before stay for pages that still read them, and the
+      # forecast's files are left alone either way.
+      wm.update_nowcast(out, work, 'key', now + timedelta(hours=1), budget=30, fetch=fetch)
+      wm.update_nowcast(out, work, 'key', now + timedelta(hours=2), budget=30, fetch=fetch)
+      names = sorted(path.name for path in Path(out).glob('*.bin'))
+      self.assertEqual([n for n in names if n.startswith('nowcast-tmp')],
+                       ['nowcast-tmp-202612131930.bin', 'nowcast-tmp-202612132030.bin'])
+      self.assertIn('tmp-2026121317-3.bin', names)
+      # And the forecast, publishing again, leaves the nowcast's files.
+      (Path(out) / 'index.json').unlink()
+      wm.update(out, work, 'key', KST.localize(datetime(2026, 12, 13, 20, 30)), budget=30, fetch=fetch)
+      self.assertIn('nowcast-tmp-202612132030.bin', [path.name for path in Path(out).glob('*.bin')])
+
+  def test_update_nowcast_skips_a_published_issue(self):
+    calls = []
+
+    def fetch(run, lead, name, key, **kwargs):
+      calls.append(lead)
+      # Hours alike are fine in a nowcast; only the short-range forecast ends in repeats.
+      return wm.encode_grid(wm.parse_grid(grid_text(value=5.0)), name)
+
+    with tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as work:
+      now = KST.localize(datetime(2026, 12, 13, 18, 55))
+      wm.update_nowcast(out, work, 'key', now, budget=30, fetch=fetch)
+      self.assertEqual(json.loads((Path(out) / 'nowcast.json').read_text())['frames'], 6)
+      count = len(calls)
+      wm.update_nowcast(out, work, 'key', now + timedelta(minutes=5), budget=30, fetch=fetch)
+      self.assertEqual(len(calls), count)
 
 
 class ObservationTests(unittest.TestCase):

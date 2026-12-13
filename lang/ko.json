@@ -613,6 +613,7 @@
     "observed": "실황 {time}",
     "sourceObs": "기상청 고해상도 격자 실황 {time}",
     "sourceForecast": "기상청 단기예보 {time} 발표",
+    "sourceNowcast": "기상청 초단기예보 {time} 발표",
     "layers": {
       "tmp": "기온",
       "pcp": "강수",

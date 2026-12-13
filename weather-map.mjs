@@ -1,6 +1,7 @@
 // Weather map: KMA grids drawn as colour fields under coastlines, borders and resort markers. The timeline starts with
-// the latest 고해상도 격자 실황 (1 km, obs.json) and goes on with the 5 km short-range forecast (index.json), both from
-// fetch_weather_map.py. weather-map.html mounts it full screen; the home page mounts a compact copy that opens it.
+// the latest 고해상도 격자 실황 (1 km, obs.json), goes on with the 5 km 초단기예보 (nowcast.json) for the next hours
+// and ends with the 5 km short-range forecast (index.json), all from fetch_weather_map.py. weather-map.html mounts it
+// full screen; the home page mounts a compact copy that opens it.
 
 const MISSING = 255;
 // x0, y0, x1, y1 in forecast grid cells (columns east, rows north, from 0).
@@ -116,20 +117,42 @@ function nearestCode(frame, nx, ny, gx, gy) {
   return i < 0 || j < 0 || i >= nx || j >= ny ? MISSING : frame[j * nx + i];
 }
 
-/** Timeline: the observation, then forecast frames after it (all of them when there is no observation). */
-export function buildTimeline(forecast, obs, now = Date.now()) {
+const frameTimes = data => {
+  const start = Date.parse(data.start), step = data.step_hours * 3600e3;
+  return Array.from({ length: data.frames }, (_, index) => start + index * step);
+};
+
+/**
+ * Timeline: the observation, then the nowcast's hours after it, then the short-range forecast's hours after those.
+ * Without an observation the hour already under way stays, so the map opens on the present. A nowcast older than the
+ * forecast run is left out. Nowcast frames carry `fallback`, the forecast frame for the same hour, for fields the
+ * nowcast lacks.
+ */
+export function buildTimeline({ forecast = null, nowcast = null, obs = null }, now = Date.now()) {
   const frames = [];
   const obsTime = obs ? Date.parse(obs.time) : null;
   if (obs) frames.push({ source: 'obs', index: 0, time: obsTime });
-  if (forecast) {
-    const start = Date.parse(forecast.start), step = forecast.step_hours * 3600e3;
-    for (let index = 0; index < forecast.frames; index++) {
-      const time = start + index * step;
-      // Without an observation the hour already under way stays, so the map opens on the present.
-      if (obs ? time > obsTime : time > now - step) frames.push({ source: 'forecast', index, time });
-    }
+  let after = obs ? obsTime : now - 3600e3;
+  const forecastTimes = forecast ? frameTimes(forecast) : [];
+  if (nowcast && !(forecast && Date.parse(nowcast.run) < Date.parse(forecast.run))) {
+    frameTimes(nowcast).forEach((time, index) => {
+      if (time <= after) return;
+      const fallback = forecastTimes.indexOf(time);
+      frames.push({ source: 'nowcast', index, time, ...(fallback >= 0 && { fallback }) });
+    });
+    if (frames.at(-1)?.source === 'nowcast') after = frames.at(-1).time;
   }
+  forecastTimes.forEach((time, index) => { if (time > after) frames.push({ source: 'forecast', index, time }); });
   return frames;
+}
+
+/** The grids a frame is drawn from: its own, or for a nowcast hour without these fields the forecast's. */
+export function frameSource(frame, names, sources) {
+  const has = data => !!data && names.every(name => data.vars[name]);
+  if (frame.source === 'nowcast' && !has(sources.nowcast) && frame.fallback !== undefined && has(sources.forecast)) {
+    return { key: 'forecast', index: frame.fallback };
+  }
+  return { key: frame.source, index: frame.index };
 }
 
 function formatTime(time, lang) {
@@ -200,7 +223,7 @@ export function mountWeatherMap(root, options) {
         const bytes = await inflate(await response.arrayBuffer());
         const cells = data.geometry.nx * data.geometry.ny;
         if (bytes.length < cells * (data.frames || 1)) throw new Error(`${spec.file}: short`);
-        return sourceKey === 'forecast' ? undoDeltas(bytes, cells) : bytes;
+        return sourceKey === 'obs' ? bytes : undoDeltas(bytes, cells);
       })();
       promise.catch(() => state.fields.delete(key));
       state.fields.set(key, promise);
@@ -209,22 +232,25 @@ export function mountWeatherMap(root, options) {
   }
 
   async function refresh(first) {
-    const [forecast, obs] = await Promise.all([getJson(`${dataUrl}index.json`).catch(() => null),
-      getJson(`${dataUrl}obs.json`).catch(() => null)]);
-    if (!forecast && !obs) {
+    const [forecast, nowcast, obs] = await Promise.all(['index.json', 'nowcast.json', 'obs.json']
+      .map(file => getJson(dataUrl + file).catch(() => null)));
+    if (!forecast && !nowcast && !obs) {
       if (first) { status.textContent = t('weatherMap.loadFailed'); status.hidden = false; }
       return;
     }
     const before = state.timeline[state.frame];
     const sameData = !first && forecast?.run === state.sources.forecast?.run && obs?.time === state.sources.obs?.time
-      && forecast?.frames === state.sources.forecast?.frames;
+      && forecast?.frames === state.sources.forecast?.frames && nowcast?.run === state.sources.nowcast?.run;
     if (sameData) return;
-    state.grid = (forecast || obs).grid.km ? (forecast || obs).grid : { km: 5, slat1: 30, slat2: 60, olon: 126, olat: 38, xo: 42, yo: 135 };
+    const gridded = forecast || nowcast;
+    state.grid = gridded ? gridded.grid : { km: 5, slat1: 30, slat2: 60, olon: 126, olat: 38, xo: 42, yo: 135 };
     state.sources = {};
-    if (forecast) state.sources.forecast = { ...forecast, geometry: { nx: forecast.grid.nx, ny: forecast.grid.ny, x0: 0, y0: 0, step: 1 } };
+    for (const [key, data] of [['forecast', forecast], ['nowcast', nowcast]]) {
+      if (data) state.sources[key] = { ...data, geometry: { nx: data.grid.nx, ny: data.grid.ny, x0: 0, y0: 0, step: 1 } };
+    }
     if (obs) state.sources.obs = { ...obs, geometry: obs.grid };
     state.fields.clear();
-    state.timeline = buildTimeline(forecast, obs);
+    state.timeline = buildTimeline({ forecast, nowcast, obs });
     project = projector(state.grid);
     markers = (options.resorts || []).filter(resort => !resort.closed && resort.coordinates?.length).map(resort => {
       const { latitude, longitude } = resort.coordinates[0];
@@ -235,45 +261,45 @@ export function mountWeatherMap(root, options) {
     state.frame = Math.max(0, keep);
     slider.max = Math.max(0, state.timeline.length - 1);
     slider.value = state.frame;
-    const parts = [];
-    if (obs) parts.push(t('weatherMap.sourceObs', { time: formatTime(obs.time, lang) }));
-    if (forecast) parts.push(t('weatherMap.sourceForecast', { time: formatTime(forecast.run, lang) }));
-    source.textContent = parts.join('\n');
     await render();
     status.hidden = true;
   }
 
   // --- drawing ------------------------------------------------------------------------------------------------
-  function current() {
-    const frame = state.timeline[state.frame];
-    const data = state.sources[frame.source];
-    const layer = LAYERS[state.layer];
-    const obs = frame.source === 'obs';
+  // Which grids show a timeline frame for a layer: source key, frame index within it, variable name and colours.
+  function resolve(frame, layerKey = state.layer) {
+    const layer = LAYERS[layerKey];
+    const { key, index } = frameSource(frame, layer.arrows ? [layer.field, 'vec'] : [layer.field], state.sources);
+    const obs = key === 'obs';
     const name = (obs && layer.obsField) || layer.field;
-    return { frame, data, layer, name, stops: (obs && layer.obsStops) || layer.stops, depth: obs && !!layer.obsField };
+    const data = state.sources[key];
+    return { frame, key, index, data, layer, name, spec: data?.vars[name],
+      stops: (obs && layer.obsStops) || layer.stops, depth: obs && !!layer.obsField };
   }
+  const current = () => resolve(state.timeline[state.frame]);
 
   function fieldKey() {
-    const { frame, data, name } = current();
-    return `${frame.source}:${data.vars[name].file}:${frame.index}:${state.layer}:${light()}`;
+    const { key, index, spec } = current();
+    return `${key}:${spec?.file}:${index}:${state.layer}:${light()}`;
   }
 
   async function prepareField() {
-    const { frame, data, layer, name, stops } = current();
+    const { key: sourceKey, index, data, layer, name, spec, stops } = current();
     const key = fieldKey();
     if (field?.key === key) return field;
+    if (!spec) return null;
     const names = layer.arrows ? [name, 'vec'] : [name];
     const geometry = data.geometry;
     const cells = geometry.nx * geometry.ny;
-    const frames = (await Promise.all(names.map(each => loadBytes(frame.source, each))))
-      .map(bytes => bytes.subarray(frame.index * cells, (frame.index + 1) * cells));
+    const frames = (await Promise.all(names.map(each => loadBytes(sourceKey, each))))
+      .map(bytes => bytes.subarray(index * cells, (index + 1) * cells));
     // Another tab or time may have been chosen while the files loaded; panning must not bring this one back.
     if (fieldKey() !== key) return null;
     // Coarse grids are drawn at three pixels a cell so the blend between cell centres is smooth.
     const scale = geometry.step >= 1 ? (compact ? 2 : 3) : 1;
     const width = geometry.nx * scale, height = geometry.ny * scale;
     const image = new ImageData(width, height);
-    const table = lookupTable(stops, data.vars[name].segments, theme().land);
+    const table = lookupTable(stops, spec.segments, theme().land);
     const values = frames[0];
     for (let py = 0; py < height; py++) {
       const gy = geometry.ny - 0.5 - (py + 0.5) / scale;
@@ -290,7 +316,7 @@ export function mountWeatherMap(root, options) {
     }
     const offscreen = Object.assign(document.createElement('canvas'), { width, height });
     offscreen.getContext('2d').putImageData(image, 0, 0);
-    field = { key, canvas: offscreen, frames, geometry, data, name };
+    field = { key, canvas: offscreen, frames, geometry, data, name, source: sourceKey };
     return field;
   }
 
@@ -408,7 +434,7 @@ export function mountWeatherMap(root, options) {
     context.save();
     // The grids have blocky cells over the sea along the coast; the land outline trims them. Forecast wind covers the
     // sea as well, so it stays whole.
-    const whole = LAYERS[state.layer].arrows && state.timeline[state.frame].source === 'forecast';
+    const whole = LAYERS[state.layer].arrows && field.source === 'forecast';
     if (state.base?.land) {
       context.beginPath();
       for (const ring of state.base.land) {
@@ -445,10 +471,13 @@ export function mountWeatherMap(root, options) {
       button.classList.toggle('active', active);
       button.setAttribute('aria-selected', String(active));
     }
-    const { frame } = current();
+    const { frame, key, data } = current();
     const when = formatTime(frame.time, lang);
     time.textContent = frame.source === 'obs' ? t('weatherMap.observed', { time: when }) : when;
     time.classList.toggle('is-observed', frame.source === 'obs');
+    // The source line names the product on screen, which for a nowcast hour may be the forecast (fields it lacks).
+    const sourceText = { obs: 'sourceObs', nowcast: 'sourceNowcast', forecast: 'sourceForecast' }[key];
+    source.textContent = data ? t(`weatherMap.${sourceText}`, { time: formatTime(data.run || data.time, lang) }) : '';
     drawLegend();
     const wanted = `${state.layer}:${state.frame}`;
     try {
@@ -461,11 +490,11 @@ export function mountWeatherMap(root, options) {
   }
 
   function drawLegend() {
-    const { data, name, stops, depth } = current();
+    const { spec, stops, depth } = current();
     const colored = stops.filter(([, color]) => color);
     const gradient = colored.map(([, color], i) => `${color} ${(i / (colored.length - 1) * 100).toFixed(1)}%`).join(', ');
     const title = element('div', 'weather-map-legend-title', {
-      textContent: `${t(`weatherMap.legend.${depth ? 'snowDepth' : state.layer}`)} (${data.vars[name].unit})`,
+      textContent: `${t(`weatherMap.legend.${depth ? 'snowDepth' : state.layer}`)}${spec ? ` (${spec.unit})` : ''}`,
     });
     const bar = element('div', 'weather-map-legend-bar');
     bar.style.background = `linear-gradient(to right, ${gradient})`;
