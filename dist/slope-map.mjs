@@ -38,6 +38,12 @@ const UNKNOWN_COLOR = '#7c6fd6';
 export const RETIRED_COLOR = '#8a7360';
 const RETIRED_LABEL_COLOR = '#5c4a3b';
 const RETIRED_CABLE = { dark: '#c2ab95', light: '#8a7360' };
+// The run preview's snow (see snowCanvas): its colour on flat ground in the light and dark themes, how white the woods
+// beyond turn, and how far in metres it lies around run lines, run outlines and lifts, thinning out over `blur`.
+const SNOW_LIGHT = [246, 249, 253];
+const SNOW_DARK = [224, 229, 238];
+const SNOW_FROST = 0.45;
+const SNOW_AROUND = { line: 45, outline: 25, lift: 12, blur: 30 };
 
 const LEVEL_TO_DIFFICULTY = [
   [/익스트림|파크|park/i, 'freeride'],
@@ -686,8 +692,9 @@ export function minimapPoint(focus, left, top) {
 // --- relief -----------------------------------------------------------------------------------------------
 
 // Shaded relief in forest green, so the white runs stand out, lit from the north-west like printed trail maps. `fade` is the width in
-// grid pixels of the rim that turns transparent, so the 3D terrain melts into the sky instead of ending in a cliff.
-function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, data.meta.width, data.meta.height], fade = 0) {
+// grid pixels of the rim that turns transparent, so the 3D terrain melts into the sky instead of ending in a cliff. `snow`
+// shades it as snow instead: softer, with bluish shadows.
+function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, data.meta.width, data.meta.height], fade = 0, snow = false) {
   const { meta } = data;
   const width = Math.round((right - left) * scale);
   const height = Math.round((bottom - top) * scale);
@@ -710,19 +717,71 @@ function reliefCanvas(data, scale, dark, [left, top, right, bottom] = [0, 0, dat
       const norm = Math.hypot(nx, ny, nz);
       const shade = Math.max(0, (nx * light[0] + ny * light[1] + nz * light[2]) / norm);
       const t = (heightAt(data, x, y) - low) / span;
-      const base = dark ? [44 + 18 * t, 78 + 14 * t, 52 + 18 * t] : [92 + 26 * t, 140 + 14 * t, 78 + 26 * t];
       // A fine grain makes the green read as woods.
       const grain = Math.sin(px * 12.9898 + py * 78.233) * 43758.5453;
-      const k = (0.45 + 0.75 * shade) * (0.93 + 0.14 * (grain - Math.floor(grain)));
       const i = (py * width + px) * 4;
-      image.data[i] = Math.min(255, base[0] * k);
-      image.data[i + 1] = Math.min(255, base[1] * k);
-      image.data[i + 2] = Math.min(255, base[2] * k);
+      if (snow) {
+        const base = dark ? SNOW_DARK : SNOW_LIGHT;
+        const k = (0.78 + 0.32 * shade) * (0.98 + 0.04 * (grain - Math.floor(grain)));
+        image.data[i] = Math.min(255, base[0] * k);
+        image.data[i + 1] = Math.min(255, base[1] * k);
+        image.data[i + 2] = Math.min(255, base[2] * (k + 0.25 * Math.max(0, 1 - k)));
+      } else {
+        const base = dark ? [44 + 18 * t, 78 + 14 * t, 52 + 18 * t] : [92 + 26 * t, 140 + 14 * t, 78 + 26 * t];
+        const k = (0.45 + 0.75 * shade) * (0.93 + 0.14 * (grain - Math.floor(grain)));
+        image.data[i] = Math.min(255, base[0] * k);
+        image.data[i + 1] = Math.min(255, base[1] * k);
+        image.data[i + 2] = Math.min(255, base[2] * k);
+      }
       image.data[i + 3] = fade ? 255 * Math.min(1, Math.max(0, Math.min(x - 1, y - 1, meta.width - x - 1, meta.height - y - 1) / fade)) : 255;
     }
   }
   context.putImageData(image, 0, 0);
   return canvas;
+}
+
+// The run preview's ground, the size of reliefCanvas's: snow on the runs and lifts and some way around them, thinning out
+// into woods frosted white, so standing on a run looks like a winter day on the slopes.
+function snowCanvas(data, scale, dark, fade = 0) {
+  const { meta } = data;
+  const ground = reliefCanvas(data, scale, dark, undefined, fade);
+  const snow = reliefCanvas(data, scale, dark, undefined, fade, true);
+  const context = ground.getContext('2d');
+  context.globalCompositeOperation = 'source-atop';
+  context.globalAlpha = SNOW_FROST;
+  context.drawImage(snow, 0, 0);
+  // Drawn at one pixel a grid pixel and stretched, so the edge stays soft where the canvas has no blur filter.
+  const shrink = Math.min(1, 1 / scale);
+  const mask = document.createElement('canvas');
+  mask.width = Math.ceil(ground.width * shrink);
+  mask.height = Math.ceil(ground.height * shrink);
+  const drawing = mask.getContext('2d');
+  const m = metres => metres / meta.metersPerPixel;
+  drawing.filter = `blur(${m(SNOW_AROUND.blur) * scale * shrink}px)`;
+  drawing.setTransform(scale * shrink, 0, 0, scale * shrink, 0, 0);
+  drawing.lineCap = drawing.lineJoin = 'round';
+  drawing.fillStyle = drawing.strokeStyle = '#fff';
+  for (const run of meta.runs) {
+    const rings = runRings(run);
+    if (rings) {
+      const outline = new Path2D(ringsPath(rings));
+      drawing.fill(outline, 'evenodd');
+      drawing.lineWidth = m(SNOW_AROUND.outline * 2);
+      drawing.stroke(outline);
+    }
+    if (!run.area) {
+      drawing.lineWidth = m(SNOW_AROUND.line * 2);
+      drawing.stroke(new Path2D(pathData(run.points)));
+    }
+  }
+  drawing.lineWidth = m(SNOW_AROUND.lift * 2);
+  for (const lift of meta.lifts) drawing.stroke(new Path2D(pathData(lift.points)));
+  const snowContext = snow.getContext('2d');
+  snowContext.globalCompositeOperation = 'destination-in';
+  snowContext.drawImage(mask, 0, 0, snow.width, snow.height);
+  context.globalAlpha = 1;
+  context.drawImage(snow, 0, 0);
+  return ground;
 }
 
 async function svgImage(svg) {
@@ -1160,7 +1219,11 @@ export async function mountSlopeMap(container, options) {
       };
       const rim = 0.45 * Math.min(focus[0], focus[1], meta.width - focus[2], meta.height - focus[3]);
       const terrainRelief = () => reliefCanvas(data, 2, dark, undefined, Math.max(0, rim));
-      const material = new THREE.MeshLambertMaterial({ map: makeTexture(terrainRelief()), transparent: true });
+      // The run preview lays snow over the ground (see setPreviewing); it is drawn the first time it is needed.
+      let reliefMap = makeTexture(terrainRelief());
+      let snowMap = null;
+      const groundMap = () => (previewing ? (snowMap ||= makeTexture(snowCanvas(data, 2, dark, Math.max(0, rim)))) : reliefMap);
+      const material = new THREE.MeshLambertMaterial({ map: reliefMap, transparent: true });
       const terrainMesh = new THREE.Mesh(geometry, material);
       scene.add(terrainMesh);
 
@@ -1329,11 +1392,13 @@ export async function mountSlopeMap(container, options) {
       // mountains whenever the run's top was in sight, and is kept above the ground when it was not.
       let glide = null;
       // Preview mode: standing on the snow, from a run preview until the default view, GPS mode or a zoom far out. A
-      // click then moves the visitor instead of picking a run, and the minimap shows where they stand.
+      // click then moves the visitor instead of picking a run, the minimap shows where they stand, and the ground turns
+      // to snow.
       let previewing = false;
       const setPreviewing = next => {
         if (previewing === next) return;
         previewing = next;
+        material.map = groundMap();
         minimap.hidden = !next;
         viewport.classList.toggle('is-previewing', next);
       };
@@ -1656,8 +1721,11 @@ export async function mountSlopeMap(container, options) {
           overlayMaterial.map = makeTexture(canvas);
           if (reliefDark !== dark) {
             reliefDark = dark;
-            material.map.dispose();
-            material.map = makeTexture(terrainRelief());
+            reliefMap.dispose();
+            snowMap?.dispose();
+            reliefMap = makeTexture(terrainRelief());
+            snowMap = null;
+            material.map = groundMap();
           }
           buildLabels();
           drawMinimap();
@@ -1679,7 +1747,8 @@ export async function mountSlopeMap(container, options) {
           if (highlightLine) highlightLine.geometry.dispose();
           highlightMaterial.dispose();
           geometry.dispose();
-          material.map.dispose();
+          reliefMap.dispose();
+          snowMap?.dispose();
           material.dispose();
           overlayGeometry.dispose();
           overlayMaterial.map.dispose();
