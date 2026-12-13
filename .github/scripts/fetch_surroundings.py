@@ -178,13 +178,15 @@ def main():
     boxes = {resort_id: maps.padded([c for feature in runs + lifts for c in feature['coords']], LARGE_REACH_M + 100, runs[0]['coords'][0][0])
              for resort_id, (runs, lifts) in features.items()}
     buildings = overture_buildings(boxes, args.release)
-    # By place rather than by resort, since neighbours such as Alpensia and its ski jumps show each other's buildings.
-    details = [detail for entries in json.loads((maps.DATA / 'building_details.json').read_text()).values() for detail in entries]
+    # By place rather than by resort, since neighbours such as Alpensia and its ski jumps show each other's buildings. A
+    # resort's own entries count wherever they stand: some hotels, such as Sono Felice at Vivaldi, are beyond the box.
+    details = [(owner, detail) for owner, entries in json.loads((maps.DATA / 'building_details.json').read_text()).items() for detail in entries]
     result = {}
     for resort_id, (runs, lifts) in features.items():
         south, west, north, east = boxes[resort_id]
         here = [item for item in buildings if west < item[0].centroid.x < east and south < item[0].centroid.y < north]
-        nearby = [detail for detail in details for lat, lon in [detail.get('point') or detail['outline'][0]] if south < lat < north and west < lon < east]
+        nearby = [detail for owner, detail in details for lat, lon in [detail.get('point') or detail['outline'][0]]
+                  if owner == resort_id or (south < lat < north and west < lon < east)]
         result[resort_id] = surroundings(runs, lifts, sources.outlines.get(resort_id) or {}, nearby, here,
                                          osm_ways(pathlib.Path(args.osm) / f'{resort_id}.xml'))
         print(resort_id, {kind: len(items) for kind, items in result[resort_id].items()}, file=sys.stderr)
