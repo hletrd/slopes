@@ -61,6 +61,32 @@ class GeometryTests(unittest.TestCase):
             self.assertFalse(storm['retired'])
             self.assertEqual(next(run for run in runs if run['id'] == 1)['retired'], bool(closed))
 
+    def test_a_hand_traced_lot_widens_the_map_however_far_it_lies(self):
+        from PIL import Image
+        traced = {'pine': {'only': True, 'runs': [{'id': 1, 'name': 'A', 'points': [[37.0, 127.0], [37.01, 127.0]]}]}}
+        east = 1 / (111_320 * math.cos(math.radians(37.0)))
+        lot = [[37.004, 127.0 + 900 * east], [37.004, 127.0 + 960 * east], [37.0045, 127.0 + 960 * east], [37.004, 127.0 + 900 * east]]
+
+        def terrain(bounds, zoom, cache):
+            (x0, y0), (x1, y1) = maps.mercator(bounds[2], bounds[1], zoom), maps.mercator(bounds[0], bounds[3], zoom)
+            return Image.new('RGB', (math.ceil(x1) - math.floor(x0), math.ceil(y1) - math.floor(y0)), (128, 0, 0)), (math.floor(x0), math.floor(y0))
+        original = maps.terrain
+        maps.terrain = terrain
+        try:
+            focus = {}
+            for flag in (False, True):
+                around = {'pine': {'parking': [{'points': lot, **({'traced': True} if flag else {})}]}}
+                sources = maps.Sources({'pine': [(37.0, 127.0)]}, {'pine': 'Pine'}, {}, traced, {}, {}, around, {}, {})
+                _, data = maps.build('pine', sources, None)
+                focus[flag] = data['focus']
+                self.assertNotIn('traced', data['parking'][0])
+        finally:
+            maps.terrain = original
+        # 900 m east is beyond the reach of an ordinary lot, which leaves the map as it is.
+        lot_x = maps.mercator(37.004, 127.0 + 960 * east, data['zoom'])[0] - data['origin'][0]
+        self.assertLess(focus[False][2], lot_x)
+        self.assertGreater(focus[True][2], lot_x)
+
     def test_only_the_hand_list_retires_runs_at_an_open_resort(self):
         way = lambda way_id, tags: {'id': way_id, 'tags': tags, 'geometry': [{'lat': 37.0, 'lon': 127.0}, {'lat': 37.001, 'lon': 127.0}]}
         elements = [
@@ -111,6 +137,26 @@ class SurroundingsTests(unittest.TestCase):
         self.assertEqual(len(lots), 1)
         self.assertEqual(self.fs.kind_of(lots[0][0], lots[0][1][0] == lots[0][1][-1]), 'parking')
         self.assertEqual(len(set(lots[0][1])), 4)
+
+    def test_a_hand_traced_lot_stays_however_far_and_replaces_the_osm_lot_under_it(self):
+        run = {'id': 1, 'coords': [(37.0, 127.0), (37.005, 127.0)], 'area': False}
+        east = 1 / (111_320 * math.cos(math.radians(37.0)))
+
+        def square(metres_east, side):
+            west = 127.0 + metres_east * east
+            north = 37.002 + side / 111_320
+            return [(37.002, west), (37.002, west + side * east), (north, west + side * east), (north, west), (37.002, west)]
+        far, near = square(900, 60), square(100, 60)
+        ways = [({'amenity': 'parking'}, near), ({'amenity': 'parking'}, square(105, 50)), ({'amenity': 'parking'}, square(300, 40))]
+        parking = self.fs.surroundings([run], [], {}, [], [], ways, [{'outline': [list(p) for p in far]}, {'outline': [list(p) for p in near]}])['parking']
+        # Both traced lots, the far one beyond any reach, and the OSM lot 300 m off; the OSM lots under the near one go.
+        self.assertEqual(len(parking), 3)
+        self.assertEqual([lot.get('traced', False) for lot in parking], [True, True, False])
+        self.assertGreater(min(lon for _, lon in parking[0]['points']), 127.0 + 899 * east)
+        self.assertGreater(min(lon for _, lon in parking[2]['points']), 127.0 + 299 * east)
+        # A neighbour's lot counts inside the box, a resort's own wherever it lies.
+        lots = [('other', {'outline': far}), ('other', {'outline': [(38.0, 128.0)] * 4}), ('pine', {'outline': [(38.0, 128.0)] * 4})]
+        self.assertEqual(self.fs.lots_within(lots, 'pine', (36.9, 126.9, 37.1, 127.1)), [lots[0][1], lots[2][1]])
 
     def test_large_buildings_reach_farther_than_houses(self):
         from shapely.geometry import box

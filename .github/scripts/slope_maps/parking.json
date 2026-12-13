@@ -1,0 +1,6 @@
+{
+  "_doc": "Parking lots that neither OSM nor Overture maps, traced by hand from Esri World Imagery, by resort. fetch_surroundings.py keeps each whatever its distance from the runs, in place of any OSM lot mapped over it. outline: a ring of [lat, lon]. Lots that turn into a run in winter stay out, such as the one west of Konjiam's ski house under 그램.",
+  "konjiam": [
+    {"name": "주차타워 동쪽 평면 주차장", "source": "Esri World Imagery z18, traced 2026-12-13", "outline": [[37.336538, 127.298058], [37.336534, 127.2989], [37.336414, 127.299303], [37.335962, 127.299292], [37.335954, 127.299153], [37.336133, 127.298069], [37.336538, 127.298058]]}
+  ]
+}

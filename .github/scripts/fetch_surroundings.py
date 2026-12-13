@@ -7,7 +7,8 @@ OpenStreetMap; everything else comes from saved OSM extracts. Writes slope_maps/
 in slope_maps/places.json, written by hand, and the floors, roofs and colours of hotels and condos, with the buildings
 both datasets miss, in slope_maps/building_details.json. There, roof "stand" with "facing", the compass bearing its seats
 face, draws a grandstand. Hand outlines traced from imagery stand in for the footprints of OSM grandstands, which cover
-seats, field and stairs alike. Run by hand, like the map builder:
+seats, field and stairs alike. Parking lots neither dataset maps are traced by hand in slope_maps/parking.json, and are kept
+however far they lie from the runs. Run by hand, like the map builder:
   uv run --with requests,pillow,shapely,duckdb .github/scripts/fetch_surroundings.py --osm DIR
 """
 import argparse
@@ -98,7 +99,8 @@ def wings(ring, details):
             for piece in [ring.intersection(cell)] for part in getattr(piece, 'geoms', [piece]) if part.area > 20]
 
 
-def surroundings(runs, lifts, outlines, details, buildings, ways):
+def surroundings(runs, lifts, outlines, details, buildings, ways, lots=()):
+    """`lots` are the hand-traced parking lots near the resort, each with an `outline` of [lat, lon]."""
     plane = Plane(*runs[0]['coords'][0])
     lines = unary_union([LineString(plane.forward(feature['coords'])) for feature in runs + lifts])
     rings = [ring for run in runs for ring in run.get('outline') or outlines.get(str(run['id'])) or ([run['coords']] if run['area'] else [])]
@@ -138,6 +140,11 @@ def surroundings(runs, lifts, outlines, details, buildings, ways):
             metres = detail.get('height') or (floors and floors * (FLOOR_M if floors > 3 else LOW_FLOOR_M)) or height
             result['buildings'].append({'points': plane.back(part.exterior.coords), **({'height': round(metres)} if metres else {}),
                                         **{key: detail[key] for key in ('roof', 'roofColor', 'wallColor', 'facing') if key in detail}})
+    # Hand-traced lots go in whatever their reach, and stand for any OSM lot mapped over them. "traced" has the map
+    # builder widen the map to show them.
+    traced = [Polygon(plane.forward(lot['outline'])).buffer(0) for lot in lots]
+    result['parking'] += [{'points': plane.back(ring.exterior.coords), 'traced': True} for ring in traced]
+    traced = unary_union(traced)
     roads = {True: [], False: []}
     for tags, coords in ways:
         kind = kind_of(tags, coords[0] == coords[-1] and len(coords) > 3)
@@ -149,6 +156,8 @@ def surroundings(runs, lifts, outlines, details, buildings, ways):
             continue
         area = Polygon(line.coords).buffer(0)
         # Some lots become a beginner slope in winter.
+        if kind == 'parking' and area.intersection(traced).area > 0.5 * area.area:
+            continue
         if area.intersects(near[kind]) and area.intersection(snow).area < 0.4 * area.area:
             result[kind].append({'points': plane.back(line.simplify(1.5).coords)})
     # Joined first, since OSM splits a road at every bridge and crossing; what stays short leads nowhere on the map.
@@ -159,6 +168,20 @@ def surroundings(runs, lifts, outlines, details, buildings, ways):
             if part.geom_type == 'LineString' and part.length > (60 if minor else 20):
                 result['roads'].append({'points': plane.back(part.simplify(1.5).coords), **({'minor': True} if minor else {})})
     return {kind: items for kind, items in result.items() if items}
+
+
+def hand_lots():
+    """Every lot in slope_maps/parking.json, with the resort it is filed under."""
+    path = maps.DATA / 'parking.json'
+    entries = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    return [(owner, lot) for owner, items in entries.items() if not owner.startswith('_') for lot in items]
+
+
+def lots_within(lots, resort_id, box):
+    """Like the building details, a resort's own lots wherever they lie, and its neighbours' inside its box."""
+    south, west, north, east = box
+    return [lot for owner, lot in lots for lat, lon in [lot['outline'][0]]
+            if owner == resort_id or (south < lat < north and west < lon < east)]
 
 
 def main():
@@ -181,6 +204,7 @@ def main():
     # By place rather than by resort, since neighbours such as Alpensia and its ski jumps show each other's buildings. A
     # resort's own entries count wherever they stand: some hotels, such as Sono Felice at Vivaldi, are beyond the box.
     details = [(owner, detail) for owner, entries in json.loads((maps.DATA / 'building_details.json').read_text()).items() for detail in entries]
+    lots = hand_lots()
     result = {}
     for resort_id, (runs, lifts) in features.items():
         south, west, north, east = boxes[resort_id]
@@ -188,7 +212,7 @@ def main():
         nearby = [detail for owner, detail in details for lat, lon in [detail.get('point') or detail['outline'][0]]
                   if owner == resort_id or (south < lat < north and west < lon < east)]
         result[resort_id] = surroundings(runs, lifts, sources.outlines.get(resort_id) or {}, nearby, here,
-                                         osm_ways(pathlib.Path(args.osm) / f'{resort_id}.xml'))
+                                         osm_ways(pathlib.Path(args.osm) / f'{resort_id}.xml'), lots_within(lots, resort_id, boxes[resort_id]))
         print(resort_id, {kind: len(items) for kind, items in result[resort_id].items()}, file=sys.stderr)
     (maps.DATA / 'surroundings.json').write_text(json.dumps(result, separators=(',', ':')) + '\n')
 

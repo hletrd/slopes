@@ -12,7 +12,8 @@ and the output is committed. Next to this script, slope_maps/ holds what OSM lac
   outlines.json  the real shape of each run, from trace_slope_outlines.py
   specs.json     official lift data (seats, speed, length, maker, ...) by lift id
   english.json   the English names the resorts use, by run or lift id, where OSM has none or another
-  surroundings.json  buildings, parking lots, roads and ponds, from fetch_surroundings.py
+  surroundings.json  buildings, parking lots, roads and ponds, from fetch_surroundings.py, which adds the lots traced
+                 by hand in parking.json ("traced": the map widens to show them)
   places.json    names of ski houses, hotels and summits
   retired.json   runs and lifts closed for good ("retired"), with the source of each, and ways still in use
                  that would otherwise count as retired ("active")
@@ -329,8 +330,9 @@ def build(resort_id, sources, cache, osm_dir=None):
     around = sources.surroundings.get(resort_id) or {}
     focus = padded(every, min(FOCUS_M, FOCUS_SHARE * extent), lat_mid)
     limit = padded(every, min(FOCUS_M, FOCUS_SHARE * extent) + BASE_M, lat_mid)
+    # A lot traced by hand ("traced") was added for the map to show, so it widens the map however far off it lies.
     base = [c for kind in ('buildings', 'parking') for item in around.get(kind, []) for c in item['points']
-            if limit[0] <= c[0] <= limit[2] and limit[1] <= c[1] <= limit[3]]
+            if item.get('traced') or limit[0] <= c[0] <= limit[2] and limit[1] <= c[1] <= limit[3]]
     if base:
         edge = padded(base, 15, lat_mid)
         focus = (*map(min, focus[:2], edge[:2]), *map(max, focus[2:], edge[2:]))
@@ -351,7 +353,8 @@ def build(resort_id, sources, cache, osm_dir=None):
         'elevation': [round(low, 1), round(high, 1)],
         'runs': [clean(run) for run in runs],
         'lifts': [clean(lift) for lift in sorted(lifts, key=lambda lift: lift['id'])],
-        **{kind: [{**item, 'points': project(item['points'], 0.03)} for item in items] for kind, items in around.items()},
+        **{kind: [{**{key: value for key, value in item.items() if key != 'traced'}, 'points': project(item['points'], 0.03)}
+                  for item in items] for kind, items in around.items()},
         'places': [{**{key: value for key, value in place.items() if key != 'point'}, 'points': project([place['point']], 0)}
                    for place in sources.places.get(resort_id, [])],
         'attribution': ' | '.join(credit),
