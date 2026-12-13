@@ -37,6 +37,7 @@ const UNKNOWN_COLOR = '#7c6fd6';
 // Runs and lifts closed for good (`retired` in the map data): a muted grey-brown that is no difficulty's colour.
 export const RETIRED_COLOR = '#8a7360';
 const RETIRED_LABEL_COLOR = '#5c4a3b';
+// Runs planned and cleared but never opened (`unopened`) take the same colour, dashed and fainter.
 const RETIRED_CABLE = { dark: '#c2ab95', light: '#8a7360' };
 // The run preview's snow (see snowCanvas): its colour on flat ground in the light and dark themes, how white the woods
 // beyond turn, and how far in metres it lies around run lines, run outlines and lifts, thinning out over `blur`.
@@ -154,6 +155,8 @@ function matchFeatures(features, officialItems, aliases = {}) {
     return { entry, keys: [...keys] };
   });
   return features.map(feature => {
+    // A run that never opened has no status, even where an official list still carries its name.
+    if (feature.unopened) return null;
     const names = [feature.name, feature.name_en, feature.ref].filter(Boolean).map(normalizeName).filter(Boolean);
     if (!names.length) return null;
     // Several official sections can share one OSM run (이스턴 상단/하단): it is open when any of them is.
@@ -539,7 +542,8 @@ function mapLabels(meta, matches, liftMatches, language, osmNames) {
     const label = osmNames ? runLabel(run, language, matches[i]) : matches[i]?.name;
     if (!label) return;
     const weight = run.area ? Math.sqrt(polygonArea(run.points)) : polylineLength(run.points);
-    const retired = Boolean(run.retired);
+    // A run that never opened is labelled like a retired one.
+    const retired = Boolean(run.retired || run.unopened);
     // A name shared by a run in use and a retired one goes on the one in use.
     const kept = longest.get(label);
     if (kept && (kept.retired !== retired ? retired : kept.weight >= weight)) return;
@@ -567,8 +571,8 @@ const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b
 // `size` sets the intrinsic pixel size, so the SVG rasterizes sharply when drawn into a large texture.
 // Widths are in metres (divided by the grid's metres per pixel), so every zoom level draws runs alike.
 // Open runs are bold; closed runs keep their difficulty colour but fade and dash. Retired runs and lifts, closed for good,
-// draw in RETIRED_COLOR under the rest, whatever the day's status says.
-// The 3D view leaves out the buildings, since they stand on the terrain there.
+// draw in RETIRED_COLOR under the rest, whatever the day's status says; runs that never opened draw so too, but dashed and
+// fainter. The 3D view leaves out the buildings, since they stand on the terrain there.
 export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [], buildings = true } = {}) {
   const scale = drawingScale(meta);
   const m = metres => metres * scale / meta.metersPerPixel;
@@ -582,15 +586,22 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   }
   const runs = meta.runs.map((run, i) => {
     const difficulty = resolveDifficulty(run, matches[i]);
+    if (run.unopened) return { run, rings: runRings(run), color: RETIRED_COLOR, state: 'unopened' };
     if (run.retired) return { run, rings: runRings(run), color: RETIRED_COLOR, state: 'retired' };
     return { run, rings: runRings(run), color: difficulty ? DIFFICULTY_COLORS[difficulty] : UNKNOWN_COLOR, state: matches[i] ? (matches[i].open ? 'open' : 'closed') : 'unknown' };
   });
-  // Retired, then closed runs first so open ones draw on top where they share a trail.
-  const layer = { retired: 0, closed: 1, unknown: 2, open: 2 };
+  // Retired and never opened, then closed runs first so open ones draw on top where they share a trail.
+  const layer = { unopened: 0, retired: 0, closed: 1, unknown: 2, open: 2 };
   runs.sort((a, b) => layer[a.state] - layer[b.state]);
 
   for (const { run, rings, color, state } of runs) {
     if (!rings) continue;
+    if (state === 'unopened') {
+      parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="0.12" stroke="#fff" stroke-opacity="0.35" stroke-width="${m(8)}" stroke-linejoin="round"/>`);
+      parts.push(`<path d="${ringsPath(rings)}" fill="none" stroke="${color}" stroke-opacity="0.85" stroke-width="${m(4)}" stroke-linejoin="round" stroke-dasharray="${m(18)} ${m(12)}"/>`);
+      if (!run.area) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="0.6" stroke-width="${m(4)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${m(24)} ${m(18)}"/>`);
+      continue;
+    }
     if (state === 'retired') {
       parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="0.22" stroke="#fff" stroke-opacity="0.45" stroke-width="${m(8)}" stroke-linejoin="round"/>`);
       parts.push(`<path d="${ringsPath(rings)}" fill="none" stroke="${color}" stroke-width="${m(4)}" stroke-linejoin="round"/>`);
@@ -604,9 +615,10 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   }
   for (const { run, rings, color, state } of runs) {
     if (rings || run.area) continue;
-    const strokeWidth = { open: 26, unknown: 20, closed: 14, retired: 16 }[state];
-    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${{ closed: 0.5, retired: 0.6 }[state] ?? 0.9}" stroke-width="${m(strokeWidth + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
-    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${state === 'closed' ? 0.55 : 1}" stroke-width="${m(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"${state === 'closed' ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
+    const strokeWidth = { open: 26, unknown: 20, closed: 14, retired: 16, unopened: 14 }[state];
+    const dashed = state === 'closed' || state === 'unopened';
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="${{ closed: 0.5, retired: 0.6, unopened: 0.45 }[state] ?? 0.9}" stroke-width="${m(strokeWidth + 14)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${{ closed: 0.55, unopened: 0.7 }[state] ?? 1}" stroke-width="${m(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"${dashed ? ` stroke-dasharray="${m(40)} ${m(28)}"` : ''}/>`);
   }
   if (buildings) {
     for (const { points } of meta.buildings || []) parts.push(`<path d="${pathData(points, true)}" fill="#b98d62" stroke="#75522f" stroke-width="${m(2)}" stroke-linejoin="round"/>`);
@@ -650,18 +662,19 @@ export function minimapSvg(meta, matches = [], liftMatches = []) {
   const thin = 'vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"';
   const parts = [`<svg xmlns="${SVG_NS}" viewBox="${left} ${top} ${right - left} ${bottom - top}" preserveAspectRatio="none" aria-hidden="true">`];
   const runs = meta.runs.map((run, i) => ({
-    run, rings: runRings(run), closed: !run.retired && Boolean(matches[i] && !matches[i].open),
-    color: run.retired ? RETIRED_COLOR : DIFFICULTY_COLORS[resolveDifficulty(run, matches[i])] || UNKNOWN_COLOR,
+    run, rings: runRings(run), closed: !run.retired && Boolean(matches[i] && !matches[i].open), muted: Boolean(run.retired || run.unopened),
+    color: run.retired || run.unopened ? RETIRED_COLOR : DIFFICULTY_COLORS[resolveDifficulty(run, matches[i])] || UNKNOWN_COLOR,
   }));
-  // Retired runs first, so the ones in use draw over them.
-  runs.sort((a, b) => Boolean(b.run.retired) - Boolean(a.run.retired));
-  for (const { rings, color, closed } of runs) {
-    if (rings) parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-opacity="${closed ? 0.45 : 0.8}" fill-rule="evenodd" stroke="${color}" stroke-width="1" ${thin}/>`);
+  // Retired and never opened runs first, so the ones in use draw over them.
+  runs.sort((a, b) => b.muted - a.muted);
+  const dash = run => (run.unopened ? ' stroke-dasharray="3 2"' : '');
+  for (const { run, rings, color, closed } of runs) {
+    if (rings) parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-opacity="${closed || run.unopened ? 0.45 : 0.8}" fill-rule="evenodd" stroke="${color}" stroke-width="1"${dash(run)} ${thin}/>`);
   }
   for (const { run, rings, color, closed } of runs) {
     if (run.area) continue;
     if (!rings) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="3.5" ${thin}/>`);
-    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${closed ? 0.5 : 1}" stroke-width="${rings ? 1.2 : 2}" ${thin}/>`);
+    parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${closed || run.unopened ? 0.5 : 1}" stroke-width="${rings ? 1.2 : 2}"${dash(run)} ${thin}/>`);
   }
   meta.lifts.forEach((lift, i) => {
     const closed = !lift.retired && liftMatches[i] && !liftMatches[i].open;
@@ -912,9 +925,9 @@ export async function mountSlopeMap(container, options) {
     const name = (match?.merged ? match.name : osmNames ? runLabel(run, language, match) : match?.name) || text.unnamed || '연결 코스';
     const diff = resolveDifficulty(run, match);
     const badge = language === 'en' ? (difficultyLabel(diff) || match?.level || '') : (match?.level || difficultyLabel(diff));
-    const color = run.retired ? RETIRED_COLOR : diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;
+    const color = run.retired || run.unopened ? RETIRED_COLOR : diff ? DIFFICULTY_COLORS[diff] : UNKNOWN_COLOR;
     const isGrooming = Boolean(match?.grooming || (inGrooming && match?.open));
-    const stateKind = run.retired ? 'retired' : match ? (isGrooming ? 'grooming' : match.open ? 'open' : 'closed') : null;
+    const stateKind = run.unopened ? 'unopened' : run.retired ? 'retired' : match ? (isGrooming ? 'grooming' : match.open ? 'open' : 'closed') : null;
     return { kind: 'run', feature: run, match, name, badge, color, stateKind, metrics: featureMetrics(data, run) };
   }
 
@@ -923,6 +936,7 @@ export async function mountSlopeMap(container, options) {
     if (stateKind === 'open') return text.open || '운영 중';
     if (stateKind === 'closed') return text.closed || '미운영';
     if (stateKind === 'retired') return text.retired || '영구 폐쇄';
+    if (stateKind === 'unopened') return text.unopened || '미개장';
     return '';
   }
 
@@ -946,11 +960,12 @@ export async function mountSlopeMap(container, options) {
       return node;
     };
     // At a resort closed for good every run is retired, so the difficulty colours have nothing to explain.
-    const inUse = meta.runs.some(run => !run.retired);
+    const inUse = meta.runs.some(run => !run.retired && !run.unopened);
     const items = [['easy', text.easy || '초급'], ['intermediate', text.intermediate || '중급'], ['advanced', text.advanced || '상급'], ['expert', text.expert || '최상급']];
     legend.replaceChildren(...(inUse ? items.map(([key, label]) => item(label, '', DIFFICULTY_COLORS[key])) : []));
     if (matches.some((match, i) => match && !meta.runs[i].retired)) legend.append(item(text.closed || '미운영', 'is-closed'));
     if (meta.runs.some(run => run.retired) || meta.lifts.some(lift => lift.retired)) legend.append(item(text.retired || '영구 폐쇄', 'is-retired', RETIRED_COLOR));
+    if (meta.runs.some(run => run.unopened)) legend.append(item(text.unopened || '미개장', 'is-unopened'));
   }
 
   function sameHit(a, b) {

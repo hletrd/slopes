@@ -49,6 +49,18 @@ class GeometryTests(unittest.TestCase):
         runs, lifts = maps.collect('pine', sources)
         self.assertTrue(runs[0]['retired'] and lifts[0]['retired'])
 
+    def test_a_run_that_never_opened_stays_unopened_and_never_retires(self):
+        traced = {'pine': {'only': True, 'runs': [
+            {'id': 1, 'name': 'A', 'points': [[37.0, 127.0], [37.001, 127.0]]},
+            {'id': 2, 'name': 'Storm', 'unopened': True, 'source': 'a wiki', 'points': [[37.0, 127.001], [37.001, 127.001]]}]}}
+        for closed in (frozenset(), frozenset({'pine'})):
+            sources = maps.Sources({'pine': [(37.0, 127.0)]}, {'pine': 'Pine'}, {}, traced, {}, {}, {}, {}, {}, closed)
+            runs, _ = maps.collect('pine', sources)
+            storm = next(run for run in runs if run['id'] == 2)
+            self.assertTrue(storm['unopened'])
+            self.assertFalse(storm['retired'])
+            self.assertEqual(next(run for run in runs if run['id'] == 1)['retired'], bool(closed))
+
     def test_only_the_hand_list_retires_runs_at_an_open_resort(self):
         way = lambda way_id, tags: {'id': way_id, 'tags': tags, 'geometry': [{'lat': 37.0, 'lon': 127.0}, {'lat': 37.001, 'lon': 127.0}]}
         elements = [

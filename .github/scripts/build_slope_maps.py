@@ -19,6 +19,8 @@ and the output is committed. Next to this script, slope_maps/ holds what OSM lac
 Runs and lifts are retired by retired.json, which needs a source for each closure, and all of them at a resort
 closed in links.json. A disused or abandoned tag in OSM alone retires nothing: a run without a known closure counts
 as in use (owner's rule, 2026-12-09). The page draws them apart from the runs that are only closed today.
+Runs a resort planned and cleared but never opened are traced runs with "unopened" and a "source": the page draws them
+like retired ones but dashed, matches no official status to them, and maps/index.json does not count them.
 
 Data: (c) OpenStreetMap contributors, ODbL. Elevation: AWS Terrain Tiles (Mapzen/Tilezen), SRTM in Korea.
 """
@@ -204,7 +206,8 @@ def collect(resort_id, sources, osm_dir=None):
     hand = sources.retired.get(resort_id) or {}
     for feature in runs + lifts:
         key = str(feature['id'])
-        feature['retired'] = key not in (hand.get('active') or {}) and bool(
+        # A run that never opened cannot have closed.
+        feature['retired'] = not feature.get('unopened') and key not in (hand.get('active') or {}) and bool(
             resort_id in sources.closed or key in (hand.get('retired') or {}))
     return runs, lifts
 
@@ -311,7 +314,7 @@ def build(resort_id, sources, cache, osm_dir=None):
 
     def clean(feature):
         out = {'id': feature['id'], 'points': project(feature['coords'], 0.12)}
-        for key in ('name', 'name_en', 'ref', 'difficulty', 'type', 'area', 'official', 'retired'):
+        for key in ('name', 'name_en', 'ref', 'difficulty', 'type', 'area', 'official', 'retired', 'unopened'):
             if feature.get(key):
                 out[key] = feature[key]
         if str(feature['id']) in english:
@@ -400,7 +403,7 @@ def main():
         image, data = result
         image.save(out / f'{resort_id}.png', optimize=True)
         (out / f'{resort_id}.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-        index[resort_id] = {'runs': len(data['runs']), 'lifts': len(data['lifts'])}
+        index[resort_id] = {'runs': sum(not run.get('unopened') for run in data['runs']), 'lifts': len(data['lifts'])}
         print(f'{resort_id}: {len(data["runs"])} runs, {len(data["lifts"])} lifts, {data["width"]}x{data["height"]} at z{data["zoom"]}',
               file=sys.stderr)
     for resort_id, entry in index.items():

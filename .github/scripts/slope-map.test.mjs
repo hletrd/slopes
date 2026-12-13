@@ -115,6 +115,33 @@ test('retired runs and lifts draw in their own colour whatever the day\'s status
   assert.ok(/fill="#5c4a3b"[^>]*>옛 리프트</.test(svg));
 });
 
+test('runs that never opened draw grey-brown and dashed, and take no status even when a name matches', () => {
+  const planned = {
+    width: 100, height: 80, metersPerPixel: 15,
+    runs: [
+      { id: 1, name: '스톰 1', difficulty: 'expert', unopened: true, points: [[10, 10], [20, 40]],
+        outline: [[[8, 10], [12, 10], [22, 40], [18, 40], [8, 10]]] },
+      { id: 2, name: '스톰 2', difficulty: 'expert', unopened: true, points: [[40, 10], [45, 40]] },
+      { id: 3, name: 'CNP 2', difficulty: 'advanced', points: [[60, 10], [65, 40]] },
+    ],
+    lifts: [],
+  };
+  const status = { slopes: [{ name: '스톰 1', open: true }, { name: '스톰 2', open: false }, { name: 'CNP 2', open: true }] };
+  const matches = matchRuns(planned, status);
+  assert.deepEqual(matches.map(match => match?.name ?? null), [null, null, 'CNP 2']);
+  const svg = buildSvg(planned, matches);
+  const strokes = (svg.match(new RegExp(`stroke="${RETIRED_COLOR}"[^>]*`, 'g')) || []);
+  // The outline, the centre line and the bare line of the two planned runs, all dashed; no expert red anywhere.
+  assert.equal(strokes.length, 3);
+  assert.ok(strokes.every(attributes => attributes.includes('stroke-dasharray')));
+  assert.ok(!svg.includes(DIFFICULTY_COLORS.expert));
+  assert.ok(svg.indexOf(RETIRED_COLOR) < svg.indexOf(DIFFICULTY_COLORS.advanced));
+  assert.ok(/fill="#5c4a3b"[^>]*>스톰 1</.test(svg));
+  const minimap = minimapSvg({ ...planned, focus: [0, 0, 100, 80] }, matches);
+  assert.ok(minimap.includes(`stroke="${RETIRED_COLOR}" stroke-opacity="0.5" stroke-width="1.2" stroke-dasharray`));
+  assert.ok(!minimap.includes(DIFFICULTY_COLORS.expert));
+});
+
 test('resolveDifficulty falls back to official Korean difficulty level when OSM lacks difficulty', () => {
   assert.equal(resolveDifficulty({ difficulty: 'advanced' }, { level: '초급' }), 'advanced');
   assert.equal(resolveDifficulty({}, { level: '초급' }), 'easy');

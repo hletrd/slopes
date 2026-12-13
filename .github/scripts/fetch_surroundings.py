@@ -171,6 +171,8 @@ def main():
     for resort_id in sources.resorts:
         if resort_id not in REBUILT and (pathlib.Path(args.osm) / f'{resort_id}.xml').exists():
             runs, lifts = maps.collect(resort_id, sources, args.osm)
+            # Runs that never opened lie in the woods: what stands around them is no part of the resort.
+            runs = [run for run in runs if not run.get('unopened')]
             if runs:
                 features[resort_id] = runs, lifts
     boxes = {resort_id: maps.padded([c for feature in runs + lifts for c in feature['coords']], LARGE_REACH_M + 100, runs[0]['coords'][0][0])
