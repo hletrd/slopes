@@ -11,10 +11,18 @@ const SPLIT_SEGMENTS = 4;       // Segments at a time, so at most 32 connections
 const SPLIT_WAIT = 6000;        // A player gives up after 16 s, so a segment that waited longer would arrive too late.
 const SPLIT_TTL = 60000;        // A camera that restarts counts its segments from 1 again.
 const SPLIT_TIMEOUT = 30000;    // Late segments still serve the other viewers.
-// A resort's firewall can block the relay that keeps connecting, so a host that stops answering is left alone for a while.
-const DOWN_AFTER = 3;           // Failed connections in a row.
-const DOWN_MIN = 30000;         // Doubles each time the host still does not answer, up to DOWN_MAX.
-const DOWN_MAX = 300000;
+// A resort's firewall can block the relay that keeps connecting, so a host, or a camera, whose downloads keep failing
+// is left alone for a while. Failures are refused or reset connections and timeouts, not error statuses.
+const DOWN_AFTER = 3;           // Failed downloads in a row.
+const DOWN_MIN = 15000;         // Doubles each time the source still fails, up to DOWN_MAX, give or take a fifth.
+const DOWN_MAX = 600000;
+// A download is given up only when the source stops sending: High1 once sent 0.9 Mbit/s of 3.2 Mbit/s video, and
+// cutting off its segments at 15 s, then reconnecting, opened 17,547 connections in 14 hours. A slow segment keeps
+// its one connection until it arrives, up to MEDIA_MAX.
+const IDLE_TIMEOUT = 15000;     // No headers, or no bytes, for this long.
+const MEDIA_MAX = 120000;       // Whole media segment.
+const OTHER_MAX = 15000;        // Playlists, keys and pictures, which are small and go stale.
+const MEDIA_PATH = /\.(?:ts|m4s|mp4|m4a|aac|mp3|vtt|webm)$/i;
 // Through the home line (RELAY_VIA) one connection carries about 560 KB/s, so High1 segments arrive whole,
 // every watched camera at once.
 const VIA_PENDING = 32;
@@ -49,16 +57,18 @@ export function rewritePlaylist(text, base, allowedHosts) {
 export class HlsCache {
   constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 384 * 1024 * 1024,
     maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 48, maxQueued = 128,
-    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null, via = {}, splitHosts = new Set() }) {
+    playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null, via = {}, splitHosts = new Set(),
+    idleTimeout = IDLE_TIMEOUT, mediaMax = MEDIA_MAX, random = Math.random }) {
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
-      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via, splitHosts });
+      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via, splitHosts, idleTimeout, mediaMax, random });
     this.entries = new Map();
     this.pending = new Map();
     this.bytes = 0;
     this.hits = 0;
     this.misses = 0;
     this.hosts = new Map();   // Download slots per host, so one slow resort cannot hold up the others.
-    this.health = new Map();  // Failed connections per host.
+    this.health = new Map();  // Failed downloads in a row, and the pause they earned, per host...
+    this.cameraHealth = new Map(); // ...and per camera.
     this.streams = new Map(); // Last request queued per camera, so each camera has one request, and connection, at a time.
     this.segments = new Map(); // Segment URL -> camera, learned from playlists whose cameras share a directory.
   }
@@ -80,16 +90,20 @@ export class HlsCache {
       return cached;
     }
     // A live playlist a few seconds old is still good to play from. It is served while the camera's one connection
-    // is busy with a segment, and the refresh follows behind that download.
-    const stale = cached?.playlist && !cached.error && Date.now() - cached.expires < this.staleMs ? cached : null;
+    // is busy with a segment, and the refresh follows behind that download; a slow segment can keep the connection
+    // for up to mediaMax, and viewers keep the last playlist meanwhile instead of waiting.
+    const busy = this.streams.has(this.streamOf(url));
+    const stale = cached?.playlist && !cached.error && Date.now() - cached.expires < (busy ? this.mediaMax : this.staleMs) ? cached : null;
     if (cached && !stale) this.remove(key);
     if (this.pending.has(key)) {
       this.hits++;
       return stale || this.pending.get(key);
     }
-    if (this.down(url.host)) throw new Error('Upstream unavailable');
+    if (this.blocked(url)) {
+      if (stale) return stale;
+      throw new Error('Upstream unavailable');
+    }
     if (!ahead && this.lane(url).waiters.length >= this.maxQueued) throw new Error('Stream fetch capacity reached');
-    const busy = this.streams.has(this.streamOf(url));
     this.misses++;
     const request = this.loadQueued(url, ahead);
     this.pending.set(key, request);
@@ -117,26 +131,66 @@ export class HlsCache {
     }
   }
 
-  get unavailable() { return [...this.health].filter(([host]) => this.down(host)).map(([host, { until }]) => ({ host, until })); }
-
-  down(host) { return (this.health.get(host)?.until ?? 0) > Date.now(); }
-
-  async fetchUpstream(url, options) {
-    if (!this.health.has(url.host)) this.health.set(url.host, { failures: 0, wait: 0, until: 0 });
-    const health = this.health.get(url.host);
-    try {
-      const response = await this.fetchImpl(this.route(url), options);
-      Object.assign(health, { failures: 0, wait: 0, until: 0 });
-      return response;
-    } catch (error) {
-      // Our own abort of the other parts of a segment says nothing about the host.
-      if (error?.name !== 'AbortError' && ++health.failures >= DOWN_AFTER && !this.down(url.host)) {
-        health.wait = Math.min(DOWN_MAX, health.wait * 2 || DOWN_MIN);
-        health.until = Date.now() + health.wait;
+  // Each source is a host and a camera; a failing one waits out its pause, then lets a single download through to
+  // see whether it has recovered, while other requests fail at once instead of each opening a connection.
+  sources(url, create = false) {
+    return [[this.health, url.host], [this.cameraHealth, this.streamOf(url)]].flatMap(([map, key]) => {
+      if (!map.has(key) && create) {
+        map.set(key, { key, map, failures: 0, wait: 0, until: 0, probing: false, error: null, kbps: null });
+        if (map.size > STREAM_MEMORY) map.delete(map.keys().next().value);
       }
-      throw error;
+      return map.get(key) || [];
+    });
+  }
+
+  blocked(url) {
+    const now = Date.now();
+    return this.sources(url).some(source => source.until > now || (source.failures >= DOWN_AFTER && source.probing));
+  }
+
+  // How long before a request for this URL may reach its source again.
+  pausedFor(value) {
+    const now = Date.now();
+    return Math.max(0, ...this.sources(new URL(value)).map(source => source.until - now));
+  }
+
+  // Refused or reset connections and timeouts count against a source; error statuses, bad content and our own
+  // aborts of a segment's other parts say nothing about whether it can deliver.
+  static failed(error) {
+    return error?.name === 'TimeoutError' || (error instanceof TypeError && /fetch failed|terminated|socket|network/i.test(error.message));
+  }
+
+  record(url, sources, error, elapsed, size) {
+    const now = Date.now();
+    for (const source of sources) {
+      if (!error) {
+        // A playlist is small enough to arrive from a source that cannot deliver video, so only other downloads
+        // clear a source's failures.
+        if (!url.pathname.endsWith('.m3u8')) Object.assign(source, { failures: 0, wait: 0, until: 0, error: null });
+        if (source.map === this.health && MEDIA_PATH.test(url.pathname) && elapsed > 0) source.kbps = Math.round(size * 8 / elapsed);
+        if (source.map === this.cameraHealth && !source.failures) source.map.delete(source.key);
+      } else if (HlsCache.failed(error)) {
+        source.error = error.message;
+        if (++source.failures >= DOWN_AFTER && source.until <= now) {
+          source.wait = Math.min(DOWN_MAX, source.wait * 2 || DOWN_MIN);
+          source.until = now + Math.round(source.wait * (0.8 + 0.4 * this.random()));
+        }
+      }
     }
   }
+
+  get unavailable() { return [...this.health].filter(([, { until }]) => until > Date.now()).map(([host, { until }]) => ({ host, until })); }
+
+  // For /healthz: each host contacted, with its failures in a row, pause and last segment speed (kbit/s), and
+  // failing cameras.
+  get backoff() {
+    const now = Date.now();
+    const list = map => [...map.values()].map(({ key, failures, wait, until, probing, error, kbps }) => ({ key, failures, wait, until: until > now ? until : 0,
+        probing, error, kbps }));
+    return { hosts: list(this.health), cameras: list(this.cameraHealth).filter(camera => camera.failures) };
+  }
+
+  fetchUpstream(url, options) { return this.fetchImpl(this.route(url), options); }
 
   get active() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.active, 0); }
   get queued() { return [...this.hosts.values()].reduce((sum, lane) => sum + lane.waiters.length, 0); }
@@ -202,11 +256,23 @@ export class HlsCache {
         if (ahead) lane.waiters.unshift(start); else lane.waiters.push(start);
       });
     }
+    let sources = [];
     try {
-      if (this.down(url.host)) throw new Error('Upstream unavailable');
-      return await (this.split(url) ? this.loadInParts(url) : this.load(url));
+      if (this.blocked(url)) throw new Error('Upstream unavailable');
+      sources = this.sources(url, true);
+      for (const source of sources) if (source.failures >= DOWN_AFTER) source.probing = true;
+      const started = Date.now();
+      try {
+        const entry = await (this.split(url) ? this.loadInParts(url) : this.load(url));
+        this.record(url, sources, null, Date.now() - started, entry.body.length);
+        return entry;
+      } catch (error) {
+        this.record(url, sources, error);
+        throw error;
+      }
     }
     finally {
+      for (const source of sources) source.probing = false;
       const next = lane.waiters.shift();
       if (next) next(); else lane.active--;
     }
@@ -259,13 +325,35 @@ export class HlsCache {
 
   async load(initialUrl) {
     let url = this.tokens ? await this.tokens.sign(initialUrl) : initialUrl;
-    const signal = AbortSignal.timeout(15000);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timeout = (ms, message) => {
+      const timer = setTimeout(() => controller.abort(new DOMException(message, 'TimeoutError')), ms);
+      timer.unref?.();
+      return timer;
+    };
+    const cap = timeout(MEDIA_PATH.test(url.pathname) ? this.mediaMax : OTHER_MAX, 'Upstream took too long');
+    let idle = timeout(this.idleTimeout, 'Upstream stopped sending');
+    const progress = () => { clearTimeout(idle); idle = timeout(this.idleTimeout, 'Upstream stopped sending'); };
+    // Rejects when a timer fires, even if the response or read underneath ignores the signal.
+    const aborted = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    aborted.catch(() => {});
+    try {
+      return await this.fetchBody(url, signal, aborted, progress);
+    } finally {
+      clearTimeout(cap);
+      clearTimeout(idle);
+    }
+  }
+
+  async fetchBody(url, signal, aborted, progress) {
     for (let redirects = 0; redirects <= 3; redirects++) {
       if (!this.allowedHosts.has(url.host) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
         throw new Error('Unlisted redirect host');
       }
       if (isDirectStream(url)) return { redirect: url.href, body: Buffer.alloc(0), expires: Date.now() + this.masterTtl };
-      const response = await this.fetchUpstream(url, { signal, redirect: 'manual' });
+      const response = await Promise.race([this.fetchUpstream(url, { signal, redirect: 'manual' }), aborted]);
+      progress();
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         await response.body?.cancel();
         url = new URL(response.headers.get('location'), url);
@@ -280,20 +368,21 @@ export class HlsCache {
       let size = 0;
       try {
         while (true) {
-          const { done, value } = await reader.read();
+          const { done, value } = await Promise.race([reader.read(), aborted]);
           if (done) break;
+          progress();
           size += value.length;
           if (size > this.maxObjectBytes) throw new Error('Stream object too large');
           chunks.push(value);
         }
       } catch (error) {
-        await reader.cancel();
+        reader.cancel().catch(() => {});
         throw error;
       }
       let body = Buffer.concat(chunks, size);
       const playlist = url.pathname.endsWith('.m3u8') || /mpegurl/i.test(response.headers.get('content-type') || '');
       const type = response.headers.get('content-type') || 'application/octet-stream';
-      const media = /\.(?:ts|m4s|mp4|m4a|aac|mp3|vtt|webm)$/i.test(url.pathname) || /^(?:video|audio)\//i.test(type);
+      const media = MEDIA_PATH.test(url.pathname) || /^(?:video|audio)\//i.test(type);
       let next = null;
       let ttl = media ? this.segmentTtl : this.playlistTtl;
       if (playlist) {

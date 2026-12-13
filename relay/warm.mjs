@@ -7,6 +7,8 @@ import { isDirectStream } from '../stream-routing.mjs';
 const CATALOG_REFRESH = 10 * 60 * 1000;   // The scraper rewrites links.json hourly.
 const RETRY_MIN = 10000;
 const RETRY_MAX = 60 * 1000;       // A camera that fails one segment should not go cold for minutes.
+// Cameras that failed together retry apart, and none retries before its host's or its own pause in HlsCache ends.
+const jitter = ms => Math.round(ms * (0.8 + 0.4 * Math.random()));
 const RELAY_PATH = /^\/relay\/hls\/(https?)\/([^/]+)(\/.*)$/;
 // The HTTP server keeps the process alive; these timers must not.
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms).unref());
@@ -88,7 +90,7 @@ export class Warmer {
       } catch (error) {
         camera.error = error.message;
         camera.failures++;
-        await sleep(retry);
+        await sleep(Math.max(jitter(retry), (this.hls.pausedFor?.(master) ?? 0) + Math.round(Math.random() * 5000)));
         retry = Math.min(RETRY_MAX, retry * 2);
       }
     }

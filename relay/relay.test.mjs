@@ -12,6 +12,7 @@ import { MujuTokens } from './muju-token.mjs';
 import { relayVideoUrl } from '../stream-routing.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const flush = () => new Promise(resolve => setImmediate(resolve));
 const { WespConnection } = createRequire(import.meta.url)('../vivaldi.js');
 async function waitFor(check) {
   const until = Date.now() + 1000;
@@ -468,7 +469,7 @@ test('a host that stops accepting connections is left alone for a while, longer 
   t.mock.timers.enable({ apis: ['Date'] });
   let calls = 0;
   let up = false;
-  const cache = new HlsCache({ allowedHosts: new Set(['blocked.test', 'other.test']), errorTtl: 0, fetchImpl: async url => {
+  const cache = new HlsCache({ allowedHosts: new Set(['blocked.test', 'other.test']), errorTtl: 0, random: () => 0.5, fetchImpl: async url => {
     calls++;
     if (url.host === 'blocked.test' && !up) throw new TypeError('fetch failed');
     return new Response('frame');
@@ -477,15 +478,177 @@ test('a host that stops accepting connections is left alone for a while, longer 
   await assert.rejects(cache.get('http://blocked.test/3.ts'), /Upstream unavailable/);
   assert.equal(calls, 3);
   assert.deepEqual(cache.unavailable.map(({ host }) => host), ['blocked.test']);
+  assert.equal(cache.pausedFor('http://blocked.test/x.ts'), 15000);
   await cache.get('http://other.test/a.ts');
-  t.mock.timers.tick(30000);
+  t.mock.timers.tick(15000);
   await assert.rejects(cache.get('http://blocked.test/4.ts'), /fetch failed/);
-  t.mock.timers.tick(30000);
+  t.mock.timers.tick(15000);
   await assert.rejects(cache.get('http://blocked.test/5.ts'), /Upstream unavailable/);
-  t.mock.timers.tick(30000);
+  const [host] = cache.backoff.hosts.filter(({ key }) => key === 'blocked.test');
+  assert.deepEqual({ ...host, until: host.until - Date.now() }, { key: 'blocked.test', failures: 4, wait: 30000, until: 15000,
+    probing: false, error: 'fetch failed', kbps: null });
+  t.mock.timers.tick(15000);
   up = true;
   await cache.get('http://blocked.test/6.ts');
   assert.deepEqual(cache.unavailable, []);
+  assert.deepEqual(cache.backoff.hosts.map(({ key, failures }) => [key, failures]), [['blocked.test', 0], ['other.test', 0]]);
+});
+
+test('backoff grows with jitter up to ten minutes', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  let random = 0;
+  const cache = new HlsCache({ allowedHosts: new Set(['down.test']), errorTtl: 0, random: () => random,
+    fetchImpl: async () => { throw new TypeError('fetch failed'); } });
+  for (let i = 0; i < 3; i++) await assert.rejects(cache.get(`http://down.test/${i}.ts`));
+  const pauses = [cache.pausedFor('http://down.test/x.ts')];
+  for (let i = 0; i < 8; i++) {
+    random = i % 2;
+    t.mock.timers.tick(pauses.at(-1));
+    await assert.rejects(cache.get(`http://down.test/p${i}.ts`), /fetch failed/);
+    pauses.push(cache.pausedFor('http://down.test/x.ts'));
+  }
+  // Each wait doubles from 15 s to the 600 s cap; the pause is 80% to 120% of it.
+  assert.deepEqual(pauses, [12000, 24000, 72000, 96000, 288000, 384000, 720000, 480000, 720000]);
+});
+
+test('after a pause only one download tries the host; the others fail at once', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  let calls = 0;
+  let release;
+  let fail = true;
+  const cache = new HlsCache({ allowedHosts: new Set(['flaky.test']), errorTtl: 0, random: () => 0.5, fetchImpl: async () => {
+    calls++;
+    if (fail) throw new TypeError('fetch failed');
+    if (!release) await new Promise(resolve => { release = resolve; });
+    return new Response('segment');
+  } });
+  for (let i = 0; i < 3; i++) await assert.rejects(cache.get(`http://flaky.test/live/ch${i}.stream/media_1.ts`));
+  t.mock.timers.tick(15000);
+  fail = false;
+  const probe = cache.get('http://flaky.test/live/ch0.stream/media_2.ts');
+  await waitFor(() => release);
+  for (let i = 1; i < 18; i++) await assert.rejects(cache.get(`http://flaky.test/live/ch${i}.stream/media_2.ts`), /Upstream unavailable/);
+  assert.equal(cache.backoff.hosts[0].probing, true);
+  release();
+  await probe;
+  assert.equal(calls, 4);
+  await cache.get('http://flaky.test/live/ch1.stream/media_2.ts');
+  assert.equal(calls, 5);
+});
+
+// A response whose body arrives in pieces, one every gap milliseconds, then stops (or ends).
+function dribble(pieces, gap, { end = true } = {}) {
+  return new ReadableStream({
+    async pull(controller) {
+      if (!pieces) { if (end) controller.close(); return new Promise(() => {}); }
+      await sleep(gap);
+      pieces--;
+      controller.enqueue(new Uint8Array(1000));
+    },
+  });
+}
+
+test('a slow segment that keeps arriving is not cut off, and one that stops is', async () => {
+  let calls = 0;
+  const cache = new HlsCache({ allowedHosts: new Set(['slow.test']), idleTimeout: 100, errorTtl: 0, fetchImpl: async url => {
+    calls++;
+    return new Response(dribble(url.pathname.includes('stall') ? 1 : 15, 30, { end: !url.pathname.includes('stall') }),
+      { headers: { 'Content-Type': 'video/mp2t' } });
+  } });
+  // 450 ms in all, over four times the idle timeout, on one request.
+  const entry = await cache.get('http://slow.test/live/ch1.stream/media_1.ts');
+  assert.equal(entry.body.length, 15000);
+  assert.equal(calls, 1);
+  assert.ok(cache.backoff.hosts[0].kbps > 0);
+  const started = Date.now();
+  await assert.rejects(cache.get('http://slow.test/live/ch1.stream/stall_2.ts'), error => error.name === 'TimeoutError');
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(cache.backoff.hosts[0].failures, 1);
+});
+
+test('segments that never finish are capped, and playlists keep their short limit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const cache = new HlsCache({ allowedHosts: new Set(['trickle.test']), idleTimeout: 10 ** 9, errorTtl: 0, fetchImpl: async () =>
+    new Response(new ReadableStream({ pull: () => new Promise(() => {}) })) });
+  const segment = assert.rejects(cache.get('http://trickle.test/live/ch1.stream/media_1.ts'), /took too long/);
+  const playlist = assert.rejects(cache.get('http://trickle.test/live/ch2.stream/chunklist.m3u8'), /took too long/);
+  await flush();
+  t.mock.timers.tick(15000);
+  await playlist;
+  t.mock.timers.tick(105000);
+  await segment;
+});
+
+test('stalled segments pause a slow host even while its playlists still arrive', async t => {
+  let segments = 0;
+  const host = 'wowza.test';
+  const cache = new HlsCache({ allowedHosts: new Set([host]), idleTimeout: 20, errorTtl: 0, playlistTtl: 1, random: () => 0.5,
+    fetchImpl: async url => {
+      if (url.pathname.endsWith('.m3u8')) return new Response('#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nmedia_1.ts\n');
+      segments++;
+      return new Response(dribble(1, 1, { end: false }));
+    } });
+  for (let i = 1; i <= 3; i++) {
+    await cache.get(`http://${host}/live/_definst_/ch${i}.stream/chunklist.m3u8`);
+    await assert.rejects(cache.get(`http://${host}/live/_definst_/ch${i}.stream/media_1.ts`), /stopped sending/);
+  }
+  await assert.rejects(cache.get(`http://${host}/live/_definst_/ch4.stream/chunklist.m3u8`), /Upstream unavailable/);
+  assert.equal(segments, 3);
+  assert.ok(cache.pausedFor(`http://${host}/live/_definst_/ch9.stream/chunklist.m3u8`) > 14000);
+});
+
+test('one camera that keeps failing is paused without pausing its host', async () => {
+  let requests = 0;
+  const cache = new HlsCache({ allowedHosts: new Set(['multi.test']), idleTimeout: 20, errorTtl: 0, random: () => 0.5, fetchImpl: async url => {
+    requests++;
+    if (url.pathname.includes('/ch1.stream/')) return new Response(dribble(0, 0, { end: false }));
+    return new Response('segment');
+  } });
+  for (let i = 1; i <= 3; i++) {
+    await assert.rejects(cache.get(`http://multi.test/live/ch1.stream/media_${i}.ts`), /stopped sending/);
+    await cache.get(`http://multi.test/live/ch2.stream/media_${i}.ts`);
+  }
+  await assert.rejects(cache.get('http://multi.test/live/ch1.stream/media_4.ts'), /Upstream unavailable/);
+  await cache.get('http://multi.test/live/ch2.stream/media_4.ts');
+  assert.equal(requests, 7);
+  assert.deepEqual(cache.unavailable, []);
+  assert.deepEqual(cache.backoff.cameras.map(({ key, failures }) => [key, failures]), [['multi.test/live/ch1.stream/', 3]]);
+});
+
+test('a paused host still serves the last playlist for a few seconds', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  let down = false;
+  const cache = new HlsCache({ allowedHosts: new Set(['gone.test']), playlistTtl: 1000, staleMs: 5000, errorTtl: 0, random: () => 0.5,
+    fetchImpl: async url => {
+      if (down) throw new TypeError('fetch failed');
+      return new Response(url.pathname.endsWith('.m3u8') ? '#EXTM3U\n#EXTINF:4,\nmedia_1.ts\n' : 'segment');
+    } });
+  const list = 'http://gone.test/live/ch1.stream/chunklist.m3u8';
+  const first = await cache.get(list);
+  down = true;
+  for (let i = 0; i < 3; i++) await assert.rejects(cache.get(`http://gone.test/live/ch${i + 2}.stream/media_1.ts`));
+  t.mock.timers.tick(2000);
+  assert.equal(await cache.get(list), first);
+  t.mock.timers.tick(10000);
+  await assert.rejects(cache.get(list), /Upstream unavailable/);
+});
+
+test('a warm camera waits out its host pause before trying again', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let gets = 0;
+  const hls = { get: async () => { gets++; throw new Error('Upstream unavailable'); }, pausedFor: () => 300000 };
+  const warmer = new Warmer({ hls, readCatalog: async () => [] });
+  warmer.update(['http://paused.test/live/ch1.stream/playlist.m3u8']);
+  try {
+    await flush();
+    assert.equal(gets, 1);
+    t.mock.timers.tick(200000);
+    await flush();
+    assert.equal(gets, 1);
+    t.mock.timers.tick(160000);
+    await flush();
+    assert.equal(gets, 2);
+  } finally { warmer.stop(); }
 });
 
 test('error responses and our own aborts do not mark a host unavailable', async () => {
@@ -662,5 +825,25 @@ test('viewers get the last playlist while the camera is busy with a segment', as
   assert.equal(await cache.get(list), first);
   release();
   await segment;
+  await waitFor(() => cache.entries.get(list)?.body.toString().includes('media_2'));
+});
+
+test('a slow segment keeps the camera on its last playlist past the usual limit', async () => {
+  let release;
+  let version = 1;
+  const host = 'slow.test';
+  const cache = new HlsCache({ allowedHosts: new Set([host]), playlistTtl: 1, staleMs: 10, fetchImpl: async url => {
+    if (url.pathname.endsWith('.ts')) { await new Promise(resolve => { release = resolve; }); return new Response('segment'); }
+    return new Response(`#EXTM3U\n#EXTINF:4,\nmedia_${version}.ts\n`);
+  } });
+  const list = `http://${host}/live/_definst_/cam.stream/chunklist.m3u8`;
+  const first = await cache.get(list);
+  const segment = cache.get(`http://${host}/live/_definst_/cam.stream/media_1.ts`);
+  version = 2;
+  await sleep(50);
+  assert.equal(await cache.get(list), first);
+  release();
+  await segment;
+  await sleep(5);
   await waitFor(() => cache.entries.get(list)?.body.toString().includes('media_2'));
 });

@@ -245,7 +245,7 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
       response.end(JSON.stringify({ cameras: pool.stats(), clients: wsServer.clients.size, sent: pool.sent,
         history: [...pool.history].map(([key, entry]) => ({ key, ...entry })),
         hls: { entries: hls.entries.size, bytes: hls.bytes, pending: hls.pending.size,
-          active: hls.active, queued: hls.queued, hits: hls.hits, misses: hls.misses, unavailable: hls.unavailable,
+          active: hls.active, queued: hls.queued, hits: hls.hits, misses: hls.misses, unavailable: hls.unavailable, backoff: hls.backoff,
           streams: hls.streams.size, connections: upstream?.connections }, warm: warmer?.stats ?? null }));
       return;
     }
