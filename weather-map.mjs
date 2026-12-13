@@ -1,7 +1,7 @@
 // Weather map: KMA grids drawn as colour fields under coastlines, borders and resort markers. The timeline starts with
 // the latest 고해상도 격자 실황 (1 km, obs.json), goes on with the 5 km 초단기예보 (nowcast.json) for the next hours
 // and ends with the 5 km short-range forecast (index.json), all from fetch_weather_map.py. weather-map.html mounts it
-// full screen; the home page mounts a compact copy that opens it.
+// full screen, where pins can be added; the home page mounts a compact copy that shows the pins and opens the page.
 
 const MISSING = 255;
 // x0, y0, x1, y1 in forecast grid cells (columns east, rows north, from 0).
@@ -155,6 +155,28 @@ export function frameSource(frame, names, sources) {
   return { key: frame.source, index: frame.index };
 }
 
+// Pins: points the user marked, as forecast grid cells, kept in localStorage and shared by every map on the site.
+export const PIN_LIMIT = 10;
+const PIN_KEY = 'weatherMapPins';
+
+export function readPins(storage) {
+  try {
+    const pins = JSON.parse(storage?.getItem(PIN_KEY) || '[]');
+    return Array.isArray(pins) ? pins.filter(pin => Number.isFinite(pin?.x) && Number.isFinite(pin?.y)).slice(-PIN_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Pins with one more; past the limit the oldest goes. */
+export function addPin(pins, x, y) {
+  return [...pins, { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }].slice(-PIN_LIMIT);
+}
+
+function writePins(storage, pins) {
+  try { storage?.setItem(PIN_KEY, JSON.stringify(pins)); } catch { /* Private mode: pins last for this page only. */ }
+}
+
 function formatTime(time, lang) {
   return new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-GB', {
     timeZone: 'Asia/Seoul', month: lang === 'ko' ? 'long' : 'short', day: 'numeric', weekday: 'short',
@@ -177,8 +199,10 @@ async function getJson(url) {
 export function mountWeatherMap(root, options) {
   const { t, lang = 'ko', compact = false, onOpen, resortName = resort => resort.name } = options;
   const dataUrl = options.dataUrl ?? 'weather-map-data/';
+  const storage = (() => { try { return window.localStorage; } catch { return null; } })();
   const state = { layer: LAYERS[options.layer] ? options.layer : 'tmp', frame: 0, sources: {}, timeline: [],
-    fields: new Map(), base: null, view: null, fit: 1, size: [0, 0], playing: null, grid: null };
+    fields: new Map(), base: null, view: null, fit: 1, size: [0, 0], playing: null, grid: null,
+    pins: readPins(storage), pinMode: false, openPin: null };
 
   root.classList.add('weather-map', compact ? 'weather-map-compact' : 'weather-map-full');
   const tabs = element('div', 'weather-map-tabs', { role: 'tablist' });
@@ -194,6 +218,10 @@ export function mountWeatherMap(root, options) {
   const tip = element('div', 'weather-map-tip', { hidden: true });
   const status = element('div', 'weather-map-status', { textContent: t('weatherMap.loading') });
   stage.append(canvas, tip, status);
+  // Pins: a button to place one (long-press and right-click work too) and a panel for the one chosen.
+  const pinButton = element('button', 'weather-map-pin-add', { type: 'button', hidden: compact, title: t('weatherMap.pins.hint') });
+  const panel = element('div', 'weather-map-pin-panel', { hidden: true });
+  if (!compact) stage.append(pinButton, panel);
   const controls = element('div', 'weather-map-controls');
   const play = element('button', 'weather-map-play', { type: 'button' });
   const slider = element('input', 'weather-map-slider', { type: 'range', min: 0, max: 0, value: 0, step: 1 });
@@ -250,6 +278,7 @@ export function mountWeatherMap(root, options) {
     }
     if (obs) state.sources.obs = { ...obs, geometry: obs.grid };
     state.fields.clear();
+    panelKey = null;
     state.timeline = buildTimeline({ forecast, nowcast, obs });
     project = projector(state.grid);
     markers = (options.resorts || []).filter(resort => !resort.closed && resort.coordinates?.length).map(resort => {
@@ -423,6 +452,49 @@ export function mountWeatherMap(root, options) {
     }
   }
 
+  // The value of the field on screen at a grid point, as text with its unit ('-' where there is no data).
+  function valueText(gx, gy, withUnit = true) {
+    const { geometry, data, frames, name } = field;
+    const [cx, cy] = toCells(geometry, gx, gy);
+    const code = sampleCode(frames[0], geometry.nx, geometry.ny, cx, cy);
+    const value = code === null ? null : decodeValue(Math.round(code), data.vars[name].segments);
+    if (value === null) return '-';
+    return `${value.toFixed(LAYERS[state.layer].digits)}${withUnit ? ` ${data.vars[name].unit}` : ''}`;
+  }
+
+  let pinBoxes = [];   // where each pin sits on screen, for taps: [x0, y0, x1, y1]
+  function drawPins(colors) {
+    pinBoxes = [];
+    const accent = light() ? '#1b6abf' : '#6ea8fe';
+    context.font = `700 ${compact ? 11 : 13}px Pretendard, system-ui, sans-serif`;
+    context.textBaseline = 'middle';
+    state.pins.forEach((pin, i) => {
+      const [x, y] = toScreen(pin.x, pin.y);
+      const open = state.openPin === i;
+      const r = compact ? 4.5 : 6, head = y - r * 2.2;
+      // A drop shape: round head over the point it marks.
+      context.beginPath();
+      context.moveTo(x, y);
+      context.arc(x, head, r, Math.PI * 0.75, Math.PI * 2.25);
+      context.closePath();
+      context.fillStyle = open ? colors.text : accent;
+      context.strokeStyle = colors.halo;
+      context.lineWidth = 2;
+      context.fill();
+      context.stroke();
+      const text = valueText(pin.x, pin.y, false);
+      const width = context.measureText(text).width;
+      const box = [x + r + 3, head - 9, x + r + 11 + width, head + 9];
+      context.fillStyle = colors.halo;
+      context.beginPath();
+      context.roundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 5);
+      context.fill();
+      context.fillStyle = colors.text;
+      context.fillText(text, box[0] + 4, head + 0.5);
+      pinBoxes.push([x - r - 4, head - r - 4, box[2], y + 4]);
+    });
+  }
+
   function draw() {
     if (!state.view || !field) return;
     const colors = theme();
@@ -460,6 +532,7 @@ export function mountWeatherMap(root, options) {
     }
     if (LAYERS[state.layer].arrows) drawArrows(colors);
     drawMarkers(colors);
+    drawPins(colors);
     canvas.setAttribute('aria-label', `${legend.firstChild?.textContent || ''}, ${time.textContent}`);
   }
 
@@ -479,6 +552,7 @@ export function mountWeatherMap(root, options) {
     const sourceText = { obs: 'sourceObs', nowcast: 'sourceNowcast', forecast: 'sourceForecast' }[key];
     source.textContent = data ? t(`weatherMap.${sourceText}`, { time: formatTime(data.run || data.time, lang) }) : '';
     drawLegend();
+    updatePanel();
     const wanted = `${state.layer}:${state.frame}`;
     try {
       await prepareField();
@@ -507,6 +581,146 @@ export function mountWeatherMap(root, options) {
     });
     legend.replaceChildren(title, bar, ticks);
   }
+
+  // --- pins -------------------------------------------------------------------------------------------------------
+  let panelKey = null;     // what the panel's values were built for
+  let panelFrame = null;   // the frame the panel last scrolled to
+  let lastPin = 0;
+  const clock = (time, parts) => new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-GB', { timeZone: 'Asia/Seoul', ...parts })
+    .format(new Date(time));
+
+  function savePins(pins) {
+    state.pins = pins;
+    writePins(storage, pins);
+    draw();
+  }
+
+  function setPinMode(on) {
+    state.pinMode = on;
+    pinButton.classList.toggle('active', on);
+    pinButton.setAttribute('aria-pressed', String(on));
+    pinButton.replaceChildren(element('i', `bi bi-geo-alt${on ? '-fill' : ''}`),
+      element('span', '', { textContent: t(on ? 'weatherMap.pins.placing' : 'weatherMap.pins.add') }));
+    canvas.style.cursor = on ? 'crosshair' : '';
+  }
+
+  function placePin(sx, sy) {
+    // A long press can also bring a context menu; one pin for both.
+    if (Date.now() - lastPin < 800) return;
+    lastPin = Date.now();
+    setPinMode(false);
+    savePins(addPin(state.pins, ...toGrid(sx, sy)));
+    openPanel(state.pins.length - 1);
+  }
+
+  const pinAt = (sx, sy) => pinBoxes.findLastIndex(([x0, y0, x1, y1]) => sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1);
+
+  function openPanel(index) {
+    state.openPin = index;
+    panelKey = null;
+    tip.hidden = true;
+    updatePanel();
+    draw();
+  }
+
+  function closePanel() {
+    state.openPin = null;
+    panel.hidden = true;
+    draw();
+  }
+
+  function removePin(index) {
+    state.openPin = null;
+    panel.hidden = true;
+    savePins(state.pins.filter((_, i) => i !== index));
+  }
+
+  // The open pin's values for the layer on screen, one cell per timeline frame; a cell picks its frame.
+  function updatePanel() {
+    const pin = state.pins[state.openPin];
+    if (compact || !pin || !state.timeline.length) { panel.hidden = true; return; }
+    const sources = state.sources;
+    const key = [state.openPin, pin.x, pin.y, state.layer, sources.forecast?.run, sources.forecast?.frames,
+      sources.nowcast?.run, sources.obs?.time].join(':');
+    if (key !== panelKey) {
+      panelKey = key;
+      panelFrame = null;
+      buildPanel(pin, key);
+    }
+    let active = null;
+    for (const cell of panel.querySelectorAll('.weather-map-pin-value')) {
+      const on = Number(cell.dataset.frame) === state.frame;
+      cell.classList.toggle('active', on);
+      cell.setAttribute('aria-pressed', String(on));
+      if (on) active = cell;
+    }
+    if (active && panelFrame !== state.frame) {
+      panelFrame = state.frame;
+      const row = active.parentElement;
+      row.scrollTo({ left: active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2, behavior: 'smooth' });
+    }
+  }
+
+  function buildPanel(pin, key) {
+    const layer = LAYERS[state.layer];
+    const cells = [];
+    let unit = '', day = null;
+    const row = element('div', 'weather-map-pin-values');
+    state.timeline.forEach((frame, index) => {
+      const shown = resolve(frame);
+      // 실황 snow is depth on the ground, not new snow; it does not belong in a row of hourly amounts.
+      if (!shown.spec || shown.depth) return;
+      unit ||= shown.spec.unit;
+      const date = clock(frame.time, { day: 'numeric', weekday: 'short' });
+      const cell = element('button', `weather-map-pin-value${frame.source === 'obs' ? ' is-observed' : ''}`, { type: 'button' });
+      cell.dataset.frame = index;
+      const value = element('b', '', { textContent: '...' });
+      cell.append(element('span', 'weather-map-pin-day', { textContent: date === day ? '' : date }),
+        element('span', '', { textContent: clock(frame.time, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) }), value);
+      day = date;
+      cell.addEventListener('click', () => { stop(); setFrame(index); });
+      row.append(cell);
+      cells.push([shown, value]);
+    });
+    const remove = element('button', 'weather-map-pin-remove', { type: 'button', textContent: t('weatherMap.pins.remove') });
+    const index = state.openPin;
+    remove.addEventListener('click', () => removePin(index));
+    const close = element('button', 'weather-map-pin-close', { type: 'button' });
+    close.setAttribute('aria-label', t('weatherMap.pins.close'));
+    close.append(element('i', 'bi bi-x-lg'));
+    close.addEventListener('click', closePanel);
+    const head = element('div', 'weather-map-pin-head');
+    head.append(element('strong', '', { textContent: t('weatherMap.pins.name', { n: index + 1 }) }),
+      element('span', 'weather-map-pin-what', { textContent: `${t(`weatherMap.legend.${state.layer}`)}${unit ? ` (${unit})` : ''}` }),
+      remove, close);
+    panel.replaceChildren(head, row);
+    panel.hidden = false;
+    for (const [shown, value] of cells) {
+      loadBytes(shown.key, shown.name).then(bytes => {
+        if (panelKey !== key) return;
+        const { nx, ny } = shown.data.geometry;
+        const frame = bytes.subarray(shown.index * nx * ny, (shown.index + 1) * nx * ny);
+        const code = sampleCode(frame, nx, ny, ...toCells(shown.data.geometry, pin.x, pin.y));
+        const number = code === null ? null : decodeValue(Math.round(code), shown.spec.segments);
+        value.textContent = number === null ? '-' : number.toFixed(layer.digits);
+      }).catch(() => { value.textContent = '-'; });
+    }
+  }
+
+  if (!compact) {
+    setPinMode(false);
+    pinButton.addEventListener('click', event => { event.stopPropagation(); setPinMode(!state.pinMode); });
+    canvas.addEventListener('contextmenu', event => { event.preventDefault(); placePin(...local(event)); });
+  }
+  const onStorage = event => {
+    if (event.key !== PIN_KEY) return;
+    state.pins = readPins(storage);
+    if (state.openPin !== null && state.openPin >= state.pins.length) state.openPin = null;
+    panelKey = null;
+    updatePanel();
+    draw();
+  };
+  window.addEventListener('storage', onStorage);
 
   // --- interaction ----------------------------------------------------------------------------------------------
   function setLayer(key) {
@@ -586,11 +800,30 @@ export function mountWeatherMap(root, options) {
     if (compact) return;
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, local(event));
+    clearTimeout(gesture?.hold);
     gesture = { view: { ...state.view }, points: new Map(pointers), moved: gesture?.moved && pointers.size > 1 };
+    // Holding a finger still drops a pin.
+    if (event.pointerType !== 'mouse' && pointers.size === 1) {
+      const held = gesture, at = local(event);
+      held.hold = setTimeout(() => {
+        if (gesture !== held || held.moved || pointers.size !== 1) return;
+        held.pinned = true;
+        placePin(...at);
+      }, 550);
+    }
   });
+  // A tap places a pin in pin mode, opens the pin under it, or shows the value there.
+  function tap(sx, sy) {
+    if (state.pinMode) { placePin(sx, sy); return; }
+    const pin = pinAt(sx, sy);
+    if (pin < 0) readout(sx, sy);
+    else if (pin === state.openPin) closePanel();
+    else openPanel(pin);
+  }
   const endPointer = event => {
     if (compact || !pointers.has(event.pointerId)) return;
-    if (gesture && !gesture.moved && pointers.size === 1 && event.type === 'pointerup') readout(...local(event));
+    clearTimeout(gesture?.hold);
+    if (gesture && !gesture.moved && !gesture.pinned && pointers.size === 1 && event.type === 'pointerup') tap(...local(event));
     pointers.delete(event.pointerId);
     gesture = pointers.size ? { view: { ...state.view }, points: new Map(pointers), moved: true } : null;
   };
@@ -608,6 +841,7 @@ export function mountWeatherMap(root, options) {
       : 1;
     if (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) > 4 || factor !== 1) gesture.moved = true;
     if (!gesture.moved) return;
+    clearTimeout(gesture.hold);
     const view = gesture.view;
     const scale = clampScale(view.scale * factor);
     // The grid point under the gesture's first centre stays under its current centre.
@@ -658,6 +892,7 @@ export function mountWeatherMap(root, options) {
       clearInterval(timer);
       resizeObserver.disconnect();
       themeObserver.disconnect();
+      window.removeEventListener('storage', onStorage);
       root.replaceChildren();
     },
   };

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LAYERS, buildTimeline, colorAt, decodeValue, frameSource, projector, sampleCode, undoDeltas,
+  LAYERS, PIN_LIMIT, addPin, buildTimeline, colorAt, decodeValue, frameSource, projector, readPins, sampleCode, undoDeltas,
 } from '../../weather-map.mjs';
 
 const GRID = { km: 5, slat1: 30, slat2: 60, olon: 126, olat: 38, xo: 42, yo: 135 };
@@ -84,4 +84,16 @@ test('a nowcast hour borrows the forecast for fields it lacks', () => {
   assert.deepEqual(frameSource(frame, ['sno'], sources), { key: 'forecast', index: 5 });
   assert.deepEqual(frameSource(frame, ['wsd', 'vec'], sources), { key: 'forecast', index: 5 });
   assert.deepEqual(frameSource({ source: 'obs', index: 0 }, ['sno'], sources), { key: 'obs', index: 0 });
+});
+
+test('pins round, cap at the limit and survive bad storage', () => {
+  let pins = [];
+  for (let i = 0; i < PIN_LIMIT + 2; i++) pins = addPin(pins, i + 0.123456, 50.5);
+  assert.equal(pins.length, PIN_LIMIT);
+  assert.deepEqual(pins[0], { x: 2.12, y: 50.5 });
+  const storage = value => ({ getItem: () => value });
+  assert.deepEqual(readPins(storage(JSON.stringify(pins))), pins);
+  assert.deepEqual(readPins(storage('not json')), []);
+  assert.deepEqual(readPins(storage('[{"x":1},{"x":2,"y":3}]')), [{ x: 2, y: 3 }]);
+  assert.deepEqual(readPins(null), []);
 });

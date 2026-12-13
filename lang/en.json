@@ -614,6 +614,14 @@
     "sourceObs": "KMA high-resolution analysis {time}",
     "sourceForecast": "KMA short-range forecast issued {time}",
     "sourceNowcast": "KMA ultra-short-range forecast issued {time}",
+    "pins": {
+      "add": "Add pin",
+      "placing": "Tap a spot",
+      "hint": "You can also long-press or right-click the map to drop a pin.",
+      "name": "Pin {n}",
+      "remove": "Remove pin",
+      "close": "Close"
+    },
     "layers": {
       "tmp": "Temperature",
       "pcp": "Rain",
