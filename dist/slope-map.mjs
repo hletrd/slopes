@@ -1416,7 +1416,7 @@ export async function mountSlopeMap(container, options) {
       minimap.hidden = true;
       const minimapMap = document.createElement('div');
       minimapMap.className = 'slope-map-minimap-map';
-      minimapMap.title = text.minimap || '미니맵';
+      minimapMap.title = text.minimap || '누른 곳에 서서 슬로프 아래쪽을 봅니다';
       const minimapMarker = document.createElement('div');
       minimapMarker.className = 'slope-map-minimap-marker';
       minimapMarker.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true"><path/><circle r="4.5"/></svg>';
