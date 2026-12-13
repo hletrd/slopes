@@ -3795,8 +3795,126 @@ body.light-mode .webcam-offline-badge {
 }
 
 .weather-map-tip[hidden],
-.weather-map-status[hidden] {
+.weather-map-status[hidden],
+.weather-map-pin-add[hidden],
+.weather-map-pin-panel[hidden] {
   display: none;
+}
+
+.weather-map-full .weather-map-stage {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.weather-map-pin-add {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  background-color: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.weather-map-pin-add.active {
+  border-color: #6ea8fe;
+  background-color: #6ea8fe;
+  color: #0b1220;
+}
+
+.weather-map-pin-panel {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  padding: 10px 12px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  background-color: rgba(15, 23, 42, 0.92);
+  color: #e2e8f0;
+}
+
+.weather-map-pin-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+}
+
+.weather-map-pin-what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-map-pin-remove,
+.weather-map-pin-close {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: #fca5a5;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.weather-map-pin-close {
+  color: #cbd5e1;
+  font-size: 1rem;
+}
+
+.weather-map-pin-values {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.weather-map-pin-value {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-width: 3.6em;
+  padding: 3px 6px 5px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.weather-map-pin-value b {
+  color: #f8fafc;
+  font-size: 0.95rem;
+}
+
+.weather-map-pin-day {
+  min-height: 1.35em;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.weather-map-pin-value.is-observed span:not(.weather-map-pin-day) {
+  color: #6ee7b7;
+}
+
+.weather-map-pin-value.active {
+  border-color: #6ea8fe;
+  background-color: rgba(110, 168, 254, 0.18);
 }
 
 .weather-map-controls {
@@ -3965,4 +4083,47 @@ body.light-mode .weather-map-time.is-observed {
 
 body.light-mode .weather-map-card-title a {
   color: #1b6abf;
+}
+
+body.light-mode .weather-map-pin-add,
+body.light-mode .weather-map-pin-panel {
+  border-color: rgba(30, 41, 59, 0.18);
+  background-color: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+}
+
+body.light-mode .weather-map-pin-add.active {
+  border-color: #1b6abf;
+  background-color: #1b6abf;
+  color: #fff;
+}
+
+body.light-mode .weather-map-pin-what,
+body.light-mode .weather-map-pin-day {
+  color: #64748b;
+}
+
+body.light-mode .weather-map-pin-value {
+  color: #334155;
+}
+
+body.light-mode .weather-map-pin-value b {
+  color: #0f172a;
+}
+
+body.light-mode .weather-map-pin-value.is-observed span:not(.weather-map-pin-day) {
+  color: #047857;
+}
+
+body.light-mode .weather-map-pin-value.active {
+  border-color: #1b6abf;
+  background-color: rgba(27, 106, 191, 0.12);
+}
+
+body.light-mode .weather-map-pin-remove {
+  color: #b91c1c;
+}
+
+body.light-mode .weather-map-pin-close {
+  color: #334155;
 }

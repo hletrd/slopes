@@ -1,6 +1,7 @@
 // Weather map: KMA grids drawn as colour fields under coastlines, borders and resort markers. The timeline starts with
-// the latest 고해상도 격자 실황 (1 km, obs.json) and goes on with the 5 km short-range forecast (index.json), both from
-// fetch_weather_map.py. weather-map.html mounts it full screen; the home page mounts a compact copy that opens it.
+// the latest 고해상도 격자 실황 (1 km, obs.json), goes on with the 5 km 초단기예보 (nowcast.json) for the next hours
+// and ends with the 5 km short-range forecast (index.json), all from fetch_weather_map.py. weather-map.html mounts it
+// full screen, where pins can be added; the home page mounts a compact copy that shows the pins and opens the page.
 
 const MISSING = 255;
 // x0, y0, x1, y1 in forecast grid cells (columns east, rows north, from 0).
@@ -116,20 +117,64 @@ function nearestCode(frame, nx, ny, gx, gy) {
   return i < 0 || j < 0 || i >= nx || j >= ny ? MISSING : frame[j * nx + i];
 }
 
-/** Timeline: the observation, then forecast frames after it (all of them when there is no observation). */
-export function buildTimeline(forecast, obs, now = Date.now()) {
+const frameTimes = data => {
+  const start = Date.parse(data.start), step = data.step_hours * 3600e3;
+  return Array.from({ length: data.frames }, (_, index) => start + index * step);
+};
+
+/**
+ * Timeline: the observation, then the nowcast's hours after it, then the short-range forecast's hours after those.
+ * Without an observation the hour already under way stays, so the map opens on the present. A nowcast older than the
+ * forecast run is left out. Nowcast frames carry `fallback`, the forecast frame for the same hour, for fields the
+ * nowcast lacks.
+ */
+export function buildTimeline({ forecast = null, nowcast = null, obs = null }, now = Date.now()) {
   const frames = [];
   const obsTime = obs ? Date.parse(obs.time) : null;
   if (obs) frames.push({ source: 'obs', index: 0, time: obsTime });
-  if (forecast) {
-    const start = Date.parse(forecast.start), step = forecast.step_hours * 3600e3;
-    for (let index = 0; index < forecast.frames; index++) {
-      const time = start + index * step;
-      // Without an observation the hour already under way stays, so the map opens on the present.
-      if (obs ? time > obsTime : time > now - step) frames.push({ source: 'forecast', index, time });
-    }
+  let after = obs ? obsTime : now - 3600e3;
+  const forecastTimes = forecast ? frameTimes(forecast) : [];
+  if (nowcast && !(forecast && Date.parse(nowcast.run) < Date.parse(forecast.run))) {
+    frameTimes(nowcast).forEach((time, index) => {
+      if (time <= after) return;
+      const fallback = forecastTimes.indexOf(time);
+      frames.push({ source: 'nowcast', index, time, ...(fallback >= 0 && { fallback }) });
+    });
+    if (frames.at(-1)?.source === 'nowcast') after = frames.at(-1).time;
   }
+  forecastTimes.forEach((time, index) => { if (time > after) frames.push({ source: 'forecast', index, time }); });
   return frames;
+}
+
+/** The grids a frame is drawn from: its own, or for a nowcast hour without these fields the forecast's. */
+export function frameSource(frame, names, sources) {
+  const has = data => !!data && names.every(name => data.vars[name]);
+  if (frame.source === 'nowcast' && !has(sources.nowcast) && frame.fallback !== undefined && has(sources.forecast)) {
+    return { key: 'forecast', index: frame.fallback };
+  }
+  return { key: frame.source, index: frame.index };
+}
+
+// Pins: points the user marked, as forecast grid cells, kept in localStorage and shared by every map on the site.
+export const PIN_LIMIT = 10;
+const PIN_KEY = 'weatherMapPins';
+
+export function readPins(storage) {
+  try {
+    const pins = JSON.parse(storage?.getItem(PIN_KEY) || '[]');
+    return Array.isArray(pins) ? pins.filter(pin => Number.isFinite(pin?.x) && Number.isFinite(pin?.y)).slice(-PIN_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Pins with one more; past the limit the oldest goes. */
+export function addPin(pins, x, y) {
+  return [...pins, { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }].slice(-PIN_LIMIT);
+}
+
+function writePins(storage, pins) {
+  try { storage?.setItem(PIN_KEY, JSON.stringify(pins)); } catch { /* Private mode: pins last for this page only. */ }
 }
 
 function formatTime(time, lang) {
@@ -154,8 +199,10 @@ async function getJson(url) {
 export function mountWeatherMap(root, options) {
   const { t, lang = 'ko', compact = false, onOpen, resortName = resort => resort.name } = options;
   const dataUrl = options.dataUrl ?? 'weather-map-data/';
+  const storage = (() => { try { return window.localStorage; } catch { return null; } })();
   const state = { layer: LAYERS[options.layer] ? options.layer : 'tmp', frame: 0, sources: {}, timeline: [],
-    fields: new Map(), base: null, view: null, fit: 1, size: [0, 0], playing: null, grid: null };
+    fields: new Map(), base: null, view: null, fit: 1, size: [0, 0], playing: null, grid: null,
+    pins: readPins(storage), pinMode: false, openPin: null };
 
   root.classList.add('weather-map', compact ? 'weather-map-compact' : 'weather-map-full');
   const tabs = element('div', 'weather-map-tabs', { role: 'tablist' });
@@ -171,6 +218,10 @@ export function mountWeatherMap(root, options) {
   const tip = element('div', 'weather-map-tip', { hidden: true });
   const status = element('div', 'weather-map-status', { textContent: t('weatherMap.loading') });
   stage.append(canvas, tip, status);
+  // Pins: a button to place one (long-press and right-click work too) and a panel for the one chosen.
+  const pinButton = element('button', 'weather-map-pin-add', { type: 'button', hidden: compact, title: t('weatherMap.pins.hint') });
+  const panel = element('div', 'weather-map-pin-panel', { hidden: true });
+  if (!compact) stage.append(pinButton, panel);
   const controls = element('div', 'weather-map-controls');
   const play = element('button', 'weather-map-play', { type: 'button' });
   const slider = element('input', 'weather-map-slider', { type: 'range', min: 0, max: 0, value: 0, step: 1 });
@@ -200,7 +251,7 @@ export function mountWeatherMap(root, options) {
         const bytes = await inflate(await response.arrayBuffer());
         const cells = data.geometry.nx * data.geometry.ny;
         if (bytes.length < cells * (data.frames || 1)) throw new Error(`${spec.file}: short`);
-        return sourceKey === 'forecast' ? undoDeltas(bytes, cells) : bytes;
+        return sourceKey === 'obs' ? bytes : undoDeltas(bytes, cells);
       })();
       promise.catch(() => state.fields.delete(key));
       state.fields.set(key, promise);
@@ -209,22 +260,26 @@ export function mountWeatherMap(root, options) {
   }
 
   async function refresh(first) {
-    const [forecast, obs] = await Promise.all([getJson(`${dataUrl}index.json`).catch(() => null),
-      getJson(`${dataUrl}obs.json`).catch(() => null)]);
-    if (!forecast && !obs) {
+    const [forecast, nowcast, obs] = await Promise.all(['index.json', 'nowcast.json', 'obs.json']
+      .map(file => getJson(dataUrl + file).catch(() => null)));
+    if (!forecast && !nowcast && !obs) {
       if (first) { status.textContent = t('weatherMap.loadFailed'); status.hidden = false; }
       return;
     }
     const before = state.timeline[state.frame];
     const sameData = !first && forecast?.run === state.sources.forecast?.run && obs?.time === state.sources.obs?.time
-      && forecast?.frames === state.sources.forecast?.frames;
+      && forecast?.frames === state.sources.forecast?.frames && nowcast?.run === state.sources.nowcast?.run;
     if (sameData) return;
-    state.grid = (forecast || obs).grid.km ? (forecast || obs).grid : { km: 5, slat1: 30, slat2: 60, olon: 126, olat: 38, xo: 42, yo: 135 };
+    const gridded = forecast || nowcast;
+    state.grid = gridded ? gridded.grid : { km: 5, slat1: 30, slat2: 60, olon: 126, olat: 38, xo: 42, yo: 135 };
     state.sources = {};
-    if (forecast) state.sources.forecast = { ...forecast, geometry: { nx: forecast.grid.nx, ny: forecast.grid.ny, x0: 0, y0: 0, step: 1 } };
+    for (const [key, data] of [['forecast', forecast], ['nowcast', nowcast]]) {
+      if (data) state.sources[key] = { ...data, geometry: { nx: data.grid.nx, ny: data.grid.ny, x0: 0, y0: 0, step: 1 } };
+    }
     if (obs) state.sources.obs = { ...obs, geometry: obs.grid };
     state.fields.clear();
-    state.timeline = buildTimeline(forecast, obs);
+    panelKey = null;
+    state.timeline = buildTimeline({ forecast, nowcast, obs });
     project = projector(state.grid);
     markers = (options.resorts || []).filter(resort => !resort.closed && resort.coordinates?.length).map(resort => {
       const { latitude, longitude } = resort.coordinates[0];
@@ -235,45 +290,45 @@ export function mountWeatherMap(root, options) {
     state.frame = Math.max(0, keep);
     slider.max = Math.max(0, state.timeline.length - 1);
     slider.value = state.frame;
-    const parts = [];
-    if (obs) parts.push(t('weatherMap.sourceObs', { time: formatTime(obs.time, lang) }));
-    if (forecast) parts.push(t('weatherMap.sourceForecast', { time: formatTime(forecast.run, lang) }));
-    source.textContent = parts.join('\n');
     await render();
     status.hidden = true;
   }
 
   // --- drawing ------------------------------------------------------------------------------------------------
-  function current() {
-    const frame = state.timeline[state.frame];
-    const data = state.sources[frame.source];
-    const layer = LAYERS[state.layer];
-    const obs = frame.source === 'obs';
+  // Which grids show a timeline frame for a layer: source key, frame index within it, variable name and colours.
+  function resolve(frame, layerKey = state.layer) {
+    const layer = LAYERS[layerKey];
+    const { key, index } = frameSource(frame, layer.arrows ? [layer.field, 'vec'] : [layer.field], state.sources);
+    const obs = key === 'obs';
     const name = (obs && layer.obsField) || layer.field;
-    return { frame, data, layer, name, stops: (obs && layer.obsStops) || layer.stops, depth: obs && !!layer.obsField };
+    const data = state.sources[key];
+    return { frame, key, index, data, layer, name, spec: data?.vars[name],
+      stops: (obs && layer.obsStops) || layer.stops, depth: obs && !!layer.obsField };
   }
+  const current = () => resolve(state.timeline[state.frame]);
 
   function fieldKey() {
-    const { frame, data, name } = current();
-    return `${frame.source}:${data.vars[name].file}:${frame.index}:${state.layer}:${light()}`;
+    const { key, index, spec } = current();
+    return `${key}:${spec?.file}:${index}:${state.layer}:${light()}`;
   }
 
   async function prepareField() {
-    const { frame, data, layer, name, stops } = current();
+    const { key: sourceKey, index, data, layer, name, spec, stops } = current();
     const key = fieldKey();
     if (field?.key === key) return field;
+    if (!spec) return null;
     const names = layer.arrows ? [name, 'vec'] : [name];
     const geometry = data.geometry;
     const cells = geometry.nx * geometry.ny;
-    const frames = (await Promise.all(names.map(each => loadBytes(frame.source, each))))
-      .map(bytes => bytes.subarray(frame.index * cells, (frame.index + 1) * cells));
+    const frames = (await Promise.all(names.map(each => loadBytes(sourceKey, each))))
+      .map(bytes => bytes.subarray(index * cells, (index + 1) * cells));
     // Another tab or time may have been chosen while the files loaded; panning must not bring this one back.
     if (fieldKey() !== key) return null;
     // Coarse grids are drawn at three pixels a cell so the blend between cell centres is smooth.
     const scale = geometry.step >= 1 ? (compact ? 2 : 3) : 1;
     const width = geometry.nx * scale, height = geometry.ny * scale;
     const image = new ImageData(width, height);
-    const table = lookupTable(stops, data.vars[name].segments, theme().land);
+    const table = lookupTable(stops, spec.segments, theme().land);
     const values = frames[0];
     for (let py = 0; py < height; py++) {
       const gy = geometry.ny - 0.5 - (py + 0.5) / scale;
@@ -290,7 +345,7 @@ export function mountWeatherMap(root, options) {
     }
     const offscreen = Object.assign(document.createElement('canvas'), { width, height });
     offscreen.getContext('2d').putImageData(image, 0, 0);
-    field = { key, canvas: offscreen, frames, geometry, data, name };
+    field = { key, canvas: offscreen, frames, geometry, data, name, source: sourceKey };
     return field;
   }
 
@@ -397,6 +452,49 @@ export function mountWeatherMap(root, options) {
     }
   }
 
+  // The value of the field on screen at a grid point, as text with its unit ('-' where there is no data).
+  function valueText(gx, gy, withUnit = true) {
+    const { geometry, data, frames, name } = field;
+    const [cx, cy] = toCells(geometry, gx, gy);
+    const code = sampleCode(frames[0], geometry.nx, geometry.ny, cx, cy);
+    const value = code === null ? null : decodeValue(Math.round(code), data.vars[name].segments);
+    if (value === null) return '-';
+    return `${value.toFixed(LAYERS[state.layer].digits)}${withUnit ? ` ${data.vars[name].unit}` : ''}`;
+  }
+
+  let pinBoxes = [];   // where each pin sits on screen, for taps: [x0, y0, x1, y1]
+  function drawPins(colors) {
+    pinBoxes = [];
+    const accent = light() ? '#1b6abf' : '#6ea8fe';
+    context.font = `700 ${compact ? 11 : 13}px Pretendard, system-ui, sans-serif`;
+    context.textBaseline = 'middle';
+    state.pins.forEach((pin, i) => {
+      const [x, y] = toScreen(pin.x, pin.y);
+      const open = state.openPin === i;
+      const r = compact ? 4.5 : 6, head = y - r * 2.2;
+      // A drop shape: round head over the point it marks.
+      context.beginPath();
+      context.moveTo(x, y);
+      context.arc(x, head, r, Math.PI * 0.75, Math.PI * 2.25);
+      context.closePath();
+      context.fillStyle = open ? colors.text : accent;
+      context.strokeStyle = colors.halo;
+      context.lineWidth = 2;
+      context.fill();
+      context.stroke();
+      const text = valueText(pin.x, pin.y, false);
+      const width = context.measureText(text).width;
+      const box = [x + r + 3, head - 9, x + r + 11 + width, head + 9];
+      context.fillStyle = colors.halo;
+      context.beginPath();
+      context.roundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 5);
+      context.fill();
+      context.fillStyle = colors.text;
+      context.fillText(text, box[0] + 4, head + 0.5);
+      pinBoxes.push([x - r - 4, head - r - 4, box[2], y + 4]);
+    });
+  }
+
   function draw() {
     if (!state.view || !field) return;
     const colors = theme();
@@ -408,7 +506,7 @@ export function mountWeatherMap(root, options) {
     context.save();
     // The grids have blocky cells over the sea along the coast; the land outline trims them. Forecast wind covers the
     // sea as well, so it stays whole.
-    const whole = LAYERS[state.layer].arrows && state.timeline[state.frame].source === 'forecast';
+    const whole = LAYERS[state.layer].arrows && field.source === 'forecast';
     if (state.base?.land) {
       context.beginPath();
       for (const ring of state.base.land) {
@@ -434,6 +532,7 @@ export function mountWeatherMap(root, options) {
     }
     if (LAYERS[state.layer].arrows) drawArrows(colors);
     drawMarkers(colors);
+    drawPins(colors);
     canvas.setAttribute('aria-label', `${legend.firstChild?.textContent || ''}, ${time.textContent}`);
   }
 
@@ -445,11 +544,15 @@ export function mountWeatherMap(root, options) {
       button.classList.toggle('active', active);
       button.setAttribute('aria-selected', String(active));
     }
-    const { frame } = current();
+    const { frame, key, data } = current();
     const when = formatTime(frame.time, lang);
     time.textContent = frame.source === 'obs' ? t('weatherMap.observed', { time: when }) : when;
     time.classList.toggle('is-observed', frame.source === 'obs');
+    // The source line names the product on screen, which for a nowcast hour may be the forecast (fields it lacks).
+    const sourceText = { obs: 'sourceObs', nowcast: 'sourceNowcast', forecast: 'sourceForecast' }[key];
+    source.textContent = data ? t(`weatherMap.${sourceText}`, { time: formatTime(data.run || data.time, lang) }) : '';
     drawLegend();
+    updatePanel();
     const wanted = `${state.layer}:${state.frame}`;
     try {
       await prepareField();
@@ -461,11 +564,11 @@ export function mountWeatherMap(root, options) {
   }
 
   function drawLegend() {
-    const { data, name, stops, depth } = current();
+    const { spec, stops, depth } = current();
     const colored = stops.filter(([, color]) => color);
     const gradient = colored.map(([, color], i) => `${color} ${(i / (colored.length - 1) * 100).toFixed(1)}%`).join(', ');
     const title = element('div', 'weather-map-legend-title', {
-      textContent: `${t(`weatherMap.legend.${depth ? 'snowDepth' : state.layer}`)} (${data.vars[name].unit})`,
+      textContent: `${t(`weatherMap.legend.${depth ? 'snowDepth' : state.layer}`)}${spec ? ` (${spec.unit})` : ''}`,
     });
     const bar = element('div', 'weather-map-legend-bar');
     bar.style.background = `linear-gradient(to right, ${gradient})`;
@@ -478,6 +581,146 @@ export function mountWeatherMap(root, options) {
     });
     legend.replaceChildren(title, bar, ticks);
   }
+
+  // --- pins -------------------------------------------------------------------------------------------------------
+  let panelKey = null;     // what the panel's values were built for
+  let panelFrame = null;   // the frame the panel last scrolled to
+  let lastPin = 0;
+  const clock = (time, parts) => new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-GB', { timeZone: 'Asia/Seoul', ...parts })
+    .format(new Date(time));
+
+  function savePins(pins) {
+    state.pins = pins;
+    writePins(storage, pins);
+    draw();
+  }
+
+  function setPinMode(on) {
+    state.pinMode = on;
+    pinButton.classList.toggle('active', on);
+    pinButton.setAttribute('aria-pressed', String(on));
+    pinButton.replaceChildren(element('i', `bi bi-geo-alt${on ? '-fill' : ''}`),
+      element('span', '', { textContent: t(on ? 'weatherMap.pins.placing' : 'weatherMap.pins.add') }));
+    canvas.style.cursor = on ? 'crosshair' : '';
+  }
+
+  function placePin(sx, sy) {
+    // A long press can also bring a context menu; one pin for both.
+    if (Date.now() - lastPin < 800) return;
+    lastPin = Date.now();
+    setPinMode(false);
+    savePins(addPin(state.pins, ...toGrid(sx, sy)));
+    openPanel(state.pins.length - 1);
+  }
+
+  const pinAt = (sx, sy) => pinBoxes.findLastIndex(([x0, y0, x1, y1]) => sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1);
+
+  function openPanel(index) {
+    state.openPin = index;
+    panelKey = null;
+    tip.hidden = true;
+    updatePanel();
+    draw();
+  }
+
+  function closePanel() {
+    state.openPin = null;
+    panel.hidden = true;
+    draw();
+  }
+
+  function removePin(index) {
+    state.openPin = null;
+    panel.hidden = true;
+    savePins(state.pins.filter((_, i) => i !== index));
+  }
+
+  // The open pin's values for the layer on screen, one cell per timeline frame; a cell picks its frame.
+  function updatePanel() {
+    const pin = state.pins[state.openPin];
+    if (compact || !pin || !state.timeline.length) { panel.hidden = true; return; }
+    const sources = state.sources;
+    const key = [state.openPin, pin.x, pin.y, state.layer, sources.forecast?.run, sources.forecast?.frames,
+      sources.nowcast?.run, sources.obs?.time].join(':');
+    if (key !== panelKey) {
+      panelKey = key;
+      panelFrame = null;
+      buildPanel(pin, key);
+    }
+    let active = null;
+    for (const cell of panel.querySelectorAll('.weather-map-pin-value')) {
+      const on = Number(cell.dataset.frame) === state.frame;
+      cell.classList.toggle('active', on);
+      cell.setAttribute('aria-pressed', String(on));
+      if (on) active = cell;
+    }
+    if (active && panelFrame !== state.frame) {
+      panelFrame = state.frame;
+      const row = active.parentElement;
+      row.scrollTo({ left: active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2, behavior: 'smooth' });
+    }
+  }
+
+  function buildPanel(pin, key) {
+    const layer = LAYERS[state.layer];
+    const cells = [];
+    let unit = '', day = null;
+    const row = element('div', 'weather-map-pin-values');
+    state.timeline.forEach((frame, index) => {
+      const shown = resolve(frame);
+      // 실황 snow is depth on the ground, not new snow; it does not belong in a row of hourly amounts.
+      if (!shown.spec || shown.depth) return;
+      unit ||= shown.spec.unit;
+      const date = clock(frame.time, { day: 'numeric', weekday: 'short' });
+      const cell = element('button', `weather-map-pin-value${frame.source === 'obs' ? ' is-observed' : ''}`, { type: 'button' });
+      cell.dataset.frame = index;
+      const value = element('b', '', { textContent: '...' });
+      cell.append(element('span', 'weather-map-pin-day', { textContent: date === day ? '' : date }),
+        element('span', '', { textContent: clock(frame.time, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) }), value);
+      day = date;
+      cell.addEventListener('click', () => { stop(); setFrame(index); });
+      row.append(cell);
+      cells.push([shown, value]);
+    });
+    const remove = element('button', 'weather-map-pin-remove', { type: 'button', textContent: t('weatherMap.pins.remove') });
+    const index = state.openPin;
+    remove.addEventListener('click', () => removePin(index));
+    const close = element('button', 'weather-map-pin-close', { type: 'button' });
+    close.setAttribute('aria-label', t('weatherMap.pins.close'));
+    close.append(element('i', 'bi bi-x-lg'));
+    close.addEventListener('click', closePanel);
+    const head = element('div', 'weather-map-pin-head');
+    head.append(element('strong', '', { textContent: t('weatherMap.pins.name', { n: index + 1 }) }),
+      element('span', 'weather-map-pin-what', { textContent: `${t(`weatherMap.legend.${state.layer}`)}${unit ? ` (${unit})` : ''}` }),
+      remove, close);
+    panel.replaceChildren(head, row);
+    panel.hidden = false;
+    for (const [shown, value] of cells) {
+      loadBytes(shown.key, shown.name).then(bytes => {
+        if (panelKey !== key) return;
+        const { nx, ny } = shown.data.geometry;
+        const frame = bytes.subarray(shown.index * nx * ny, (shown.index + 1) * nx * ny);
+        const code = sampleCode(frame, nx, ny, ...toCells(shown.data.geometry, pin.x, pin.y));
+        const number = code === null ? null : decodeValue(Math.round(code), shown.spec.segments);
+        value.textContent = number === null ? '-' : number.toFixed(layer.digits);
+      }).catch(() => { value.textContent = '-'; });
+    }
+  }
+
+  if (!compact) {
+    setPinMode(false);
+    pinButton.addEventListener('click', event => { event.stopPropagation(); setPinMode(!state.pinMode); });
+    canvas.addEventListener('contextmenu', event => { event.preventDefault(); placePin(...local(event)); });
+  }
+  const onStorage = event => {
+    if (event.key !== PIN_KEY) return;
+    state.pins = readPins(storage);
+    if (state.openPin !== null && state.openPin >= state.pins.length) state.openPin = null;
+    panelKey = null;
+    updatePanel();
+    draw();
+  };
+  window.addEventListener('storage', onStorage);
 
   // --- interaction ----------------------------------------------------------------------------------------------
   function setLayer(key) {
@@ -557,11 +800,30 @@ export function mountWeatherMap(root, options) {
     if (compact) return;
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, local(event));
+    clearTimeout(gesture?.hold);
     gesture = { view: { ...state.view }, points: new Map(pointers), moved: gesture?.moved && pointers.size > 1 };
+    // Holding a finger still drops a pin.
+    if (event.pointerType !== 'mouse' && pointers.size === 1) {
+      const held = gesture, at = local(event);
+      held.hold = setTimeout(() => {
+        if (gesture !== held || held.moved || pointers.size !== 1) return;
+        held.pinned = true;
+        placePin(...at);
+      }, 550);
+    }
   });
+  // A tap places a pin in pin mode, opens the pin under it, or shows the value there.
+  function tap(sx, sy) {
+    if (state.pinMode) { placePin(sx, sy); return; }
+    const pin = pinAt(sx, sy);
+    if (pin < 0) readout(sx, sy);
+    else if (pin === state.openPin) closePanel();
+    else openPanel(pin);
+  }
   const endPointer = event => {
     if (compact || !pointers.has(event.pointerId)) return;
-    if (gesture && !gesture.moved && pointers.size === 1 && event.type === 'pointerup') readout(...local(event));
+    clearTimeout(gesture?.hold);
+    if (gesture && !gesture.moved && !gesture.pinned && pointers.size === 1 && event.type === 'pointerup') tap(...local(event));
     pointers.delete(event.pointerId);
     gesture = pointers.size ? { view: { ...state.view }, points: new Map(pointers), moved: true } : null;
   };
@@ -579,6 +841,7 @@ export function mountWeatherMap(root, options) {
       : 1;
     if (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) > 4 || factor !== 1) gesture.moved = true;
     if (!gesture.moved) return;
+    clearTimeout(gesture.hold);
     const view = gesture.view;
     const scale = clampScale(view.scale * factor);
     // The grid point under the gesture's first centre stays under its current centre.
@@ -629,6 +892,7 @@ export function mountWeatherMap(root, options) {
       clearInterval(timer);
       resizeObserver.disconnect();
       themeObserver.disconnect();
+      window.removeEventListener('storage', onStorage);
       root.replaceChildren();
     },
   };
