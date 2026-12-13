@@ -1,18 +1,8 @@
 {
-  "_doc": "Runs and lifts closed for good, by resort and OSM way id, with the source of each (\"retired\"), and ways of a closed resort that are still in use (\"active\"). Every way of a closed resort is retired without being listed here. An OSM disused tag alone retires nothing: a run or lift without a known closure counts as in use, even if unused for years (owner's rule, 2026-12-09). So Muju's 스피츠 상단, R. 가드너, 모데라토, 플라밍고, 쇼트컷 and 챌린지, gone only by namu.wiki's account and tagged disused in OSM, count as in use (owner, 2026-12-13). Checked 2026-12-09.",
+  "_doc": "Runs and lifts closed for good, by resort and OSM way id, with the source of each (\"retired\"), and ways of a closed resort that are still in use (\"active\"). Every way of a closed resort is retired without being listed here. An OSM disused tag alone retires nothing: a run or lift without a known closure counts as in use, even if unused for years (owner's rule, 2026-12-09). So runs gone only by namu.wiki's account count as in use (owner, 2026-12-13): Muju's 스피츠 상단, R. 가드너, 모데라토, 플라밍고, 쇼트컷 and 챌린지; High1's 아테나1, which the resort's slope status page leaves out but no notice closes; and Wellihilli's 에코 E+, still on the resort's slope list (https://wapi.wellihillipark.com/sub3/eng/ski_snowboard/ski_snowboard_02.asp). Checked 2026-12-13.",
   "alpine": {
     "active": {
       "900000320": "Runs as the Gariwangsan tourist gondola (가리왕산 케이블카) since 2023-01, kept on 2025-03-24 and reopened 2026-08-01 after slope restoration: https://www.khan.co.kr/article/202503241726001, https://www.khan.co.kr/article/202607282112025"
-    }
-  },
-  "high1": {
-    "retired": {
-      "535760425": "아테나1 became the Snow World rafting sled run from the 2019/20 season and is off the official slope list: https://namu.wiki/w/하이원%20리조트/스키장 (아테나 I)"
-    }
-  },
-  "wellihilli": {
-    "retired": {
-      "1036266356": "에코 E+ opened for one or two seasons and has been replanted with trees; off the official slope list: https://namu.wiki/w/웰리힐리파크"
     }
   }
 }
