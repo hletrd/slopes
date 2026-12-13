@@ -3085,6 +3085,12 @@ body.light-mode .location-name.clickable:hover {
   border-color: #c2ab95;
 }
 
+/* Runs that never opened: the retired grey-brown, dashed like slope-map.mjs draws them. */
+.slope-map-legend i.is-unopened {
+  border-color: #c2ab95;
+  background: repeating-linear-gradient(90deg, #a08a76 0 4px, transparent 4px 6px);
+}
+
 .slope-map-credit {
   margin-left: auto;
   color: #e5e7eb;
@@ -3183,7 +3189,8 @@ body.light-mode .location-name.clickable:hover {
 .slope-map-info-state.is-open { color: #4ade80; }
 .slope-map-info-state.is-grooming { color: #fbbf24; }
 .slope-map-info-state.is-closed { color: #9ca3af; }
-.slope-map-info-state.is-retired { color: #cbb7a2; }
+.slope-map-info-state.is-retired,
+.slope-map-info-state.is-unopened { color: #cbb7a2; }
 
 .slope-map-info-close {
   border: none;
