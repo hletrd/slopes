@@ -1182,7 +1182,10 @@ export function App({
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data: unknown = await res.json();
           if (!Array.isArray(data)) throw new Error("not a catalog");
-          return data as Resort[];
+          // open_link resorts show each camera as a button to its official page; links.json keeps the streams.
+          return (data as Resort[]).map((resort) => resort.open_link
+            ? { ...resort, links: (resort.links ?? []).map((wc) => wc.link ? { ...wc, video: wc.link, video_type: "link" as const } : wc) }
+            : resort);
         };
         setResorts(await load("/links.json").catch(() => load(`${import.meta.env.BASE_URL}links.json`)));
       } catch {

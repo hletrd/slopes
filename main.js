@@ -1749,6 +1749,14 @@ document.addEventListener('DOMContentLoaded', async function () {
     observer.observe(card);
   }
 
+  // A resort marked open_link shows each camera as a button to its official page; the stream URL stays in
+  // links.json for the relay and the audit, so removing the flag brings the players back.
+  function openLinkResort(resort) {
+    if (!resort || !resort.open_link) return resort;
+    const cameras = (resort.links || []).map(webcam => webcam.link ? { ...webcam, video: webcam.link, video_type: 'link' } : webcam);
+    return { ...resort, links: cameras };
+  }
+
   function initializeResorts(resorts) {
     data = resorts;
     populateQuadSelects();
@@ -3081,7 +3089,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       })
       .then(responseData => {
         if (Array.isArray(responseData) && responseData.length > 0) {
-          initializeResorts(responseData);
+          initializeResorts(responseData.map(openLinkResort));
 
           return initialWeatherDataPromise.then(existingWeatherData => {
             if (existingWeatherData) {

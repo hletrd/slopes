@@ -27,6 +27,7 @@ export interface Resort {
   fetch?: boolean;
   fetch_weather?: boolean;
   hide_preview?: boolean;
+  open_link?: boolean;
 }
 
 export interface WeatherDataPoint {
