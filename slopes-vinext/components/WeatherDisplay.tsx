@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { latestWeather, isWeatherStale, weatherTimeParts } from "../../weather-data.mjs";
+import { latestWeather, isWeatherStale, weatherTimeParts, wetBulbTemperature, canMakeSnow } from "../../weather-data.mjs";
 import { useI18n } from "@/lib/i18n";
 import type { WeatherLocation, WeatherDataPoint } from "@/lib/types";
 
@@ -11,18 +11,41 @@ interface WeatherMetricProps {
   value: number;
   unit: string;
   decimals?: number;
+  title?: string;
 }
 
-function WeatherMetric({ className, icon, value, unit, decimals = 1 }: WeatherMetricProps) {
+function WeatherMetric({ className, icon, value, unit, decimals = 1, title }: WeatherMetricProps) {
   return (
-    <span className={className}>
+    <span className={className} title={title}>
       <i className={icon} />
       {Number(value).toFixed(decimals)}{unit}
     </span>
   );
 }
 
+// Snowmaking depends on the wet-bulb temperature, which humidity alone does not tell. A small check marks conditions
+// cold and dry enough; the tooltip and screen readers say what it means.
+function WetBulbMetric({ data }: { data: WeatherDataPoint }) {
+  const { t } = useI18n();
+  const wetBulb = wetBulbTemperature(data.temperature, data.humidity);
+  if (wetBulb === null) return null;
+  const ok = canMakeSnow(wetBulb);
+  return (
+    <span className="wet-bulb" title={ok ? `${t('weather.wetBulb')} (${t('weather.snowmakingOk')})` : t('weather.wetBulb')}>
+      <i className="bi bi-thermometer-snow" />
+      {t('weather.wetBulbShort')} {wetBulb.toFixed(1)}°C
+      {ok && <><i className="bi bi-check-lg snowmaking-ok" aria-hidden="true" /><span className="visually-hidden">{t('weather.snowmakingOk')}</span></>}
+    </span>
+  );
+}
+
+function SnowmakingHint() {
+  const { t } = useI18n();
+  return <p className="weather-hint">{t('weather.snowmakingHint')}</p>;
+}
+
 function WeatherDataRow({ data }: { data: WeatherDataPoint }) {
+  const { t } = useI18n();
   const metrics = [
     ['temperature', 'temperature', 'bi bi-thermometer-half', '°C', 1],
     ['humidity', 'humidity', 'bi bi-moisture', '%', 0],
@@ -35,7 +58,9 @@ function WeatherDataRow({ data }: { data: WeatherDataPoint }) {
       {metrics.filter(([field]) => data[field] !== null).map(([field, className, icon, unit, decimals], index) => (
         <React.Fragment key={field}>
           {index > 0 && " "}
-          <WeatherMetric className={className} icon={icon} value={data[field]!} unit={unit} decimals={decimals} />
+          <WeatherMetric className={className} icon={icon} value={data[field]!} unit={unit} decimals={decimals}
+            title={field === 'humidity' ? t('weather.humidity') : undefined} />
+          {field === 'humidity' && wetBulbTemperature(data.temperature, data.humidity) !== null && <> <WetBulbMetric data={data} /></>}
         </React.Fragment>
       ))}
     </div>
@@ -90,6 +115,10 @@ export function WeatherDisplay({ weatherData, resortName, showSource = true }: W
           </div>
         );
       })}
+      {resortWeather.some(location => {
+        const point = latestWeather(location);
+        return point && wetBulbTemperature(point.temperature, point.humidity) !== null;
+      }) && <SnowmakingHint />}
     </div>
   );
 }
@@ -150,6 +179,7 @@ export function AllResortsWeather({ weatherData, resortNames, onSelectResort }: 
               {t("weather.kmaData") || "KMA data"}
             </span>
           </h3>
+          <SnowmakingHint />
           <div className="weather-container">
             {kmaEntries.map((entry) => (
               <a

@@ -84,6 +84,8 @@ export const ForecastView = React.memo(function ForecastView() {
 
         const labels = forecast.data.map(d => new Date(d.time).toLocaleString(undefined, { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
         const temps = forecast.data.map(d => d.temperature);
+        const wetBulbs = forecast.data.map(d => d.wet_bulb);
+        const humidities = forecast.data.map(d => d.humidity);
         const winds = forecast.data.map(d => d.wind_speed);
         const snows = forecast.data.map(d => d.snowfall_3hr);
 
@@ -103,6 +105,19 @@ export const ForecastView = React.memo(function ForecastView() {
                 backgroundColor: "rgba(255, 99, 132, 0.1)",
                 yAxisID: "y",
                 tension: 0.3,
+              },
+              {
+                label: t("forecast.wetBulbLabel"),
+                data: wetBulbs,
+                borderColor: "#ff9f40",
+                backgroundColor: "rgba(255, 159, 64, 0.1)",
+                borderWidth: 1.5,
+                borderDash: [4, 3],
+                pointRadius: 0,
+                yAxisID: "y",
+                tension: 0.3,
+                spanGaps: true,
+                hidden: wetBulbs.every(value => value === null),
               },
               {
                 label: t("weather.windSpeed") || "Wind (m/s)",
@@ -147,6 +162,14 @@ export const ForecastView = React.memo(function ForecastView() {
             },
             plugins: {
               legend: { labels: { color: textColor } },
+              tooltip: {
+                callbacks: {
+                  afterBody: (items: Array<{ dataIndex: number }>) => {
+                    const humidity = humidities[items[0]?.dataIndex];
+                    return humidity === null || humidity === undefined ? "" : `${t("weather.humidity")}: ${humidity.toFixed(0)}%`;
+                  },
+                },
+              },
             },
           },
         });
