@@ -112,6 +112,7 @@ TM,-999,-999,-999,-999,-999,-999
         self.assertEqual(result['data'][0]['temperature'], -5.4)
         self.assertEqual(result['data'][0]['snow_cover'], 25.0)
         self.assertEqual(result['data'][0]['snowfall_3hr'], 0.8)
+        self.assertEqual(result['data'][0]['humidity'], 82)
 
     def test_recent_forecasts_are_reused_without_api_requests(self):
         now = datetime.now(pytz.timezone('Asia/Seoul'))
@@ -148,6 +149,20 @@ TM,-999,-999,-999,-999,-999,-999
         ok = Mock(status_code=200)
         ok.json.return_value = {'list': [{'dt': future, 'main': {'temp': 5}}]}
         return data, ok
+
+    # The pages derive the wet-bulb temperature, which decides snowmaking, from temperature and humidity.
+    def test_humidity_reaches_observations_and_forecasts(self):
+        response = Mock(status_code=200, text='#START7777\n202611210410,-3.5,48.4,1,0,-999,-999\n#7777END')
+        with patch.object(weather.requests, 'get', return_value=response) as get:
+            result = weather.fetch_weather_data_for_location(37, 127, 'Base', 'Resort', 'test-key')
+        self.assertIn('hm', get.call_args.kwargs['params']['obs'].split(','))
+        self.assertEqual(result['data'][0]['humidity'], 48.4)
+
+        data, ok = self.forecast_fixture(4)
+        future = data['weathers'][0]['forecasts'][0]['timestamp']
+        ok.json.return_value = {'list': [{'dt': future, 'main': {'temp': -1, 'humidity': 63}}]}
+        saved, _ = self.forecast_run(data, [ok, ok], ['A', 'B'])
+        self.assertEqual({w['forecasts'][0]['humidity'] for w in saved['weathers']}, {63})
 
     def test_a_rate_limited_refresh_keeps_the_other_forecasts(self):
         data, ok = self.forecast_fixture(4)

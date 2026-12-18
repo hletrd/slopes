@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { latestWeather, weatherValue, weatherTimeParts, isWeatherStale, forecastLocations } from '../../weather-data.mjs';
+import { latestWeather, weatherValue, weatherTimeParts, isWeatherStale, forecastLocations, wetBulbTemperature, canMakeSnow } from '../../weather-data.mjs';
 
 const now = Date.parse('2026-11-21T04:40:00+09:00');
 test('legacy header and missing latest rows cannot replace real observations', () => {
@@ -52,4 +52,45 @@ test('forecast Unix seconds become future dates and zero temperatures remain val
 test('expired forecasts never render as current forecasts', () => {
   assert.deepEqual(forecastLocations({ weathers: [{ forecasts: [{ timestamp: 1746111600, temp: 12 }] }] }, now), []);
   assert.deepEqual(forecastLocations({}, now), []);
+});
+
+test('wet-bulb temperature matches psychrometric tables and stays at the air temperature when saturated', () => {
+  // Psychrometric chart values at sea level: 20°C and 50% gives 13.8°C; 0°C and 50% gives -2.8 to -2.9°C.
+  assert.ok(Math.abs(wetBulbTemperature(20, 50) - 13.8) <= 0.1);
+  assert.ok(Math.abs(wetBulbTemperature(0, 50) + 2.85) <= 0.1);
+  assert.equal(wetBulbTemperature(0, 100), 0);
+  assert.equal(wetBulbTemperature(-5, 100), -5);
+  assert.equal(wetBulbTemperature(-2, 80), -3);
+  // Dry air allows snowmaking above freezing; humid air needs it colder.
+  assert.ok(wetBulbTemperature(2, 30) <= -2);
+  assert.ok(wetBulbTemperature(0, 70) > -2);
+  // Thinner air at altitude evaporates more, so the wet bulb is lower.
+  assert.ok(wetBulbTemperature(0, 50, 900) < wetBulbTemperature(0, 50));
+  assert.equal(wetBulbTemperature('-3.5', '45'), wetBulbTemperature(-3.5, 45));
+});
+test('wet-bulb temperature is missing when temperature or humidity is', () => {
+  for (const [t, rh] of [[null, 50], [0, null], [-999, 50], [0, -99], [0, 101], [undefined, undefined]]) {
+    assert.equal(wetBulbTemperature(t, rh), null);
+  }
+});
+test('snowmaking needs a wet bulb of -2°C or lower', () => {
+  assert.equal(canMakeSnow(-2), true);
+  assert.equal(canMakeSnow(-6.4), true);
+  assert.equal(canMakeSnow(-1.9), false);
+  assert.equal(canMakeSnow(null), false);
+  assert.equal(canMakeSnow(undefined), false);
+});
+test('forecasts carry humidity and the wet-bulb temperature derived from it', () => {
+  const grid = { weathers: [{ resort: 'Resort', name: 'Base', forecasts: [
+    { timestamp: (now + 3600000) / 1000, temp: 0, humidity: 50 },
+    { timestamp: (now + 7200000) / 1000, temp: -5 },
+    { timestamp: (now + 10800000) / 1000, temp: 1, humidity: 140 },
+  ] }] };
+  const [first, second, third] = forecastLocations(grid, now)[0].data;
+  assert.equal(first.humidity, 50);
+  assert.equal(first.wet_bulb, wetBulbTemperature(0, 50));
+  assert.equal(second.humidity, null);
+  assert.equal(second.wet_bulb, null);
+  assert.equal(third.humidity, null);
+  assert.equal(third.wet_bulb, null);
 });

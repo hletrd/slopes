@@ -49,6 +49,8 @@ export interface WeatherLocation {
 export interface ForecastDataPoint {
   time: string;
   temperature: number;
+  humidity: number | null;
+  wet_bulb: number | null;
   wind_speed: number | null;
   snowfall_3hr: number | null;
 }
