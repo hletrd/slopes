@@ -441,6 +441,206 @@ body.light-mode .toggle-menu {
   right: 8px;
 }
 
+/* Timelapse of the frames the relay stores every ten minutes (timelapse-viewer.mjs). */
+.timelapse-button {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 50;
+  background-color: rgba(0, 0, 0, 0.6);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 0.3s;
+  font-weight: 550;
+}
+
+.timelapse-button:hover {
+  background-color: rgba(0, 0, 0, 0.8);
+  font-weight: 600;
+}
+
+.timelapse-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background-color: rgba(0, 0, 0, 0.92);
+  color: #e0e0e0;
+}
+
+.timelapse-dialog {
+  width: min(1000px, 100%, calc((100vh - 200px) * 16 / 9));
+  min-width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timelapse-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.timelapse-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timelapse-range,
+.timelapse-speed {
+  background-color: #2a2a2a;
+  color: #e0e0e0;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.timelapse-close,
+.timelapse-play {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background-color: #2a2a2a;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.timelapse-play {
+  background-color: #0069d9;
+  font-size: 20px;
+}
+
+.timelapse-play:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.timelapse-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background-color: #000;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.timelapse-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.timelapse-image:not([src]) {
+  visibility: hidden;
+}
+
+.timelapse-stamp {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.timelapse-stamp:empty {
+  display: none;
+}
+
+.timelapse-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  color: #ccc;
+  font-size: 14px;
+}
+
+.timelapse-status[hidden] {
+  display: none;
+}
+
+.timelapse-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.timelapse-scrubber {
+  --loaded: 0%;
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  margin: 0;
+  border-radius: 3px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0.5) var(--loaded), rgba(255, 255, 255, 0.15) var(--loaded));
+  cursor: pointer;
+}
+
+.timelapse-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #fff;
+  border: 2px solid #0069d9;
+}
+
+.timelapse-scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #fff;
+  border: 2px solid #0069d9;
+}
+
+.timelapse-time {
+  flex: none;
+  min-width: 82px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timelapse-hint {
+  margin: 0;
+  color: #999;
+  font-size: 12px;
+}
+
 .vivaldi-container {
   width: 100%;
   padding-bottom: 0;
@@ -1931,7 +2131,8 @@ body.light-mode a {
 
 body.light-mode .capture-button,
 body.light-mode .pip-button,
-body.light-mode .bookmark-button {
+body.light-mode .bookmark-button,
+body.light-mode .timelapse-button {
   background-color: rgba(255, 255, 255, 0.85);
   color: #0f172a;
   border: 1px solid #d9e1ec;
@@ -1939,7 +2140,8 @@ body.light-mode .bookmark-button {
 
 body.light-mode .capture-button:hover,
 body.light-mode .pip-button:hover,
-body.light-mode .bookmark-button:hover {
+body.light-mode .bookmark-button:hover,
+body.light-mode .timelapse-button:hover {
   background-color: rgba(230, 236, 245, 0.95);
 }
 
@@ -2171,7 +2373,8 @@ body.light-mode .location-name.clickable:hover {
   /* Icon-only overlay buttons cover less of a phone-width video; the label text stays for screen readers. */
   .capture-button,
   .pip-button,
-  .bookmark-button {
+  .bookmark-button,
+  .timelapse-button {
     font-size: 0;
     gap: 0;
     padding: 6px 7px;
@@ -2179,8 +2382,23 @@ body.light-mode .location-name.clickable:hover {
 
   .capture-button i,
   .pip-button i,
-  .bookmark-button i {
+  .bookmark-button i,
+  .timelapse-button i {
     font-size: 14px;
+  }
+
+  .timelapse-controls {
+    flex-wrap: wrap;
+  }
+
+  .timelapse-scrubber {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .timelapse-time {
+    flex: 1;
+    text-align: left;
   }
 
   .inline-title {

@@ -51,6 +51,20 @@
     "offlineSection": "Offline / Discontinued Webcams",
     "offlineBadge": "Offline"
   },
+  "timelapse": {
+    "button": "Timelapse",
+    "title": "Timelapse",
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Playback speed",
+    "last24h": "Last 24 hours",
+    "day": "{month}/{day}",
+    "loading": "Loading",
+    "empty": "No frames were saved in this period.",
+    "error": "Could not load the timelapse.",
+    "hint": "One frame every 10 minutes, in Korean time. Nothing is saved from {start} to {end}.",
+    "hintAllDay": "One frame every 10 minutes, in Korean time."
+  },
   "bookmarks": {
     "resorts": "Bookmarked resorts",
     "title": "Bookmarked Videos",
