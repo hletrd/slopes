@@ -14,6 +14,9 @@
     "northKorea": "North Korea",
     "closedResorts": "Grand Reopening"
   },
+  "notice": {
+    "high1": "<strong>High1 webcams down</strong> High1's server is blocking this site's relay, so High1 webcams do not play here. They still play on <a href=\"https://www.high1.com/webcam/pop_webcam.do?ch=1\" target=\"_blank\" rel=\"noopener\">High1's own webcam page</a>."
+  },
   "home": {
     "title": "Live Ski Resort Webcams",
     "issueReport": "Report issues, inquiries, and feature suggestions"
