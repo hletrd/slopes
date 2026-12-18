@@ -1077,6 +1077,39 @@ body.light-mode .humidity {
   color: #5c73b3;
 }
 
+.wet-bulb {
+  color: #a5b4fc;
+  font-weight: 600;
+}
+
+body.light-mode .wet-bulb {
+  color: #4f5bb8;
+}
+
+.weather-info i.snowmaking-ok {
+  margin: 0 0 0 2px;
+  font-size: 0.9em;
+  opacity: 0.75;
+}
+
+/* One line under the weather cards; inside the flex container it takes a row of its own. */
+.weather-hint {
+  flex-basis: 100%;
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 300;
+  color: #b7c5e4;
+}
+
+.weather-container > .weather-hint {
+  margin: 0;
+  padding: 0 6px 0 12px;
+}
+
+body.light-mode .weather-hint {
+  color: #4b5563;
+}
+
 body.light-mode .snowfall {
   color: #4a84a7;
 }

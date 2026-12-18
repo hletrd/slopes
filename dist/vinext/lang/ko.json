@@ -72,6 +72,11 @@
     "snowfall": "강설량 (cm/3h)",
     "dateTime": "날짜/시간",
     "stale": "오래된 데이터",
+    "humidity": "습도",
+    "wetBulb": "습구온도",
+    "wetBulbShort": "습구",
+    "snowmakingOk": "인공제설 가능",
+    "snowmakingHint": "인공제설은 보통 습구온도 -2°C 이하에서 가능합니다. 습도가 낮을수록 기온이 조금 높아도 가능합니다.",
     "passX6Title": "X6+ 시즌패스 이용 가능"
   },
   "forecast": {
@@ -86,6 +91,7 @@
     "tempLabel": "기온 (°C)",
     "windLabel": "풍속 (m/s)",
     "snowLabel": "강설량 (mm/3h)",
+    "wetBulbLabel": "습구온도 (°C)",
     "dateTime": "날짜/시간"
   },
   "installation": {

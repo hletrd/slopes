@@ -72,6 +72,11 @@
     "snowfall": "Snowfall (cm/3h)",
     "dateTime": "Date/Time",
     "stale": "Outdated data",
+    "humidity": "Humidity",
+    "wetBulb": "Wet-bulb temperature",
+    "wetBulbShort": "Wet bulb",
+    "snowmakingOk": "snowmaking possible",
+    "snowmakingHint": "Snowmaking usually needs a wet-bulb temperature of -2°C or lower. The drier the air, the warmer it can be.",
     "passX6Title": "X6+ Season Pass accepted"
   },
   "forecast": {
@@ -86,6 +91,7 @@
     "tempLabel": "Temperature (°C)",
     "windLabel": "Wind Speed (m/s)",
     "snowLabel": "Snow (mm/3h)",
+    "wetBulbLabel": "Wet bulb (°C)",
     "dateTime": "Date/Time"
   },
   "installation": {
