@@ -367,7 +367,7 @@
     "oakvalley": {
       "name": "Oak Valley",
       "webcams": {
-        "0": "Snow Park Rooftop",
+        "0": "Ski Plaza",
         "1": "I Slope",
         "2": "G Slope",
         "3": "F Slope",
@@ -377,11 +377,11 @@
     "wellihilli": {
       "name": "Welli Hilli Park",
       "webcams": {
-        "0": "Alpha",
-        "1": "Base",
-        "2": "Slope Plaza / Overview",
+        "0": "A2, B1",
+        "1": "Base Plaza",
+        "2": "B2, D1",
         "3": "Summit Plaza",
-        "4": "Go-kart / MTB Park",
+        "4": "D+, S2",
         "5": "Water Planet"
       }
     },
@@ -425,19 +425,19 @@
     "high1": {
       "name": "High1 Resort",
       "webcams": {
-        "0": "High1 Top (Zeus 1 Entrance)",
-        "1": "High1 Top (Hera 2 Entrance)",
-        "2": "High1 Top (Apollo 1 Entrance)",
-        "3": "Mountain Hub (Snow World Entrance)",
-        "4": "Mountain Hub (Apollo 3 Entrance)",
-        "5": "Mountain Hub (Athena 2 Entrance)",
-        "6": "Mountain Base (Athena Lift)",
-        "7": "Athena 2 Lower",
-        "8": "Valley Top (Victoria 1 Entrance)",
-        "9": "Zeus 2 Junction",
-        "10": "Valley Hub (Hera Lift Entrance)",
-        "11": "Valley Hub (Apollo 3 Junction)",
-        "12": "Valley Hub (Zeus 3)",
+        "0": "Zeus 2 Slope Entrance",
+        "1": "Hera 2 Slope Entrance",
+        "2": "High1 Top",
+        "3": "Athena 1 Slope",
+        "4": "Mountain Hub Base",
+        "5": "Athena 2 Slope",
+        "6": "Mountain Base",
+        "7": "Athena 2 Slope Lower",
+        "8": "Victoria Upper",
+        "9": "Zeus 2",
+        "10": "Valley Hub Base",
+        "11": "Victoria 1 Slope",
+        "12": "Zeus 3 Slope",
         "13": "Zeus 3 Mid",
         "14": "Apollo 4 Mid",
         "15": "Apollo Base",
@@ -517,7 +517,8 @@
         "3": "Kiroro Base",
         "4": "Kiroro 24-hour Snowfall",
         "5": "Kiroro Asari Peak",
-        "6": "Kiroro Nagamine No. 2"
+        "6": "Kiroro Nagamine No. 2",
+        "7": "Kiroro Mountain Center"
       }
     },
     "chubu": {
@@ -547,7 +548,12 @@
         "21": "Hakuba Sanosaka",
         "22": "Shiga Kogen Ichinose Tannenomori Okojo",
         "23": "Shiga Kogen Ichinose Family",
-        "24": "Shiga Kogen Ichinose Family Front"
+        "24": "Shiga Kogen Ichinose Family Front",
+        "25": "Shiga Kogen Higashitateyama, Nishitateyama View",
+        "26": "Shiga Kogen Yokoteyama Summit",
+        "27": "Shiga Kogen Higashitateyama Summit",
+        "28": "Shiga Kogen Yakebitaiyama",
+        "29": "Hakuba Iwatake 360° Panorama"
       }
     },
     "kanto": {
@@ -570,9 +576,10 @@
         "14": "Oze Iwakura Nishiyama / Horn Restaurant",
         "15": "Kusatsu Onsen Tenguyama Summit",
         "16": "Kusatsu Onsen Route 292 Entrance",
-        "17": "Kusatsu Onsen Route 292 (official page)",
+        "17": "Kusatsu Onsen Route 292 Maeguchi",
         "18": "Marunuma Kogen Base",
-        "19": "Marunuma Kogen Plateau Restaurant"
+        "19": "Marunuma Kogen Plateau Restaurant",
+        "20": "Marunuma Kogen Entrance, Route 120"
       }
     },
     "tohoku": {
@@ -593,7 +600,8 @@
     "kansai": {
       "name": "Kansai",
       "webcams": {
-        "0": "Hachi Kogen 900m"
+        "0": "Hachi Kogen 900m",
+        "1": "Hachi Kogen Ski Area"
       }
     }
   },
