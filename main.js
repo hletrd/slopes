@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     { relayVideoUrl, relayImageUrl },
     { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark },
     { saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame },
-    { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations },
+    { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations, wetBulbTemperature, canMakeSnow },
     { SLOPE_SESSIONS, currentOperatingPhase, formatStatusTime, isStatusVisible, itemDisplayName, levelClass, scheduleSlots, sortStatusItems },
   ] = await Promise.all([
     import('./stream-routing.mjs'), import('./resort-bookmarks.mjs'), import('./save-image.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs')
@@ -859,13 +859,53 @@ document.addEventListener('DOMContentLoaded', async function () {
       ['rainfall', 'rainfall', 'bi bi-droplet-fill', 'mm', 1],
       ['snowfall_3hr', 'snowfall', 'bi bi-snow', 'cm', 1]
     ];
+    const append = (span) => {
+      if (weatherDataDiv.childNodes.length) weatherDataDiv.appendChild(document.createTextNode(' '));
+      weatherDataDiv.appendChild(span);
+    };
     for (const [field, className, icon, unit, decimals] of metrics) {
       if (data[field] === null) continue;
-      if (weatherDataDiv.childNodes.length) weatherDataDiv.appendChild(document.createTextNode(' '));
-      weatherDataDiv.appendChild(new WeatherMetric(className, icon, data[field], unit, decimals));
+      const span = new WeatherMetric(className, icon, data[field], unit, decimals);
+      if (field === 'humidity') span.title = t('weather.humidity');
+      append(span);
+      if (field === 'humidity') {
+        const wetBulb = createWetBulbSpan(data);
+        if (wetBulb) append(wetBulb);
+      }
     }
 
     return weatherDataDiv;
+  }
+
+  // Snowmaking depends on the wet-bulb temperature, which humidity alone does not tell.
+  function createWetBulbSpan(data) {
+    const wetBulb = wetBulbTemperature(data.temperature, data.humidity);
+    if (wetBulb === null) return null;
+    const span = document.createElement('span');
+    span.className = 'wet-bulb';
+    span.title = t('weather.wetBulb');
+    const icon = document.createElement('i');
+    icon.className = 'bi bi-thermometer-snow';
+    span.append(icon, `${t('weather.wetBulbShort')} ${wetBulb.toFixed(1)}°C`);
+    // A small check marks conditions cold and dry enough; the tooltip and screen readers say what it means.
+    if (canMakeSnow(wetBulb)) {
+      const mark = document.createElement('i');
+      mark.className = 'bi bi-check-lg snowmaking-ok';
+      mark.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.className = 'visually-hidden';
+      label.textContent = t('weather.snowmakingOk');
+      span.title = `${t('weather.wetBulb')} (${t('weather.snowmakingOk')})`;
+      span.append(mark, label);
+    }
+    return span;
+  }
+
+  function createSnowmakingHint() {
+    const hint = document.createElement('p');
+    hint.className = 'weather-hint';
+    hint.textContent = t('weather.snowmakingHint');
+    return hint;
   }
 
   // Main-page weather cards open the resort page when available, falling back to its official homepage.
@@ -902,6 +942,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     const allResortsWeatherContainer = document.createElement('div');
     allResortsWeatherContainer.className = 'all-resorts-weather';
     allResortsWeatherContainer.innerHTML = `<h3>${t('weather.allResortsTitle')} <span style="font-size: 0.6em; font-weight: normal; color: #999; margin-left: 6px;">${t('weather.kmaData')}</span></h3>`;
+
+    allResortsWeatherContainer.appendChild(createSnowmakingHint());
 
     const weatherGrid = document.createElement('div');
     weatherGrid.className = 'weather-container';
@@ -1097,6 +1139,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         weatherInfoWrapper.appendChild(weatherInfo);
         weatherContainer.appendChild(weatherInfoWrapper);
       });
+      if (weatherContainer.querySelector('.wet-bulb')) weatherContainer.appendChild(createSnowmakingHint());
 
       const videosGrid = section.querySelector('.videos-grid');
       const videoContainer = section.querySelector('.video-container');
@@ -3198,6 +3241,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     const chartColors = {
       temperature: 'rgb(255, 99, 132)',
+      wetBulb: 'rgb(255, 159, 64)',
       wind: 'rgb(54, 162, 235)',
       snowfall: 'rgb(153, 102, 255)'
     };
@@ -3217,7 +3261,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     const forecastData = forecastLocations(gridData).map(entry => ({
       ...entry, forecasts: entry.data.map(point => ({ timestamp: point.time,
-        temp: point.temperature, wind_speed: point.wind_speed, snow_3h: point.snowfall_3hr }))
+        temp: point.temperature, humidity: point.humidity, wet_bulb: point.wet_bulb, wind_speed: point.wind_speed, snow_3h: point.snowfall_3hr }))
     }));
 
     console.log("Weather data structure:", {
@@ -3300,6 +3344,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       chartGrid.appendChild(chartContainer);
 
       const temperatureData = [];
+      const wetBulbData = [];
+      const humidityData = [];
       const windData = [];
       const snowfallData = [];
       const actualTimeLabels = [];
@@ -3316,6 +3362,8 @@ document.addEventListener('DOMContentLoaded', async function () {
           if (forecastTime > now && forecastTime < new Date(now.getTime() + 120 * 60 * 60 * 1000)) {
             actualTimeLabels.push(forecastTime);
             temperatureData.push(forecast.temp);
+            wetBulbData.push(forecast.wet_bulb);
+            humidityData.push(forecast.humidity);
             windData.push(forecast.wind_speed);
             snowfallData.push(forecast.snow_3h || 0);
           }
@@ -3344,6 +3392,21 @@ document.addEventListener('DOMContentLoaded', async function () {
               pointHoverRadius: 5,
               fill: false,
               spanGaps: true
+            },
+            {
+              label: t('forecast.wetBulbLabel'),
+              data: wetBulbData,
+              borderColor: chartColors.wetBulb,
+              backgroundColor: chartColors.wetBulb + '33',
+              borderWidth: 1.5,
+              borderDash: [4, 3],
+              yAxisID: 'y',
+              tension: 0.3,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              fill: false,
+              spanGaps: true,
+              hidden: wetBulbData.every(value => value === null)
             },
             {
               label: t('forecast.windLabel'),
@@ -3388,6 +3451,10 @@ document.addEventListener('DOMContentLoaded', async function () {
                   const locale = i18n.getLanguage() === 'ko' ? 'ko-KR' : 'en-US';
                   return date.toLocaleDateString(locale) + ' ' +
                     date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+                },
+                afterBody: function (context) {
+                  const humidity = humidityData[context[0]?.dataIndex];
+                  return humidity === null || humidity === undefined ? '' : `${t('weather.humidity')}: ${humidity.toFixed(0)}%`;
                 }
               },
               backgroundColor: 'rgba(0, 0, 0, 0.8)',
