@@ -39,6 +39,47 @@ h2 {
   overflow-x: hidden;
 }
 
+/* Temporary site-wide notice above every view */
+.site-notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #8a6d1f;
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: #2e2712;
+  color: #f1e3b5;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* Clear the info button that floats over the top right corner on wide screens */
+@media (min-width: 992px) {
+  .site-notice {
+    padding-right: 56px;
+  }
+}
+
+.site-notice strong {
+  margin-right: 6px;
+  color: #ffd666;
+}
+
+.site-notice a {
+  color: #ffd666;
+  text-decoration: underline;
+}
+
+body.light-mode .site-notice {
+  border-color: #d4a72c;
+  background: #fff8e1;
+  color: #4a3b0a;
+}
+
+body.light-mode .site-notice strong,
+body.light-mode .site-notice a {
+  color: #8a5a00;
+}
+
 .menu-item {
   padding: 15px;
   padding-right: 35px;
