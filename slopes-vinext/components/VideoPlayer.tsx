@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import { getYoutubeId, sanitizeForFilename, formatTimestamp, saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame, relayImageUrl, relayVideoUrl } from "@/lib/utils";
+import { getYoutubeId, sanitizeForFilename, formatTimestamp, saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame, relayImageUrl, relayVideoUrl, hasTimelapse, loadTimelapseManifest, openTimelapse, timelapseBase } from "@/lib/utils";
 import type { WebcamLink } from "@/lib/types";
 
 declare const videojs: any;
@@ -41,7 +41,48 @@ export function VideoPlayer({
   const disposedRef = useRef(false);
   const [controlsReady, setControlsReady] = useState(false);
   const [bookmarkVariant, setBookmarkVariant] = useState<BookmarkVariant>(null);
+  const [hasFrames, setHasFrames] = useState(false);
   const { t } = useI18n();
+  const catalogName = webcam.name;
+
+  // Cameras whose frames the relay has stored (one every ten minutes) get a timelapse button, as in main.js.
+  useEffect(() => {
+    setHasFrames(false);
+    if (!resortId || !catalogName) return;
+    let cancelled = false;
+    hasTimelapse(resortId, catalogName, timelapseBase()).then((available) => {
+      if (!cancelled) setHasFrames(available);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resortId, catalogName]);
+
+  const showTimelapse = useCallback(async () => {
+    if (!resortId) return;
+    const base = timelapseBase();
+    const manifest = await loadTimelapseManifest(base);
+    const [start, end] = (manifest?.quiet ?? "").split("-");
+    openTimelapse({
+      resortId,
+      name: catalogName,
+      title: webcamName || catalogName,
+      base,
+      text: {
+        title: t("timelapse.title"),
+        play: t("timelapse.play"),
+        pause: t("timelapse.pause"),
+        speed: t("timelapse.speed"),
+        close: t("buttons.close"),
+        last24h: t("timelapse.last24h"),
+        loading: t("timelapse.loading"),
+        empty: t("timelapse.empty"),
+        error: t("timelapse.error"),
+        hint: start && end ? t("timelapse.hint", { start, end }) : t("timelapse.hintAllDay"),
+        dayLabel: (day: string) => t("timelapse.day", { month: Number(day.slice(4, 6)), day: Number(day.slice(6, 8)) }),
+      },
+    });
+  }, [resortId, catalogName, webcamName, t]);
 
   const videoType = webcam.video_type;
   const videoUrl = videoType === "image" ? relayImageUrl(webcam.video || "") : relayVideoUrl(webcam.video || webcam.link || "");
@@ -433,6 +474,12 @@ export function VideoPlayer({
       {showCaptureButton && (
         <button className="capture-button" onClick={capture} aria-label={t("buttons.capture") || "Capture"}>
           <i className="bi bi-camera" aria-hidden="true" /> {t("buttons.capture") || "Capture"}
+        </button>
+      )}
+      {hasFrames && (
+        <button className="timelapse-button" onClick={showTimelapse} aria-label={t("timelapse.button")}>
+          <i className="bi bi-clock-history" aria-hidden="true" />
+          {t("timelapse.button")}
         </button>
       )}
       {showPipButton && (

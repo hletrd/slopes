@@ -44,3 +44,4 @@ export function getResortWebcams(resort: Resort): WebcamLink[] {
 
 export { relayImageUrl, relayVideoUrl } from '../../stream-routing.mjs';
 export { saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame } from '../../save-image.mjs';
+export { hasTimelapse, loadTimelapseManifest, openTimelapse, timelapseBase } from '../../timelapse-viewer.mjs';

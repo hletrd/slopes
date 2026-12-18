@@ -51,6 +51,20 @@
     "offlineSection": "중단된 웹캠",
     "offlineBadge": "중단됨"
   },
+  "timelapse": {
+    "button": "타임랩스",
+    "title": "타임랩스",
+    "play": "재생",
+    "pause": "일시정지",
+    "speed": "재생 속도",
+    "last24h": "최근 24시간",
+    "day": "{month}월 {day}일",
+    "loading": "불러오는 중",
+    "empty": "이 기간에 저장된 장면이 없습니다.",
+    "error": "타임랩스를 불러오지 못했습니다.",
+    "hint": "10분마다 한 장씩 저장합니다. 시각은 한국 시간이며, {start}부터 {end}까지는 저장하지 않습니다.",
+    "hintAllDay": "10분마다 한 장씩 저장합니다. 시각은 한국 시간입니다."
+  },
   "bookmarks": {
     "resorts": "북마크한 리조트",
     "title": "북마크한 영상",

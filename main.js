@@ -29,8 +29,10 @@ document.addEventListener('DOMContentLoaded', async function () {
     { saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame },
     { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations, wetBulbTemperature, canMakeSnow },
     { SLOPE_SESSIONS, currentOperatingPhase, formatStatusTime, isStatusVisible, itemDisplayName, levelClass, scheduleSlots, sortStatusItems },
+    { hasTimelapse, loadTimelapseManifest, openTimelapse },
   ] = await Promise.all([
-    import('./stream-routing.mjs'), import('./resort-bookmarks.mjs'), import('./save-image.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs')
+    import('./stream-routing.mjs'), import('./resort-bookmarks.mjs'), import('./save-image.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs'),
+    import('./timelapse-viewer.mjs')
   ]);
   await i18n.init();
 
@@ -1367,6 +1369,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                             videoUrl,
                             webcams[webcamIndex].video_type
                           );
+                          addTimelapseButton(videoContainer, resort, webcamIndex);
 
                           updateWeatherDisplay(resortId);
                         } else {
@@ -1765,6 +1768,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         videoUrl,
         webcam.video_type
       );
+      addTimelapseButton(videoContainer, resort, index);
     });
 
     updateFavoriteButtons();
@@ -3007,6 +3011,43 @@ document.addEventListener('DOMContentLoaded', async function () {
     `;
     button.addEventListener('click', capture);
     container.appendChild(button);
+  }
+
+  // Cameras whose frames the relay has stored (one every ten minutes) get a button that plays them back.
+  function addTimelapseButton(container, resort, webcamIndex) {
+    const webcam = (resort.links || resort.webcams || [])[webcamIndex];
+    if (!webcam || !webcam.name) return;
+    hasTimelapse(resort.id, webcam.name, relayBase).then(available => {
+      if (!available || !container.isConnected || container.querySelector('.timelapse-button')) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'timelapse-button';
+      button.innerHTML = `<i class="bi bi-clock-history" aria-hidden="true"></i>${t('timelapse.button')}`;
+      button.addEventListener('click', async function () {
+        const manifest = await loadTimelapseManifest(relayBase);
+        const [start, end] = (manifest && manifest.quiet ? manifest.quiet : '').split('-');
+        openTimelapse({
+          resortId: resort.id,
+          name: webcam.name,
+          title: getWebcamName(resort, webcamIndex, webcam.name),
+          base: relayBase,
+          text: {
+            title: t('timelapse.title'),
+            play: t('timelapse.play'),
+            pause: t('timelapse.pause'),
+            speed: t('timelapse.speed'),
+            close: t('buttons.close'),
+            last24h: t('timelapse.last24h'),
+            loading: t('timelapse.loading'),
+            empty: t('timelapse.empty'),
+            error: t('timelapse.error'),
+            hint: start && end ? t('timelapse.hint', { start, end }) : t('timelapse.hintAllDay'),
+            dayLabel: day => t('timelapse.day', { month: Number(day.slice(4, 6)), day: Number(day.slice(6, 8)) })
+          }
+        });
+      });
+      container.appendChild(button);
+    });
   }
 
   function getResortAndWebcamFromId(id) {

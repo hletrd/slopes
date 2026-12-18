@@ -48,7 +48,7 @@ const filesToCopy = {
   json: ['manifest.json', 'manifest-slope-map.json', 'weather-map-base.json'],
   resources: ['preview.png', 'favicon.ico'],
   xml: ['sitemap.xml', 'robots.txt'],
-  modules: ['stream-routing.mjs', 'save-image.mjs', 'resort-bookmarks.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-map-buildings.mjs', 'slope-map-text.mjs', 'slope-map-app.mjs', 'slope-status.mjs', 'weather-map.mjs', 'weather-map-app.mjs']
+  modules: ['stream-routing.mjs', 'save-image.mjs', 'resort-bookmarks.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-map-buildings.mjs', 'slope-map-text.mjs', 'slope-map-app.mjs', 'slope-status.mjs', 'weather-map.mjs', 'weather-map-app.mjs', 'timelapse-slug.mjs', 'timelapse-viewer.mjs']
 };
 
 const screenshots = [
