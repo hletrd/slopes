@@ -52,7 +52,7 @@ export class Warmer {
     const wanted = new Set(masters);
     for (const [master, camera] of this.cameras) if (!wanted.has(master)) { camera.stop = true; this.cameras.delete(master); }
     for (const master of wanted) if (!this.cameras.has(master)) {
-      const camera = { stop: false, segments: 0, failures: 0, lastSegment: 0, error: null };
+      const camera = { stop: false, segments: 0, failures: 0, lastSegment: 0, last: null, error: null };
       this.cameras.set(master, camera);
       this.follow(master, camera);
     }
@@ -77,6 +77,7 @@ export class Warmer {
           if (segment !== last) {
             await this.hls.get(segment, true);
             last = segment;
+            camera.last = segment;   // The timelapse takes its frame from this segment while it is cached.
             camera.segments++;
             camera.lastSegment = Date.now();
           }

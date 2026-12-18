@@ -5,7 +5,9 @@ import { pathToFileURL } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { HlsCache } from './hls.mjs';
 import { createUpstream } from './upstream.mjs';
-import { Warmer } from './warm.mjs';
+import { sourceOf, Warmer } from './warm.mjs';
+import { parseQuiet, Timelapse, TimelapseStore } from './timelapse.mjs';
+import { isDirectStream } from '../stream-routing.mjs';
 import { MujuTokens } from './muju-token.mjs';
 import { VideoDecoder } from './video-decoder.mjs';
 
@@ -17,6 +19,8 @@ const OFFLINE_AFTER = 5 * 60 * 1000;
 const OFFLINE_TTL = 60 * 60 * 1000;
 const IMAGE_TTL = 5000;
 const THUMBNAIL_TTL = 60 * 1000;
+const FRESH_SEGMENT = 2 * 60 * 1000;   // A warm camera's newest segment older than this is not a current picture.
+const playlistUris = text => text.split(/\r?\n/).filter(line => line.trim() && !line.startsWith('#'));
 const { WespConnection, decryptSiteInfo } = require('../vivaldi.js');
 
 export class CameraPool {
@@ -187,6 +191,30 @@ export class CameraPool {
     try { connection.connect(); } catch (_) { retry(); }
   }
 
+  // The newest JPEG of a camera for the timelapse: the running stream's last frame, or else the first frame of a short
+  // connection that ends like a viewer leaving (the upstream closes idleMs later).
+  snapshot(key, { timeoutMs = 20000, maxAge = 60000 } = {}) {
+    const running = this.cameras.get(key);
+    if (running?.packet && Date.now() - running.lastFrame < maxAge) return Promise.resolve(Buffer.from(running.packet.subarray(8)));
+    return new Promise((resolve, reject) => {
+      let done = false;
+      let unsubscribe = null;
+      const finish = (error, jpeg) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        client.readyState = WebSocket.CLOSED;
+        unsubscribe?.();
+        if (error) reject(error); else resolve(jpeg);
+      };
+      const client = { readyState: WebSocket.OPEN, bufferedAmount: 0, terminate() {},
+        send(packet, options, callback) { callback?.(); finish(null, Buffer.from(packet.subarray(8))); } };
+      const timer = setTimeout(() => finish(new Error(this.cameras.get(key)?.error || 'No frame in time')), timeoutMs);
+      unsubscribe = this.subscribe(key, client, 'jpeg');
+      if (done) unsubscribe();
+    });
+  }
+
   stop(camera) {
     clearTimeout(camera.idle);
     clearTimeout(camera.retry);
@@ -213,7 +241,7 @@ export class CameraPool {
 
 export function createRelay({ cameras, allowedHosts, imageUrls = [], createConnection,
   allowedOrigins = ['http://ski.atik.kr', 'https://ski.atik.kr'], idleMs, retryMs, staleMs, maxClients = 2048, maxPerIp = 64,
-  fetchImpl, tokens, via, splitHosts, upstream, cacheBytes, warmCatalog }) {
+  fetchImpl, tokens, via, splitHosts, upstream, cacheBytes, warmCatalog, timelapse: timelapseOptions }) {
   const pool = new CameraPool({ createConnection, idleMs, retryMs, staleMs });
   const hls = new HlsCache({ allowedHosts: new Set(allowedHosts), fetchImpl, tokens, via, splitHosts,
     ...(cacheBytes ? { maxBytes: cacheBytes } : {}) });
@@ -228,6 +256,8 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
   // Pages cannot read frames out of a YouTube player, so captures on phones use the stream's live thumbnail.
   const thumbnails = new HlsCache({ allowedHosts: new Set(['i.ytimg.com']), fetchImpl, playlistTtl: THUMBNAIL_TTL,
     maxObjectBytes: 2 * 1024 * 1024, maxBytes: 16 * 1024 * 1024, maxPending: 4, maxQueued: 16 });
+  const timelapse = timelapseOptions ? createTimelapse() : null;
+  timelapse?.start().catch(error => console.error(`timelapse: ${error.message}`));
   const wsServer = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const perIp = new Map();
   const server = createServer(async (request, response) => {
@@ -246,7 +276,8 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
         history: [...pool.history].map(([key, entry]) => ({ key, ...entry })),
         hls: { entries: hls.entries.size, bytes: hls.bytes, pending: hls.pending.size,
           active: hls.active, queued: hls.queued, hits: hls.hits, misses: hls.misses, unavailable: hls.unavailable, backoff: hls.backoff,
-          streams: hls.streams.size, connections: upstream?.connections }, warm: warmer?.stats ?? null }));
+          streams: hls.streams.size, connections: upstream?.connections }, warm: warmer?.stats ?? null,
+        timelapse: timelapse?.stats ?? null }));
       return;
     }
     if (url.pathname === '/relay/vivaldi/status' && ['GET', 'HEAD'].includes(request.method)) {
@@ -337,12 +368,72 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
     }
   }, 20000);
   heartbeat.unref();
-  return { server, pool, hls, close: async () => {
+  // Timelapse frames come from what the relay fetches anyway: a warm camera's newest cached segment, the YouTube
+  // thumbnail and still picture caches, and a Vivaldi camera's running stream or a short connection to it. Sources that
+  // viewers play directly get one playlist and one segment per capture through their own cache, with the same
+  // per-camera connection, pacing and backoff rules. A source in backoff gives no frame.
+  function createTimelapse() {
+    const direct = new HlsCache({ allowedHosts: hls.allowedHosts, fetchImpl, via, followDirect: true,
+      maxBytes: 32 * 1024 * 1024, maxPending: 4, maxQueued: 32 });
+    const newestSegment = async (cache, master) => {
+      let media = master;
+      let text = (await cache.get(master)).body.toString('utf8');
+      if (/^#EXT-X-STREAM-INF:/m.test(text)) {   // A master playlist: the first variant, as the warmer follows.
+        media = sourceOf(playlistUris(text)[0], master);
+        text = (await cache.get(media)).body.toString('utf8');
+      }
+      if (/^#EXT-X-MAP:/m.test(text)) throw new Error('Fragmented MP4 segments are not supported');
+      const newest = playlistUris(text).at(-1);
+      if (!newest) throw new Error('Empty playlist');
+      return (await cache.get(sourceOf(newest, media))).body;
+    };
+    const capture = {
+      hls: async camera => {
+        const url = new URL(camera.source);
+        if (!hls.allowedHosts.has(url.host)) throw new Error('Unlisted stream host');
+        if (isDirectStream(url)) return { bytes: await newestSegment(direct, camera.source), format: 'mpegts' };
+        if (!warmer) return { bytes: await newestSegment(hls, camera.source), format: 'mpegts' };
+        const warm = warmer.cameras.get(camera.source);
+        const cached = warm?.last && Date.now() - warm.lastSegment < FRESH_SEGMENT && hls.peek(warm.last);
+        if (!cached) throw new Error(`No fresh segment${warm?.error ? `: ${warm.error}` : ''}`);
+        return { bytes: cached.body, format: 'mpegts' };
+      },
+      youtube: async camera => {
+        let failure = null;
+        for (const name of ['maxresdefault_live.jpg', 'hqdefault_live.jpg']) {
+          try {
+            const entry = await thumbnails.get(`https://i.ytimg.com/vi/${camera.source}/${name}`);
+            if (/^image\/jpeg$/i.test(entry.type)) return { bytes: entry.body, format: 'jpeg' };
+            failure = new Error('Not a JPEG');
+          } catch (error) { failure = error; }
+        }
+        throw failure;
+      },
+      image: async camera => {
+        const url = new URL(camera.source);
+        if (url.protocol !== 'http:' || !imageAllowed.has(`${url.host}${url.pathname}${url.search}`)) throw new Error('Unlisted picture');
+        const entry = await images.get(url.href);
+        if (!/^image\/jpeg$/i.test(entry.type)) throw new Error('Not a JPEG');
+        return { bytes: entry.body, format: 'jpeg' };
+      },
+      vivaldi: async camera => {
+        if (!cameras.has(camera.source)) throw new Error('Unlisted camera');
+        return { bytes: await pool.snapshot(camera.source), format: 'jpeg' };
+      },
+    };
+    const { dir, catalogPath, quiet = '01:00-06:50', keepDays = 3, maxBytes = 4 * 1024 ** 3, now, readCatalog } = timelapseOptions;
+    const quietHours = parseQuiet(quiet);
+    return new Timelapse({ store: new TimelapseStore({ dir, keepDays, maxBytes, quiet: quietHours }), quiet: quietHours, capture,
+      readCatalog: readCatalog || (() => readFile(catalogPath, 'utf8').then(JSON.parse)), ...(now ? { now } : {}) });
+  }
+
+  return { server, pool, hls, timelapse, close: async () => {
     clearInterval(heartbeat);
     for (const client of wsServer.clients) client.terminate();
     await new Promise(resolve => wsServer.close(resolve));
     pool.close();
     warmer?.stop();
+    timelapse?.stop();
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   } };
@@ -358,6 +449,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     fetchImpl: upstream.fetch, upstream,
     cacheBytes: Number(process.env.RELAY_CACHE_MB || 0) * 1024 * 1024,
     warmCatalog: process.env.RELAY_WARM_CATALOG,
+    // TIMELAPSE_DIR turns the timelapse on; the catalog is the warmer's unless TIMELAPSE_CATALOG names another.
+    timelapse: process.env.TIMELAPSE_DIR ? { dir: process.env.TIMELAPSE_DIR,
+      catalogPath: process.env.TIMELAPSE_CATALOG || process.env.RELAY_WARM_CATALOG || new URL('../links.json', import.meta.url),
+      quiet: process.env.TIMELAPSE_QUIET ?? '01:00-06:50', keepDays: Number(process.env.TIMELAPSE_DAYS || 3),
+      maxBytes: Number(process.env.TIMELAPSE_MAX_MB || 4096) * 1024 * 1024 } : null,
     splitHosts: new Set((process.env.RELAY_SPLIT_HOSTS || '').split(',').filter(Boolean)),
     createConnection: (key, options) => {
       const [serial, channel] = key.split(':');

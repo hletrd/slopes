@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
     && mkdir /src && tar -xJf /tmp/ffmpeg.tar.xz --strip-components=1 -C /src \
     && cd /src && ./configure --disable-autodetect --disable-everything --disable-doc --disable-debug --enable-small \
        --enable-ffmpeg --disable-ffplay --disable-ffprobe --disable-network --enable-protocol=pipe \
-       --enable-parser=h264,hevc --enable-demuxer=h264,hevc,mpjpeg --enable-decoder=h264,hevc,mjpeg \
+       --enable-parser=h264,hevc --enable-demuxer=h264,hevc,mpjpeg,mpegts --enable-decoder=h264,hevc,mjpeg \
        --enable-libvpx --enable-encoder=mjpeg,libvpx_vp9 --enable-muxer=image2pipe,ivf --enable-bsf=vp9_superframe \
        --enable-filter=buffer,buffersink,setpts,select,split,scale,format \
        --enable-swscale --disable-x86asm \
@@ -18,10 +18,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends libvpx7 && rm -
 WORKDIR /app/relay
 COPY relay/package*.json ./
 RUN npm ci --omit=dev --omit=optional --ignore-scripts
-COPY relay/server.mjs relay/hls.mjs relay/upstream.mjs relay/warm.mjs relay/video-decoder.mjs relay/muju-token.mjs ./
+COPY relay/server.mjs relay/hls.mjs relay/upstream.mjs relay/warm.mjs relay/video-decoder.mjs relay/muju-token.mjs relay/timelapse.mjs ./
 COPY relay/certs ./certs
 COPY vivaldi.js /app/vivaldi.js
-COPY stream-routing.mjs /app/stream-routing.mjs
+COPY stream-routing.mjs timelapse-slug.mjs /app/
 COPY --from=video-decoder /ffmpeg /usr/local/bin/ffmpeg
 USER node
 ENV HOST=0.0.0.0 PORT=8790 NODE_EXTRA_CA_CERTS=/app/relay/certs/thawte-tls-rsa-ca-g1.pem

@@ -58,9 +58,10 @@ export class HlsCache {
   constructor({ allowedHosts, fetchImpl = fetch, maxBytes = 384 * 1024 * 1024,
     maxObjectBytes = 16 * 1024 * 1024, maxEntries = 4096, maxPending = 48, maxQueued = 128,
     playlistTtl = 1000, masterTtl = 30000, segmentTtl = 300000, errorTtl = 3000, staleMs = 15000, tokens = null, via = {}, splitHosts = new Set(),
-    idleTimeout = IDLE_TIMEOUT, mediaMax = MEDIA_MAX, random = Math.random }) {
+    idleTimeout = IDLE_TIMEOUT, mediaMax = MEDIA_MAX, random = Math.random, followDirect = false }) {
+    // followDirect fetches sources that viewers play directly instead of redirecting to them (timelapse captures).
     Object.assign(this, { allowedHosts, fetchImpl, maxBytes, maxObjectBytes, maxEntries, maxPending, maxQueued,
-      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via, splitHosts, idleTimeout, mediaMax, random });
+      playlistTtl, masterTtl, segmentTtl, errorTtl, staleMs, tokens, via, splitHosts, idleTimeout, mediaMax, random, followDirect });
     this.entries = new Map();
     this.pending = new Map();
     this.bytes = 0;
@@ -78,9 +79,7 @@ export class HlsCache {
     if (!this.allowedHosts.has(url.host) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
       throw new Error('Unlisted stream host');
     }
-    // Signed sources share one cache entry whatever token the viewer sent.
-    // So do segments whose names differ only in the viewer's session number.
-    const key = splitSegment(url) ? url.href.replace(/_w\d+(?=_\d+\.ts)/, '') : this.tokens ? this.tokens.key(url) : url.href;
+    const key = this.keyOf(url);
     const cached = this.entries.get(key);
     if (cached && cached.expires > Date.now()) {
       this.hits++;
@@ -113,6 +112,18 @@ export class HlsCache {
       return stale;
     }
     return done;
+  }
+
+  // Signed sources share one cache entry whatever token the viewer sent.
+  // So do segments whose names differ only in the viewer's session number.
+  keyOf(url) {
+    return splitSegment(url) ? url.href.replace(/_w\d+(?=_\d+\.ts)/, '') : this.tokens ? this.tokens.key(url) : url.href;
+  }
+
+  // A cached download, if there is one, without fetching anything.
+  peek(value) {
+    const cached = this.entries.get(this.keyOf(new URL(value)));
+    return cached && !cached.error && cached.expires > Date.now() ? cached : null;
   }
 
   async settle(key, request, cached) {
@@ -351,7 +362,7 @@ export class HlsCache {
       if (!this.allowedHosts.has(url.host) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
         throw new Error('Unlisted redirect host');
       }
-      if (isDirectStream(url)) return { redirect: url.href, body: Buffer.alloc(0), expires: Date.now() + this.masterTtl };
+      if (isDirectStream(url) && !this.followDirect) return { redirect: url.href, body: Buffer.alloc(0), expires: Date.now() + this.masterTtl };
       const response = await Promise.race([this.fetchUpstream(url, { signal, redirect: 'manual' }), aborted]);
       progress();
       if ([301, 302, 303, 307, 308].includes(response.status)) {
