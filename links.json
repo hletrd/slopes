@@ -425,7 +425,7 @@
     "links": [
       {
         "link": "https://oakvalley.co.kr/ski/introduction/realtime",
-        "name": "스노우파크 옥탑",
+        "name": "스키광장",
         "video": "https://cctv-oak9.ktcdn.co.kr/ch1.stream/playlist.m3u8"
       },
       {
@@ -482,17 +482,17 @@
     "links": [
       {
         "link": "https://www.wellihillipark.com/home/customer/webcam",
-        "name": "알파",
+        "name": "A2, B1",
         "video": "https://live.wellihillipark.com/wellihillipark/_definst_/cam02.stream/playlist.m3u8"
       },
       {
         "link": "https://www.wellihillipark.com/home/customer/webcam",
-        "name": "베이스",
+        "name": "베이스 광장",
         "video": "https://live.wellihillipark.com/wellihillipark/_definst_/cam03.stream/playlist.m3u8"
       },
       {
         "link": "https://www.wellihillipark.com/home/customer/webcam",
-        "name": "슬로프 광장 / 전경",
+        "name": "B2, D1",
         "video": "https://live.wellihillipark.com/wellihillipark/_definst_/cam04.stream/playlist.m3u8"
       },
       {
@@ -502,7 +502,7 @@
       },
       {
         "link": "https://www.wellihillipark.com/home/customer/webcam",
-        "name": "고카트 / MTB파크",
+        "name": "D+, S2",
         "video": "https://live.wellihillipark.com/wellihillipark/_definst_/cam06.stream/playlist.m3u8"
       },
       {
@@ -1059,13 +1059,13 @@
       {
         "link": "http://www.mdysresort.com/guide/webcam_popup_jh.asp?cam_num=08",
         "name": "모차르트, 미뉴에트",
-        "offline": true,
         "video": "http://muju.cache.cdn.cloudn.co.kr/mujuresort/_definst_/cam08.stream/playlist.m3u8?e=1745964224&h=edd31b420c290466991fdce31acdcd05"
       },
       {
         "link": "http://www.mdysresort.com/guide/webcam_popup_jh.asp?cam_num=09",
         "name": "폴카",
-        "video": "http://muju.cache.cdn.cloudn.co.kr/mujuresort/_definst_/cam09.stream/playlist.m3u8?e=1745964224&h=3d2e1237e4fc2d4d3344a55abba67bef"
+        "video": "http://muju.cache.cdn.cloudn.co.kr/mujuresort/_definst_/cam09.stream/playlist.m3u8?e=1745964224&h=3d2e1237e4fc2d4d3344a55abba67bef",
+        "offline": true
       },
       {
         "link": "http://www.mdysresort.com/guide/webcam_popup_jh.asp?cam_num=10",
@@ -1361,6 +1361,12 @@
         "youtube_title": "長峰エリア",
         "youtube_page": "https://www.kiroro.co.jp/livecamera/",
         "youtube_slot": 3
+      },
+      {
+        "name": "키로로 마운틴 센터",
+        "video": "https://www.kiroro.co.jp/wp-content/themes/kiroro_new_v2/_template/getlivecameraimage3.php",
+        "video_type": "image",
+        "link": "https://www.kiroro.co.jp/livecamera/"
       }
     ],
     "name": "홋카이도"
@@ -1497,9 +1503,10 @@
       },
       {
         "name": "나스파 뉴 오타니 베이스",
-        "video": "https://www.naspa.co.jp/ski/",
-        "video_type": "link",
-        "link": "https://www.naspa.co.jp/ski/"
+        "video": "https://www.youtube.com/watch?v=GTyeQlFvWME",
+        "video_type": "youtube",
+        "link": "https://www.naspa.co.jp/ski/",
+        "youtube_channel": "https://www.youtube.com/channel/UCvYnrsngty17j1zcJhbeQ8g"
       },
       {
         "name": "하쿠바 하포네 구로비시 1678m",
@@ -1507,7 +1514,7 @@
         "video_type": "youtube",
         "link": "https://www.happo-one.jp/gelande/livecamera/",
         "youtube_channel": "https://www.youtube.com/channel/UCPldIceiQxfDX-nHAQOem7w",
-        "youtube_title": "Camera 白馬八方尾根 -",
+        "youtube_title": "白馬八方尾根 ライブカメラ",
         "youtube_page": "https://www.happo-one.jp/gelande/livecamera/",
         "youtube_player": "livecam06"
       },
@@ -1566,6 +1573,36 @@
         "video": "http://ichinosecamera.aa0.netvolante.jp/-wvhttp-01-/image.cgi?v=jpg:960x540",
         "video_type": "image",
         "link": "https://www.shigakogen.gr.jp/live/live_camera_resort.php"
+      },
+      {
+        "name": "시가코겐 히가시다테야마, 니시다테야마 방면",
+        "video": "http://220.98.7.158/-wvhttp-01-/image.cgi?v=jpg:1280x720",
+        "video_type": "image",
+        "link": "https://www.shigakogen.gr.jp/live/index.html"
+      },
+      {
+        "name": "시가코겐 요코테야마 정상",
+        "video": "http://www.yokoteyama.com/live/live3.php",
+        "video_type": "link",
+        "link": "http://www.yokoteyama.com/live/live3.php"
+      },
+      {
+        "name": "시가코겐 히가시다테야마 정상",
+        "video": "https://skiday.app/gtfVvpbNWiUs9VUsNS6n/865036045485586/embed",
+        "video_type": "link",
+        "link": "https://www.shigakogen.gr.jp/live/index.html"
+      },
+      {
+        "name": "시가코겐 야케비타이야마",
+        "video": "https://www.princehotels.co.jp/ski/shiga/livecamera/",
+        "video_type": "link",
+        "link": "https://www.princehotels.co.jp/ski/shiga/livecamera/"
+      },
+      {
+        "name": "하쿠바 이와타케 360° 파노라마",
+        "video": "https://iwatake.panomax.com/",
+        "video_type": "link",
+        "link": "https://iwatake.panomax.com/"
       }
     ],
     "name": "주부"
@@ -1664,11 +1701,11 @@
       },
       {
         "name": "마루누마코겐 닛코시라네산",
-        "video": "https://www.youtube.com/watch?v=0Q2YZBnp7vk",
+        "video": "https://www.youtube.com/watch?v=NBf5LeevhYQ",
         "video_type": "youtube",
         "link": "https://www.marunuma.jp/winter/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
-        "youtube_title": "【ライブ配信】丸沼高原　関東以北最高峰日光白根山"
+        "youtube_title": "関東以北最高峰日光白根山"
       },
       {
         "name": "마루누마코겐 돈판 레스토랑",
@@ -1729,13 +1766,12 @@
         "youtube_slot": 2
       },
       {
-        "name": "구사쓰 온센 국도292호 (공식 페이지)",
+        "name": "구사쓰 온센 국도292호 마에구치",
+        "video": "https://www.youtube.com/watch?v=2p1BAqUt3xQ",
+        "video_type": "youtube",
         "link": "https://www.932-onsen.com/common/live/",
-        "video": "https://www.932-onsen.com/common/live/",
-        "video_type": "link",
-        "youtube_page": "https://www.932-onsen.com/common/live/",
-        "youtube_slot": 3,
-        "youtube_unavailable_id": "WB4jllqVRCc"
+        "youtube_channel": "https://www.youtube.com/channel/UCbLm5pG7JURHymVMcISf6_g",
+        "youtube_title": "国道292号 草津前口"
       },
       {
         "name": "마루누마코겐 산록",
@@ -1752,6 +1788,14 @@
         "link": "https://www.marunuma.jp/winter/live/",
         "youtube_channel": "https://www.youtube.com/channel/UCVh1-I9rKs7w7C7_LuUhwcg",
         "youtube_title": "【ライブ配信】丸沼高原　レストラン プラトー"
+      },
+      {
+        "name": "마루누마코겐 입구 국도120호",
+        "video": "https://www.youtube.com/watch?v=frotEQ3I470",
+        "video_type": "youtube",
+        "link": "https://www.marunuma.jp/winter/live/",
+        "youtube_channel": "https://www.youtube.com/channel/UCLZXAwYuAUcrkPOZjYQNhZQ",
+        "youtube_title": "丸沼高原入口"
       }
     ],
     "name": "간토"
@@ -1851,6 +1895,14 @@
         "youtube_channel": "https://www.youtube.com/channel/UCrNNR-KdmbpaV-uP_E8UpUg",
         "youtube_title": "ハチ高原ライブカメラ【標高900m付近】",
         "youtube_embed": false
+      },
+      {
+        "name": "하치코겐 스키장",
+        "video": "https://www.youtube.com/watch?v=HqmqZVApwBM",
+        "video_type": "youtube",
+        "link": "https://www.hachi-hachikita.co.jp/livecamera/",
+        "youtube_channel": "https://www.youtube.com/channel/UC6ulz3duvx3FWmnxbM7xXBQ",
+        "youtube_title": "ハチ高原スキー場ライブカメラ"
       }
     ],
     "name": "간사이"
