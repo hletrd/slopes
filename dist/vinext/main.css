@@ -63,6 +63,11 @@ h2 {
   text-decoration: underline;
 }
 
+/* The High1 notice shows only on the home page and on High1's own pages. */
+.main-content:has(.content-section.active:not(#default-message):not(#high1):not([id^="high1-"])) .site-notice {
+  display: none;
+}
+
 body.light-mode .site-notice {
   border-color: #d4a72c;
   background: #fff8e1;
@@ -860,6 +865,12 @@ body.light-mode .mobile-title a {
   display: flex;
   justify-content: center;
   align-items: center;
+}
+
+/* .btn-primary:hover lifts buttons with its own transform; keep the centring here or the button jumps away. */
+.link-container a:hover,
+.link-container a:focus {
+  transform: translate(-50%, calc(-50% - 1px));
 }
 
 .toast-message {
