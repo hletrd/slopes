@@ -1,5 +1,5 @@
 // Timelapse player for the camera cards of main.js and vinext. The relay stores one frame per camera every ten
-// minutes under /timelapse/ (see relay/README.md); this plays them back as an image sequence.
+// minutes under /timelapse/ on CloudFront (see relay/README.md); this plays them back as an image sequence.
 import { cameraSlug } from './timelapse-slug.mjs';
 
 const MANIFEST_TTL = 5 * 60 * 1000;
@@ -9,9 +9,11 @@ const SPEEDS = [1, 2, 4, 8];
 const KST = 9 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
-// Frames are served by ski.atik.kr; the GitHub Pages copy of the site reaches them there.
-export function timelapseBase(hostname = globalThis.location?.hostname || '') {
-  return hostname === 'hletrd.github.io' ? 'https://ski.atik.kr' : '';
+// The relay uploads frames to S3, and CloudFront serves them to every copy of the site (relay/README.md).
+export const TIMELAPSE_BASE = 'https://d3186ur4dt774d.cloudfront.net';
+
+export function timelapseBase() {
+  return TIMELAPSE_BASE;
 }
 
 let manifest = null;
