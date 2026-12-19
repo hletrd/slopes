@@ -4,3 +4,5 @@
 2-59/5 * * * * /srv/slopes-cron/repo/ops/cron/weather-map.sh
 */10 * * * * /srv/slopes-cron/repo/ops/cron/slope-status.sh
 17 10 * * * /srv/slopes-cron/repo/ops/cron/audit.sh
+# Whether High1 still blocks mac3's address: one request a day, logged to state/high1-probe.log.
+41 9 * * * /srv/slopes-cron/repo/ops/cron/high1-probe.sh
