@@ -52,12 +52,6 @@ h2 {
   line-height: 1.5;
 }
 
-/* Clear the info button that floats over the top right corner on wide screens */
-@media (min-width: 992px) {
-  .site-notice {
-    padding-right: 56px;
-  }
-}
 
 .site-notice strong {
   margin-right: 6px;
@@ -977,7 +971,8 @@ body.light-mode .mobile-title a {
 
 .info-button {
   position: absolute;
-  top: 30px;
+  /* main.js sets --notice-offset to the notice's height so the button sits beside the content heading below it. */
+  top: calc(30px + var(--notice-offset, 0px));
   right: 30px;
   background-color: transparent;
   color: white;
