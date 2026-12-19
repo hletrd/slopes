@@ -862,6 +862,12 @@ body.light-mode .mobile-title a {
   align-items: center;
 }
 
+/* .btn-primary:hover lifts buttons with its own transform; keep the centring here or the button jumps away. */
+.link-container a:hover,
+.link-container a:focus {
+  transform: translate(-50%, calc(-50% - 1px));
+}
+
 .toast-message {
   z-index: 100;
   font-weight: 550;
