@@ -6,7 +6,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { HlsCache } from './hls.mjs';
 import { createUpstream } from './upstream.mjs';
 import { sourceOf, Warmer } from './warm.mjs';
-import { parseQuiet, Timelapse, TimelapseStore } from './timelapse.mjs';
+import { S3Bucket } from './s3.mjs';
+import { parseQuiet, S3Backend, Timelapse, TimelapseStore } from './timelapse.mjs';
 import { isDirectStream } from '../stream-routing.mjs';
 import { MujuTokens } from './muju-token.mjs';
 import { VideoDecoder } from './video-decoder.mjs';
@@ -421,9 +422,10 @@ export function createRelay({ cameras, allowedHosts, imageUrls = [], createConne
         return { bytes: await pool.snapshot(camera.source), format: 'jpeg' };
       },
     };
-    const { dir, catalogPath, quiet = '01:00-06:50', keepDays = 3, maxBytes = 4 * 1024 ** 3, now, readCatalog } = timelapseOptions;
+    const { dir, backend, catalogPath, quiet = '01:00-06:50', keepDays = 3, maxBytes = 4 * 1024 ** 3, now, readCatalog } = timelapseOptions;
     const quietHours = parseQuiet(quiet);
-    return new Timelapse({ store: new TimelapseStore({ dir, keepDays, maxBytes, quiet: quietHours }), quiet: quietHours, capture,
+    const store = new TimelapseStore({ ...(backend ? { backend } : { dir }), keepDays, maxBytes, quiet: quietHours });
+    return new Timelapse({ store, quiet: quietHours, capture,
       readCatalog: readCatalog || (() => readFile(catalogPath, 'utf8').then(JSON.parse)), ...(now ? { now } : {}) });
   }
 
@@ -449,8 +451,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     fetchImpl: upstream.fetch, upstream,
     cacheBytes: Number(process.env.RELAY_CACHE_MB || 0) * 1024 * 1024,
     warmCatalog: process.env.RELAY_WARM_CATALOG,
-    // TIMELAPSE_DIR turns the timelapse on; the catalog is the warmer's unless TIMELAPSE_CATALOG names another.
-    timelapse: process.env.TIMELAPSE_DIR ? { dir: process.env.TIMELAPSE_DIR,
+    // TIMELAPSE_S3_BUCKET (S3, with the AWS_* credentials) or TIMELAPSE_DIR (a directory) turns the timelapse on; the
+    // catalog is the warmer's unless TIMELAPSE_CATALOG names another.
+    timelapse: process.env.TIMELAPSE_S3_BUCKET || process.env.TIMELAPSE_DIR ? { dir: process.env.TIMELAPSE_DIR,
+      backend: process.env.TIMELAPSE_S3_BUCKET ? new S3Backend(new S3Bucket({ bucket: process.env.TIMELAPSE_S3_BUCKET,
+        region: process.env.TIMELAPSE_S3_REGION || 'ap-northeast-2' }), process.env.TIMELAPSE_S3_PREFIX ?? 'timelapse/') : null,
       catalogPath: process.env.TIMELAPSE_CATALOG || process.env.RELAY_WARM_CATALOG || new URL('../links.json', import.meta.url),
       quiet: process.env.TIMELAPSE_QUIET ?? '01:00-06:50', keepDays: Number(process.env.TIMELAPSE_DAYS || 3),
       maxBytes: Number(process.env.TIMELAPSE_MAX_MB || 4096) * 1024 * 1024 } : null,

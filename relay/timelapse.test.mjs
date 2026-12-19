@@ -318,3 +318,80 @@ test('the relay captures warm cameras from cache and direct cameras with one pla
   });
   assert.equal(health.timelapse.frames, 2);
 });
+
+// A backend in memory whose calls can be made to fail.
+function memoryBackend() {
+  const objects = new Map();
+  const fail = { scan: 0, put: null, remove: false };
+  return {
+    objects, fail,
+    async *scan() {
+      if (fail.scan > 0) { fail.scan--; throw new Error('list failed'); }
+      for (const [path, data] of objects) {
+        const match = /^([a-z0-9_-]+\/[0-9a-f]{8})\/(\d{8})\/(\d{4})\.jpg$/.exec(path);
+        if (match) yield { key: match[1], day: match[2], hhmm: match[3], size: data.length };
+      }
+    },
+    async put(path, data) { if (fail.put?.(path)) throw new Error(`put ${path} failed`); objects.set(path, data); },
+    async removeDay(key, day) { if (fail.remove) throw new Error('delete failed'); for (const path of [...objects.keys()]) if (path.startsWith(`${key}/${day}/`)) objects.delete(path); },
+    async removeFrame(key, day, hhmm) { if (fail.remove) throw new Error('delete failed'); objects.delete(`${key}/${day}/${hhmm}.jpg`); },
+    async removeCamera(key) { objects.delete(`${key}/index.json`); },
+  };
+}
+
+const vivaldiCatalog = names => [{ id: 'r', links: names.map(name => ({ name, video: `${name}:REC`, video_type: 'vivaldi' })) }];
+const vivaldiTimelapse = (backend, catalog, clock, options = {}) => new Timelapse({
+  store: new TimelapseStore({ backend, ...options }), readCatalog: async () => catalog, log: quietLog, now: () => clock.now,
+  capture: { vivaldi: async () => ({ bytes: fakeJpeg(960, 540), format: 'jpeg' }) } });
+
+test('a failed index write keeps the camera for the next publish and still writes the manifest', async () => {
+  const backend = memoryBackend();
+  const clock = { now: at('2026-12-18T14:30:05') };
+  const timelapse = vivaldiTimelapse(backend, vivaldiCatalog(['A', 'B', 'C']), clock);
+  const keyA = `r/${cameraSlug('r', 'A')}`;
+  backend.fail.put = path => path === `${keyA}/index.json`;
+  await timelapse.run(at('2026-12-18T14:30:00'));
+  assert.match(timelapse.last.error, /1 index writes failed/);
+  assert.equal(Object.keys(JSON.parse(backend.objects.get('index.json')).cameras).length, 3);
+  assert.ok(!backend.objects.has(`${keyA}/index.json`));
+  assert.ok(timelapse.store.dirty.has(keyA));
+  backend.fail.put = null;
+  await timelapse.store.publish(clock.now);
+  assert.deepEqual(JSON.parse(backend.objects.get(`${keyA}/index.json`)).frames, ['20261218/1430']);
+});
+
+test('a failed listing at start holds captures until the listing succeeds', async () => {
+  const backend = memoryBackend();
+  const keyA = `r/${cameraSlug('r', 'A')}`;
+  backend.objects.set(`${keyA}/20261218/1400.jpg`, Buffer.alloc(10));
+  backend.fail.scan = 2;
+  const clock = { now: at('2026-12-18T14:30:05') };
+  const timelapse = vivaldiTimelapse(backend, vivaldiCatalog(['A']), clock);
+  timelapse.schedule = () => {};
+  await timelapse.start();
+  assert.ok(!backend.objects.has('index.json'));
+  await timelapse.run(at('2026-12-18T14:30:00'));
+  assert.match(timelapse.last.error, /list failed/);
+  assert.equal(timelapse.last.captured, 0);
+  clock.now = at('2026-12-18T14:40:05');
+  await timelapse.run(at('2026-12-18T14:40:00'));
+  assert.deepEqual(JSON.parse(backend.objects.get(`${keyA}/index.json`)).frames, ['20261218/1400', '20261218/1440']);
+});
+
+test('a failed deletion does not stop the slot from being published', async () => {
+  const backend = memoryBackend();
+  const keyA = `r/${cameraSlug('r', 'A')}`;
+  backend.objects.set(`${keyA}/20261210/1200.jpg`, Buffer.alloc(10));
+  backend.fail.remove = true;
+  const clock = { now: at('2026-12-18T14:30:05') };
+  const timelapse = vivaldiTimelapse(backend, vivaldiCatalog(['A']), clock, { keepDays: 3 });
+  await timelapse.run(at('2026-12-18T14:30:00'));
+  assert.match(timelapse.last.enforceError, /delete failed/);
+  assert.equal(timelapse.last.error, undefined);
+  assert.deepEqual(JSON.parse(backend.objects.get(`${keyA}/index.json`)).frames, ['20261210/1200', '20261218/1430']);
+  backend.fail.remove = false;
+  clock.now = at('2026-12-18T14:40:05');
+  await timelapse.run(at('2026-12-18T14:40:00'));
+  assert.ok(!backend.objects.has(`${keyA}/20261210/1200.jpg`));
+  assert.deepEqual(JSON.parse(backend.objects.get(`${keyA}/index.json`)).frames, ['20261218/1430', '20261218/1440']);
+});

@@ -149,11 +149,90 @@ async function writeAtomic(path, data) {
 }
 
 const list = async path => { try { return await readdir(path, { withFileTypes: true }); } catch (_) { return []; } };
+const FRAME_CACHE = 'public, max-age=604800, immutable';
+const INDEX_CACHE = 'public, max-age=60, must-revalidate';
+const FRAME_KEY = /^([a-z0-9_-]+)\/([0-9a-f]{8})\/(\d{8})\/(\d{4})\.jpg$/;
 
-// Frames on disk, kept in memory so indexes and the size cap need no directory walks after start.
+// Frames in a directory: <dir>/<resortId>/<slug>/<YYYYMMDD>/<HHMM>.jpg, written to a dot file and renamed.
+export class FileBackend {
+  constructor(dir) { this.dir = dir; }
+
+  async *scan() {
+    await mkdir(this.dir, { recursive: true });
+    for (const resort of await list(this.dir)) {
+      if (!resort.isDirectory() || !RESORT_ID.test(resort.name)) continue;
+      for (const camera of await list(join(this.dir, resort.name))) {
+        if (!camera.isDirectory() || !SLUG.test(camera.name)) continue;
+        const key = `${resort.name}/${camera.name}`;
+        yield { key };
+        for (const day of await list(join(this.dir, key))) {
+          if (!day.isDirectory() || !DAY_DIR.test(day.name)) continue;
+          for (const file of await list(join(this.dir, key, day.name))) {
+            const path = join(this.dir, key, day.name, file.name);
+            if (file.name.startsWith('.') && file.name.endsWith('.tmp')) { await rm(path, { force: true }); continue; }
+            const match = FRAME.exec(file.name);
+            if (match && file.isFile()) yield { key, day: day.name, hhmm: match[1], size: (await stat(path)).size };
+          }
+        }
+      }
+    }
+  }
+
+  async put(path, data) {
+    await mkdir(dirname(join(this.dir, path)), { recursive: true });
+    await writeAtomic(join(this.dir, path), data);
+  }
+
+  removeDay(key, day) { return rm(join(this.dir, key, day), { recursive: true, force: true }); }
+  removeFrame(key, day, hhmm) { return rm(join(this.dir, key, day, `${hhmm}.jpg`), { force: true }); }
+
+  async removeCamera(key) {
+    await rm(join(this.dir, key), { recursive: true, force: true });
+    await rmdir(join(this.dir, key.split('/')[0])).catch(() => {});
+  }
+}
+
+// The same layout as objects under prefix in an S3 bucket (s3.mjs), served by CloudFront. Frames are immutable and
+// indexes short-lived in the Cache-Control each object carries.
+export class S3Backend {
+  constructor(bucket, prefix = 'timelapse/') { Object.assign(this, { bucket, prefix }); }
+
+  async *scan() {
+    const seen = new Set();
+    for await (const object of this.bucket.list(this.prefix)) {
+      const match = FRAME_KEY.exec(object.key.slice(this.prefix.length));
+      if (!match) continue;
+      const key = `${match[1]}/${match[2]}`;
+      if (!seen.has(key)) { seen.add(key); yield { key }; }
+      yield { key, day: match[3], hhmm: match[4], size: object.size };
+    }
+  }
+
+  put(path, data) {
+    const frame = path.endsWith('.jpg');
+    return this.bucket.put(this.prefix + path, data, { contentType: frame ? 'image/jpeg' : 'application/json',
+      cacheControl: frame ? FRAME_CACHE : INDEX_CACHE });
+  }
+
+  removeDay(key, day, hhmms) { return this.bucket.deleteMany(hhmms.map(hhmm => `${this.prefix}${key}/${day}/${hhmm}.jpg`)); }
+  removeFrame(key, day, hhmm) { return this.bucket.deleteMany([`${this.prefix}${key}/${day}/${hhmm}.jpg`]); }
+  removeCamera(key) { return this.bucket.deleteMany([`${this.prefix}${key}/index.json`]); }
+}
+
+// Runs tasks a few at a time.
+async function pool(items, limit, task) {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    for (let item; (item = queue.shift()) !== undefined;) await task(item);
+  }));
+}
+
+// Frames in storage, kept in memory so indexes and the size cap need no listing after start. backend is a FileBackend
+// or an S3Backend; dir alone means a FileBackend there.
 export class TimelapseStore {
-  constructor({ dir, keepDays = 3, maxBytes = 4 * 1024 ** 3, interval = INTERVAL, quiet = null }) {
-    Object.assign(this, { dir, keepDays, maxBytes, interval, quiet });
+  constructor({ dir, backend = new FileBackend(dir), keepDays = 3, maxBytes = 4 * 1024 ** 3, interval = INTERVAL, quiet = null,
+    writers = 8 }) {
+    Object.assign(this, { backend, keepDays, maxBytes, interval, quiet, writers });
     this.cameras = new Map();   // "<resortId>/<slug>" -> Map(day -> Map(hhmm -> bytes))
     this.names = new Map();     // "<resortId>/<slug>" -> catalog name, for its index
     this.dirty = new Set();
@@ -161,23 +240,9 @@ export class TimelapseStore {
   }
 
   async load() {
-    await mkdir(this.dir, { recursive: true });
-    for (const resort of await list(this.dir)) {
-      if (!resort.isDirectory() || !RESORT_ID.test(resort.name)) continue;
-      for (const camera of await list(join(this.dir, resort.name))) {
-        if (!camera.isDirectory() || !SLUG.test(camera.name)) continue;
-        const key = `${resort.name}/${camera.name}`;
-        for (const day of await list(join(this.dir, key))) {
-          if (!day.isDirectory() || !DAY_DIR.test(day.name)) continue;
-          for (const file of await list(join(this.dir, key, day.name))) {
-            const path = join(this.dir, key, day.name, file.name);
-            if (file.name.startsWith('.') && file.name.endsWith('.tmp')) { await rm(path, { force: true }); continue; }
-            const match = FRAME.exec(file.name);
-            if (match && file.isFile()) this.record(key, day.name, match[1], (await stat(path)).size);
-          }
-        }
-        this.dirty.add(key);
-      }
+    for await (const entry of this.backend.scan()) {
+      if (entry.day) this.record(entry.key, entry.day, entry.hhmm, entry.size);
+      else this.dirty.add(entry.key);
     }
   }
 
@@ -203,9 +268,7 @@ export class TimelapseStore {
   async save(camera, slot, jpeg) {
     const { day, hhmm } = kst(slot);
     this.names.set(camera.key, camera.name);
-    const dir = join(this.dir, camera.key, day);
-    await mkdir(dir, { recursive: true });
-    await writeAtomic(join(dir, `${hhmm}.jpg`), jpeg);
+    await this.backend.put(`${camera.key}/${day}/${hhmm}.jpg`, jpeg);
     this.record(camera.key, day, hhmm, jpeg.length);
   }
 
@@ -213,7 +276,7 @@ export class TimelapseStore {
     const days = this.cameras.get(key);
     const frames = days?.get(day);
     if (!frames) return;
-    await rm(join(this.dir, key, day), { recursive: true, force: true });
+    await this.backend.removeDay(key, day, [...frames.keys()]);
     for (const size of frames.values()) this.bytes -= size;
     days.delete(day);
     this.dirty.add(key);
@@ -222,10 +285,10 @@ export class TimelapseStore {
   async removeFrame(key, day, hhmm) {
     const frames = this.cameras.get(key)?.get(day);
     if (!frames?.has(hhmm)) return;
-    await rm(join(this.dir, key, day, `${hhmm}.jpg`), { force: true });
+    if (frames.size === 1) return this.removeDay(key, day);
+    await this.backend.removeFrame(key, day, hhmm);
     this.bytes -= frames.get(hhmm);
     frames.delete(hhmm);
-    if (!frames.size) await this.removeDay(key, day);
     this.dirty.add(key);
   }
 
@@ -249,25 +312,32 @@ export class TimelapseStore {
   // Rewrites the index of each camera whose frames changed, removes cameras left without frames, and writes the
   // manifest the site reads to decide which cameras get a timelapse button.
   async publish(now = Date.now()) {
-    for (const key of this.dirty) {
-      const frames = this.frames(key);
-      if (!frames.length) {
-        this.cameras.delete(key);
-        await rm(join(this.dir, key), { recursive: true, force: true });
-        await rmdir(join(this.dir, key.split('/')[0])).catch(() => {});
-        continue;
-      }
-      const index = { name: this.names.get(key) ?? null, interval: this.interval / 1000, frames };
-      await writeAtomic(join(this.dir, key, 'index.json'), JSON.stringify(index));
-    }
+    const dirty = [...this.dirty];
     this.dirty.clear();
+    const failed = [];
+    await pool(dirty, this.writers, async key => {
+      try {
+        const frames = this.frames(key);
+        if (!frames.length) {
+          await this.backend.removeCamera(key);
+          this.cameras.delete(key);
+          return;
+        }
+        const index = { name: this.names.get(key) ?? null, interval: this.interval / 1000, frames };
+        await this.backend.put(`${key}/index.json`, JSON.stringify(index));
+      } catch (error) {
+        failed.push(`${key}: ${error.message}`);
+        this.dirty.add(key);   // Written again at the next publish.
+      }
+    });
     const cameras = {};
     for (const key of [...this.cameras.keys()].sort()) {
       const frames = this.frames(key);
-      cameras[key] = { frames: frames.length, first: frames[0], last: frames.at(-1) };
+      if (frames.length) cameras[key] = { frames: frames.length, first: frames[0], last: frames.at(-1) };
     }
-    await writeAtomic(join(this.dir, 'index.json'), JSON.stringify({ updated: new Date(now).toISOString(),
+    await this.backend.put('index.json', JSON.stringify({ updated: new Date(now).toISOString(),
       interval: this.interval / 1000, quiet: this.quiet?.spec ?? null, cameras }));
+    if (failed.length) throw new Error(`${failed.length} index writes failed, first ${failed[0]}`);
   }
 }
 
@@ -281,19 +351,28 @@ export class Timelapse {
     this.timer = null;
     this.running = null;
     this.stopped = false;
+    this.loaded = false;
     this.last = null;
   }
 
   // A directory that cannot be read or written still gets its captures scheduled, so /healthz shows why they fail.
   async start() {
     try {
-      await this.store.load();
+      await this.load();
       try { for (const camera of timelapseCameras(await this.readCatalog())) this.store.names.set(camera.key, camera.name); } catch (_) {}
       await this.store.publish(this.now());
     } catch (error) {
       this.log.error?.(`timelapse: ${error.message}`);
     }
     this.schedule();
+  }
+
+  // Until the stored frames are listed in full, nothing is captured or published: indexes written from a partial
+  // listing would hide the frames it missed, and the cap and the expiry could not reach them.
+  async load() {
+    if (this.loaded) return;
+    await this.store.load();
+    this.loaded = true;
   }
 
   schedule() {
@@ -338,6 +417,7 @@ export class Timelapse {
     const result = { slot: new Date(slot).toISOString(), started: this.now(), finished: 0, captured: 0, failed: {} };
     this.running = result;
     try {
+      await this.load();
       const cameras = timelapseCameras(await this.readCatalog());
       for (const camera of cameras) this.store.names.set(camera.key, camera.name);
       const groups = new Map();
@@ -359,7 +439,11 @@ export class Timelapse {
         }
       };
       await Promise.all(Array.from({ length: this.concurrency }, worker));
-      await this.store.enforce(this.now());
+      // Frames whose deletion fails stay listed, so the next slot tries again; publishing goes ahead regardless.
+      try { await this.store.enforce(this.now()); } catch (error) {
+        result.enforceError = String(error?.message || error);
+        this.log.error?.(`timelapse: ${result.enforceError}`);
+      }
       await this.store.publish(this.now());
     } catch (error) {
       result.error = String(error?.message || error);
