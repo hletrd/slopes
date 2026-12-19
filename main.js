@@ -193,8 +193,9 @@ document.addEventListener('DOMContentLoaded', async function () {
   const siteNotice = document.querySelector('.site-notice');
   if (siteNotice) {
     const setNoticeOffset = () => {
-      const margin = parseFloat(getComputedStyle(siteNotice).marginBottom) || 0;
-      document.documentElement.style.setProperty('--notice-offset', `${siteNotice.offsetHeight + margin}px`);
+      const height = siteNotice.offsetHeight;
+      const margin = height ? parseFloat(getComputedStyle(siteNotice).marginBottom) || 0 : 0;
+      document.documentElement.style.setProperty('--notice-offset', `${height + margin}px`);
     };
     setNoticeOffset();
     new ResizeObserver(setNoticeOffset).observe(siteNotice);

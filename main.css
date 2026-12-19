@@ -63,6 +63,11 @@ h2 {
   text-decoration: underline;
 }
 
+/* The High1 notice shows only on the home page and on High1's own pages. */
+.main-content:has(.content-section.active:not(#default-message):not(#high1):not([id^="high1-"])) .site-notice {
+  display: none;
+}
+
 body.light-mode .site-notice {
   border-color: #d4a72c;
   background: #fff8e1;
