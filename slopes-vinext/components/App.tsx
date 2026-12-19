@@ -246,6 +246,8 @@ const InfoModal = React.memo(function InfoModal({ open, onClose }: InfoModalProp
             <li>{t("info.a2_1")}</li>
             <li>{t("info.a2_2")}</li>
           </ul>
+          <p>{t("info.q4")}</p>
+          <p>{t("info.a4")}</p>
           <p>{t("info.q3")}</p>
           <p>{t("info.a3")}</p>
           <ul>
