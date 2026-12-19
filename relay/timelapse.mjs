@@ -61,11 +61,12 @@ export function youtubeId(url) {
 }
 
 // Cameras with a picture the relay can reach: HLS, YouTube live, Vivaldi and still images. Offline cameras, links and
-// iframes are skipped. Each camera is keyed by "<resortId>/<slug>".
+// iframes are skipped, and so are resorts marked open_link, which the relay does not fetch from at all (High1 blocks
+// it). Each camera is keyed by "<resortId>/<slug>".
 export function timelapseCameras(catalog) {
   const cameras = new Map();
   for (const resort of catalog) {
-    if (!RESORT_ID.test(resort.id || '')) continue;
+    if (!RESORT_ID.test(resort.id || '') || resort.open_link) continue;
     for (const camera of resort.links || []) {
       if (camera.offline || !camera.name || !camera.video) continue;
       const type = camera.video_type;

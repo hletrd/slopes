@@ -6,7 +6,8 @@ const resorts = JSON.parse(await readFile(new URL('../links.json', import.meta.u
 const cameras = new Set();
 const allowedHosts = new Set();
 const imageUrls = new Set();
-for (const resort of resorts) for (const camera of resort.links || []) {
+// A resort marked open_link plays from its official pages, so the relay accepts none of its cameras (High1 blocks it).
+for (const resort of resorts) for (const camera of resort.open_link ? [] : resort.links || []) {
   if (camera.video_type === 'image') {
     // Only the exact picture URL is proxied, never other paths on the camera.
     const url = new URL(camera.video);

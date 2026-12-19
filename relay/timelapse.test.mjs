@@ -75,7 +75,7 @@ test('camera slugs come from the resort id and name, not the catalog position', 
   assert.equal(new Set(all).size, all.length);
 });
 
-test('the catalog yields HLS, YouTube, Vivaldi and still cameras, without offline cameras or links', () => {
+test('the catalog yields HLS, YouTube, Vivaldi and still cameras, without offline cameras, links or open_link resorts', () => {
   const cameras = timelapseCameras([
     { id: 'high1', open_link: true, links: [{ name: 'H', video: 'http://59.30.12.195:1935/live/_definst_/ch1.stream/playlist.m3u8' }] },
     { id: 'o2resort', links: [{ name: 'O', video: '/stream_proxy/http/118.46.149.144:8080/ramdisk/cam0.m3u8' }] },
@@ -89,7 +89,6 @@ test('the catalog yields HLS, YouTube, Vivaldi and still cameras, without offlin
     { id: 'Bad Id', links: [{ name: 'Z', video: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', video_type: 'youtube' }] },
   ]);
   assert.deepEqual(cameras.map(({ resortId, name, kind, source }) => [resortId, name, kind, source]), [
-    ['high1', 'H', 'hls', 'http://59.30.12.195:1935/live/_definst_/ch1.stream/playlist.m3u8'],
     ['o2resort', 'O', 'hls', 'http://118.46.149.144:8080/ramdisk/cam0.m3u8'],
     ['chubu', 'Y', 'youtube', 'n4G4iQTme1g'],
     ['chubu', 'S', 'image', 'http://219.111.32.218:8088/-wvhttp-01-/image.cgi?v=jpg:1280x720'],
