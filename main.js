@@ -189,6 +189,16 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   const infoButton = document.getElementById('infoButton');
   const infoModal = document.getElementById('infoModal');
+
+  const siteNotice = document.querySelector('.site-notice');
+  if (siteNotice) {
+    const setNoticeOffset = () => {
+      const margin = parseFloat(getComputedStyle(siteNotice).marginBottom) || 0;
+      document.documentElement.style.setProperty('--notice-offset', `${siteNotice.offsetHeight + margin}px`);
+    };
+    setNoticeOffset();
+    new ResizeObserver(setNoticeOffset).observe(siteNotice);
+  }
   const closeInfoModal = document.getElementById('closeInfoModal');
 
   infoButton.addEventListener('click', function () {
