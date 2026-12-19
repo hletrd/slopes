@@ -24,16 +24,18 @@ services:
       # Every relayed HLS camera in the catalog downloads continuously; viewers are served from this cache.
       RELAY_WARM_CATALOG: /app/www/links.json
       RELAY_CACHE_MB: "1024"
-      # One frame per camera every 10 minutes (07:00-00:50 KST), kept 3 days and at most 4 GiB; nginx serves
-      # www/timelapse at /timelapse/. See relay/README.md.
-      TIMELAPSE_DIR: /app/timelapse
+      # One frame per camera every 10 minutes (07:00-00:50 KST), kept 30 days and at most 20 GiB in S3; CloudFront
+      # serves them. secrets/timelapse-s3.env holds the writer's AWS key. See relay/README.md.
+      TIMELAPSE_S3_BUCKET: atik-slopes-timelapse
+      TIMELAPSE_S3_REGION: ap-northeast-2
       TIMELAPSE_QUIET: "01:00-06:50"
-      TIMELAPSE_DAYS: "3"
-      TIMELAPSE_MAX_MB: "4096"
+      TIMELAPSE_DAYS: "30"
+      TIMELAPSE_MAX_MB: "20480"
+    env_file:
+      - ./secrets/timelapse-s3.env
     volumes:
       - ./config.json:/app/relay/config.json:ro
       - ./www:/app/www:ro
-      - ./www/timelapse:/app/timelapse
     read_only: true
     mem_limit: 3g
     cpus: 4
