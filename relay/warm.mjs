@@ -13,10 +13,11 @@ const RELAY_PATH = /^\/relay\/hls\/(https?)\/([^/]+)(\/.*)$/;
 // The HTTP server keeps the process alive; these timers must not.
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms).unref());
 
-// HLS cameras in links.json that play through the relay (HTTP, or a certificate browsers reject).
+// HLS cameras in links.json that play through the relay (HTTP, or a certificate browsers reject). A resort marked
+// "warm": false is left out: its cameras are fetched only while someone watches (High1 blocked the round-the-clock pull).
 export function relayedStreams(catalog) {
   const streams = new Set();
-  for (const resort of catalog) for (const camera of resort.links || []) {
+  for (const resort of catalog) for (const camera of resort.warm === false ? [] : resort.links || []) {
     const video = camera.video || '';
     if (!/\.m3u8(?:\?|$)/.test(video)) continue;
     const url = new URL(video.replace(/^\/stream_proxy\/(https?)\//, '$1://'));

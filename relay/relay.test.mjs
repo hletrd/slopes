@@ -778,7 +778,7 @@ test('warm cameras are the relayed HLS ones, and relay paths map back to sources
     { video: 'https://live.yongpyong.co.kr/cam01/index.m3u8' },
     { video: 'TW0014A15451:1', video_type: 'vivaldi' },
     { video: 'https://www.youtube.com/embed/x' },
-  ] }, { links: null }];
+  ] }, { links: null }, { warm: false, links: [{ video: 'http://59.30.12.195:1935/live/_definst_/ch2.stream/playlist.m3u8' }] }];
   assert.deepEqual(relayedStreams(catalog), ['http://59.30.12.195:1935/live/_definst_/ch1.stream/playlist.m3u8',
     'http://118.46.149.144:8080/ramdisk/cam0.m3u8']);
   assert.equal(sourceOf('/relay/hls/http/59.30.12.195:1935/live/_definst_/ch1.stream/chunklist_w9.m3u8', 'http://x/'),
