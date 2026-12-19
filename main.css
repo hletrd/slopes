@@ -63,9 +63,13 @@ h2 {
   text-decoration: underline;
 }
 
-/* The High1 notice shows only on the home page and on High1's own pages. */
-.main-content:has(.content-section.active:not(#default-message):not(#high1):not([id^="high1-"])) .site-notice {
+/* The High1 notice is hidden until a High1 page is open, so other pages never flash it while loading. */
+.site-notice {
   display: none;
+}
+
+.main-content:has(.content-section.active:is(#high1, [id^="high1-"])) .site-notice {
+  display: block;
 }
 
 body.light-mode .site-notice {
