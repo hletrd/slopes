@@ -299,6 +299,7 @@ test('the relay captures warm cameras from cache and direct cameras with one pla
   const until = Date.now() + 5000;
   while (!fetches.includes('http://warm.example/cam/2.ts') && Date.now() < until) await sleep(5);
   const warmFetches = fetches.filter(href => href.includes('warm.example')).length;
+  relay.timelapse.deadline = Infinity;   // The current slot may be more than eight minutes old.
   await relay.timelapse.run(slotOf(Date.now()));
   const { last } = relay.timelapse;
   assert.equal(last.captured, 2, JSON.stringify(last));
