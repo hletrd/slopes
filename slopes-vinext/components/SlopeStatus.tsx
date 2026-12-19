@@ -129,6 +129,7 @@ export function SlopeStatus({ status, officialUrl }: { status?: ResortSlopeStatu
             {t("slopeStatus.official")}
           </a>
         )}
+        <p className="slope-status-disclaimer">{t("slopeStatus.disclaimer")}</p>
       </div>
     </details>
   );

@@ -3131,6 +3131,12 @@ body.light-mode .location-name.clickable:hover {
   color: #6ea8fe;
 }
 
+.slope-status-disclaimer {
+  margin: 8px 0 0;
+  color: #8a8a8a;
+  font-size: 0.8rem;
+}
+
 /* Slope map (slope-map.mjs) */
 .slope-map {
   position: relative;
@@ -3914,6 +3920,10 @@ body.light-mode .slope-status-notice {
 
 body.light-mode .slope-status-source {
   color: #1b6abf;
+}
+
+body.light-mode .slope-status-disclaimer {
+  color: #6b7280;
 }
 
 /* Official resort pages (links.json "info"), under the resort title */

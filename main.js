@@ -1574,6 +1574,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       link.rel = 'noopener noreferrer';
       body.appendChild(link);
     }
+    body.appendChild(element('p', 'slope-status-disclaimer', t('slopeStatus.disclaimer')));
     details.appendChild(body);
 
     const title = section.querySelector('.resort-info-links') || section.querySelector('h2');
