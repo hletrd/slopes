@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     { saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame },
     { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations, wetBulbTemperature, canMakeSnow },
     { SLOPE_SESSIONS, currentOperatingPhase, formatStatusTime, isStatusVisible, itemDisplayName, levelClass, scheduleSlots, sortStatusItems },
-    { hasTimelapse, loadTimelapseManifest, openTimelapse },
+    { hasTimelapse, loadTimelapseManifest, openTimelapse, timelapseBase },
   ] = await Promise.all([
     import('./stream-routing.mjs'), import('./resort-bookmarks.mjs'), import('./save-image.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs'),
     import('./timelapse-viewer.mjs')
@@ -3029,20 +3029,20 @@ document.addEventListener('DOMContentLoaded', async function () {
   function addTimelapseButton(container, resort, webcamIndex) {
     const webcam = (resort.links || resort.webcams || [])[webcamIndex];
     if (!webcam || !webcam.name) return;
-    hasTimelapse(resort.id, webcam.name, relayBase).then(available => {
+    hasTimelapse(resort.id, webcam.name, timelapseBase()).then(available => {
       if (!available || !container.isConnected || container.querySelector('.timelapse-button')) return;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'timelapse-button';
       button.innerHTML = `<i class="bi bi-clock-history" aria-hidden="true"></i>${t('timelapse.button')}`;
       button.addEventListener('click', async function () {
-        const manifest = await loadTimelapseManifest(relayBase);
+        const manifest = await loadTimelapseManifest(timelapseBase());
         const [start, end] = (manifest && manifest.quiet ? manifest.quiet : '').split('-');
         openTimelapse({
           resortId: resort.id,
           name: webcam.name,
           title: getWebcamName(resort, webcamIndex, webcam.name),
-          base: relayBase,
+          base: timelapseBase(),
           text: {
             title: t('timelapse.title'),
             play: t('timelapse.play'),

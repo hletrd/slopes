@@ -19,8 +19,7 @@ test('the player shows the last 24 hours or one day', () => {
 });
 
 test('cards get a button only for cameras the manifest lists, read from ski.atik.kr on GitHub Pages', async t => {
-  assert.equal(timelapseBase('hletrd.github.io'), 'https://ski.atik.kr');
-  assert.equal(timelapseBase('ski.atik.kr'), '');
+  assert.equal(timelapseBase(), 'https://d3186ur4dt774d.cloudfront.net');
   const requests = [];
   const original = globalThis.fetch;
   globalThis.fetch = async url => {
