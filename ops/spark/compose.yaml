@@ -19,9 +19,10 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    # The folder, not single files: deploy.sh replaces files by renaming, which a file mount would not follow.
+    command: ["nginx", "-c", "/etc/nginx/slopes/nginx.conf", "-g", "daemon off;"]
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/ski.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx:/etc/nginx/slopes:ro
       - ./certs:/etc/nginx/certs:ro
       - ./www:/var/www/ski:ro
     read_only: true
