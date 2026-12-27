@@ -4,7 +4,7 @@ FROM node:26-bookworm-slim AS node
 FROM python:3.14-slim
 ARG SUPERCRONIC_URL=https://github.com/aptible/supercronic/releases/download/v0.2.52/supercronic-linux-arm64
 ARG SUPERCRONIC_SHA256=24b5a952bd025cb4d49f900b9c68e3d7c525e155296b08457cb9bc6514be2a1d
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl \
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl libatomic1 \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL "$SUPERCRONIC_URL" -o /usr/local/bin/supercronic \
     && echo "$SUPERCRONIC_SHA256  /usr/local/bin/supercronic" | sha256sum -c - \
