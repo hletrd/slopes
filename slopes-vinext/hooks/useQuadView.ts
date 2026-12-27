@@ -60,5 +60,8 @@ export function useQuadView() {
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);
 
-  return { quadSelections, updateQuadSelection, isOpen, open, close };
+  // Reads storage again after something else rewrote it (applyReorders).
+  const reloadQuadSelections = useCallback(() => setQuadSelections(loadSelections()), []);
+
+  return { quadSelections, updateQuadSelection, isOpen, open, close, reloadQuadSelections };
 }

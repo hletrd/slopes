@@ -97,5 +97,8 @@ export function useFavorites() {
     []
   );
 
-  return { favorites, isFavorite, toggleFavorite, reorderFavorites };
+  // Reads storage again after something else rewrote it (applyReorders).
+  const reloadFavorites = useCallback(() => setFavorites(loadFavorites()), []);
+
+  return { favorites, isFavorite, toggleFavorite, reorderFavorites, reloadFavorites };
 }

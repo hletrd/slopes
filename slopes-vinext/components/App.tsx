@@ -17,6 +17,7 @@ import { SlopeMap } from "@/components/SlopeMap";
 import { useResortBookmarks } from "@/hooks/useResortBookmarks";
 import { ForecastView } from "@/components/ForecastView";
 import { isStatusVisible } from "../../slope-status.mjs";
+import { applyReorders } from "../../webcam-reorders.mjs";
 
 declare const grecaptcha: any;
 
@@ -1103,8 +1104,8 @@ export function App({
     setDataSaver((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true);
   }, []);
   const autoplay = settings.autoplay && (!dataSaver || settings.autoplayOnDataSaver === true);
-  const { favorites, isFavorite, toggleFavorite, reorderFavorites } = useFavorites();
-  const { quadSelections, updateQuadSelection, isOpen: quadOpen, open: openQuad, close: closeQuad } = useQuadView();
+  const { favorites, isFavorite, toggleFavorite, reorderFavorites, reloadFavorites } = useFavorites();
+  const { quadSelections, updateQuadSelection, isOpen: quadOpen, open: openQuad, close: closeQuad, reloadQuadSelections } = useQuadView();
   const { t, language, setLanguage, getResortName: getResortNameI18n, getWebcamName: getWebcamNameI18n } = useI18n();
   useServiceWorker();
   const { canInstall, promptInstall, isStandalone } = usePWAInstall();
@@ -1193,7 +1194,13 @@ export function App({
             ? { ...resort, links: (resort.links ?? []).map((wc) => wc.link ? { ...wc, video: wc.link, video_type: "link" as const } : wc) }
             : resort);
         };
-        setResorts(await load("/links.json").catch(() => load(`${import.meta.env.BASE_URL}links.json`)));
+        const loaded = await load("/links.json").catch(() => load(`${import.meta.env.BASE_URL}links.json`));
+        // Saved favorites and quad slots hold catalog positions; move them if a resort's cameras were reordered.
+        if (applyReorders(loaded, localStorage)) {
+          reloadFavorites();
+          reloadQuadSelections();
+        }
+        setResorts(loaded);
       } catch {
         setResortsError(true);
       } finally {

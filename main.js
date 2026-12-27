@@ -30,9 +30,10 @@ document.addEventListener('DOMContentLoaded', async function () {
     { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations, wetBulbTemperature, canMakeSnow },
     { SLOPE_SESSIONS, currentOperatingPhase, formatStatusTime, isStatusVisible, itemDisplayName, levelClass, scheduleSlots, sortStatusItems },
     { hasTimelapse, loadTimelapseManifest, openTimelapse, timelapseBase },
+    { applyReorders },
   ] = await Promise.all([
     import('./stream-routing.mjs'), import('./resort-bookmarks.mjs'), import('./save-image.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs'),
-    import('./timelapse-viewer.mjs')
+    import('./timelapse-viewer.mjs'), import('./webcam-reorders.mjs')
   ]);
   await i18n.init();
 
@@ -3185,7 +3186,13 @@ document.addEventListener('DOMContentLoaded', async function () {
       })
       .then(responseData => {
         if (Array.isArray(responseData) && responseData.length > 0) {
-          initializeResorts(responseData.map(openLinkResort));
+          const resorts = responseData.map(openLinkResort);
+          // Saved favorites and quad slots hold catalog positions; move them if a resort's cameras were reordered.
+          if (applyReorders(resorts, localStorage)) {
+            favorites = loadFavorites();
+            quadSelections = loadQuadState();
+          }
+          initializeResorts(resorts);
 
           return initialWeatherDataPromise.then(existingWeatherData => {
             if (existingWeatherData) {
