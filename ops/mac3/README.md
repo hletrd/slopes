@@ -1,4 +1,6 @@
-# ski.atik.kr on Mac mini #3
+# ski.atik.kr on Mac mini #3 (retired)
+
+Since 2026-12-27 the stack runs on DGX Spark gb10-shared-0: see `ops/spark/README.md`. mac3's `nginx/ski.conf` now only forwards viewers whose DNS still points at mac3 to the Spark. `cron/` and `runner/` here are still the images the Spark builds.
 
 Since 2026-12-09 everything behind `ski.atik.kr` except the GitHub Pages site runs on Mac mini #3 (`ssh mac3`), in the Compose project `slopes` at `~/flash-shared/slopes-relay`. Operations, secrets, troubleshooting and rebuild steps are in nas-ops: `docs/knowledge-graph/services/slopes.md`.
 

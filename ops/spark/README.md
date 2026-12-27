@@ -7,7 +7,7 @@ Mac mini #3 for the faster line, and because High1 blocks mac3's address.
 | File | Deployed as |
 |---|---|
 | `compose.yaml` | `~/slopes/compose.yaml`: `slopes-nginx`, `slopes-relay`, `slopes-php`, `slopes-cron`, `slopes-runner` |
-| `nginx/nginx.conf`, `nginx/ski.conf` | Config of `slopes-nginx`, which takes 80 and 443 directly |
+| `nginx/nginx.conf`, `nginx/ski.conf` | Config of `slopes-nginx`, which takes 80 and 443 directly; mounted as a folder so a deploy's renamed files are seen |
 | `../mac3/cron/` | Image for the scheduled jobs in `ops/cron/` (supercronic, `crontab`) |
 | `../mac3/runner/` | Self-hosted GitHub Actions runner `mac3-slopes` for `static.yml` (the registration kept its name) |
 | `letsencrypt.sh` | Certificate by Cloudflare DNS-01; weekly from the host crontab |
@@ -31,7 +31,7 @@ DNS only, never proxied, so video leaves this line directly.
 
 `config.json` (relay allowlist, `node relay/make-config.mjs`), `secrets/` (API keys, timelapse S3 writer),
 `acme/` (Cloudflare token and certbot state), `certs/`, `www/` (files the cron jobs write), `cron-data/`,
-`runner-data/` (runner registration), `.env`.
+`runner-data/` (runner registration, owned by uid 1001, the runner image's user), `.env`.
 
 ## High1
 

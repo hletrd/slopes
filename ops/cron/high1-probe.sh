@@ -1,6 +1,6 @@
 #!/bin/sh
-# Once a day, one request to a High1 camera playlist from this address, to see whether High1's firewall still blocks it
-# (since 2026-12-09). The relay sends High1 nothing while links.json marks it open_link; remove this job with the flag.
+# Once a day, one request to a High1 camera playlist from this address, to see whether High1's firewall blocks it. It
+# blocked OCI and then mac3; the relay on the Spark fetches High1 only while someone watches (warm: false in links.json).
 main() {
   set -eu
   base=${SLOPES_CRON_HOME:-/home/ubuntu/slopes-cron}
