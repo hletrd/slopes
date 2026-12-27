@@ -1,0 +1,111 @@
+# ski.atik.kr on DGX Spark gb10-shared-0 (Seongsu office). Deployed to ~/slopes; see ops/spark/README.md.
+# The office router forwards WAN 80 and 443 here, so nginx takes viewers directly and sees their real addresses.
+name: slopes
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  nginx:
+    <<: *hardening
+    image: nginx:1.29-alpine
+    container_name: slopes-nginx
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]   # workers drop to the nginx user
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ski.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+      - ./www:/var/www/ski:ro
+    read_only: true
+    tmpfs: [/var/cache/nginx, /run]
+    mem_limit: 512m
+    networks: [slopes]
+
+  relay:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: relay/Dockerfile
+    image: slopes-relay:local
+    container_name: slopes-relay
+    ports:
+      - "127.0.0.1:8790:8790"   # /healthz from the host
+    environment:
+      # Every relayed HLS camera in the catalog downloads continuously, except resorts marked warm: false (High1),
+      # which are fetched only while someone watches. Viewers are served from this cache.
+      RELAY_WARM_CATALOG: /app/www/links.json
+      RELAY_CACHE_MB: "1024"
+      # One frame per camera every 10 minutes (07:00-00:50 KST), kept 30 days and at most 20 GiB in S3; CloudFront
+      # serves them. secrets/timelapse-s3.env holds the writer's AWS key. See relay/README.md.
+      TIMELAPSE_S3_BUCKET: atik-slopes-timelapse
+      TIMELAPSE_S3_REGION: ap-northeast-2
+      TIMELAPSE_QUIET: "01:00-06:50"
+      TIMELAPSE_DAYS: "30"
+      TIMELAPSE_MAX_MB: "20480"
+    env_file:
+      - ./secrets/timelapse-s3.env
+    volumes:
+      - ./config.json:/app/relay/config.json:ro
+      - ./www:/app/www:ro
+    read_only: true
+    mem_limit: 3g
+    cpus: 4
+    pids_limit: 512
+    networks: [slopes]
+
+  php:
+    <<: *hardening
+    image: php:8.5-fpm-alpine
+    container_name: slopes-php
+    cap_add: [CHOWN, SETGID, SETUID]   # php-fpm drops its workers to www-data
+    volumes:
+      - ./www:/var/www/ski:ro
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    networks: [slopes]
+
+  cron:
+    <<: *hardening
+    build: cron
+    image: slopes-cron:local
+    container_name: slopes-cron
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - ./www:/var/www/ski
+      - ./secrets:/srv/slopes-cron/secrets:ro
+      - ./cron-data/repo:/srv/slopes-cron/repo
+      - ./cron-data/state:/srv/slopes-cron/state
+      - ./cron-data/status:/srv/slopes-cron/status
+      - ./cron-data/weather:/srv/slopes-cron/weather
+    mem_limit: 1g
+    networks: [slopes]
+
+  runner:
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    build: runner
+    image: slopes-runner:local
+    container_name: slopes-runner
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+    volumes:
+      - ./runner-data:/state
+    mem_limit: 4g
+    cpus: 4
+
+networks:
+  slopes:
+    name: slopes
