@@ -75,9 +75,10 @@ test('camera slugs come from the resort id and name, not the catalog position', 
   assert.equal(new Set(all).size, all.length);
 });
 
-test('the catalog yields HLS, YouTube, Vivaldi and still cameras, without offline cameras, links or open_link resorts', () => {
+test('the catalog yields HLS, YouTube, Vivaldi and still cameras, without offline cameras, links, open_link or timelapse: false resorts', () => {
   const cameras = timelapseCameras([
     { id: 'high1', open_link: true, links: [{ name: 'H', video: 'http://59.30.12.195:1935/live/_definst_/ch1.stream/playlist.m3u8' }] },
+    { id: 'mona', timelapse: false, links: [{ name: 'M', video: 'https://live.yongpyong.co.kr/cam01/index.m3u8' }] },
     { id: 'o2resort', links: [{ name: 'O', video: '/stream_proxy/http/118.46.149.144:8080/ramdisk/cam0.m3u8' }] },
     { id: 'chubu', links: [
       { name: 'Y', video: 'https://www.youtube.com/live/n4G4iQTme1g', video_type: 'youtube' },
