@@ -955,7 +955,7 @@ function HomeContent({
       <div className="text-center p-4">
         <h2>{t("home.title") || "Live Ski Resort Webcams"}</h2>
         <p className="lead" style={{ fontSize: "1.1rem" }}>
-          {t("nav.selectResort") || "Select a ski resort or camera from the menu on the left."}
+          {t("nav.selectResort") || "Select a ski resort or camera from the menu."}
         </p>
         <HomeIntro onBugReport={onBugReport} buildInfo={buildInfo} />
       </div>
