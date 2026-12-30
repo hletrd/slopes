@@ -81,6 +81,11 @@ services:
     container_name: slopes-cron
     environment:
       TZ: Asia/Seoul
+    # KMA's API name answers with 203.247.96.25 or 203.247.91.39 in turn (TTL about 30 s). The office line reaches
+    # only the first (no ping, HTTP or HTTPS to .91.39 from the Spark or the router since at least 2026-12-30, while
+    # other networks reach both), so every request failed while resolvers handed out the second.
+    extra_hosts:
+      - "apihub.kma.go.kr:203.247.96.25"
     volumes:
       - ./www:/var/www/ski
       - ./secrets:/srv/slopes-cron/secrets:ro
