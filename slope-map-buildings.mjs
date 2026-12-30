@@ -80,7 +80,8 @@ export function standTops(ring, ground, facing, metres, exaggeration) {
 }
 
 // `toWorld` maps a grid point to the terrain. Everything goes into two meshes, so a village costs two draw calls.
-export function createBuildings(THREE, renderer, buildings, toWorld, exaggeration) {
+// `materials` ({ walls(map), roofs() }) dresses them in the scene's own materials; without it they are plain Lambert.
+export function createBuildings(THREE, renderer, buildings, toWorld, exaggeration, materials = null) {
   const walls = { position: [], color: [], uv: [] }, roofs = { position: [], color: [] };
   const triangle = (target, color, ...corners) => {
     for (const corner of corners) { target.position.push(...corner); target.color.push(color.r, color.g, color.b); }
@@ -163,15 +164,19 @@ export function createBuildings(THREE, renderer, buildings, toWorld, exaggeratio
 
   const group = new THREE.Group();
   const texture = facade(THREE, renderer);
-  const add = (source, options) => {
+  const add = (source, material) => {
     const geometry = new THREE.BufferGeometry();
     for (const [name, size] of [['position', 3], ['color', 3], ['uv', 2]]) {
       if (source[name]) geometry.setAttribute(name, new THREE.Float32BufferAttribute(source[name], size));
     }
     geometry.computeVertexNormals();
-    group.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#2a2a2a', side: THREE.DoubleSide, ...options })));
+    group.add(new THREE.Mesh(geometry, material));
   };
-  if (walls.position.length) { add(walls, { map: texture }); add(roofs, {}); }
+  const plain = options => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#2a2a2a', side: THREE.DoubleSide, ...options });
+  if (walls.position.length) {
+    add(walls, materials ? materials.walls(texture) : plain({ map: texture }));
+    add(roofs, materials ? materials.roofs() : plain({}));
+  }
   return {
     group,
     dispose() {

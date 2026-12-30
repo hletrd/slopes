@@ -5,7 +5,7 @@
 // Three.js loads only when a 3D view opens; both builds below are the same jsDelivr module, so OrbitControls
 // shares the one Three.js instance.
 import { createBuildings } from './slope-map-buildings.mjs';
-import { bitmapCanvas, createAtmosphere, createPonds, createPost, createSnowfall, groundCanvas, hazeMaterial, isPhone, loadGround, loadRenderAddons, terrainMaterial } from './slope-map-render.mjs';
+import { bitmapCanvas, buildingMaterials, createAtmosphere, createPonds, createPost, createSnowfall, groundCanvas, hazeMaterial, isPhone, loadGround, loadRenderAddons, terrainMaterial } from './slope-map-render.mjs';
 import { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark } from './resort-bookmarks.mjs';
 import { saveImage } from './save-image.mjs';
 import { SLOPE_SESSIONS, currentOperatingPhase } from './slope-status.mjs';
@@ -47,7 +47,7 @@ const SNOW_DARK = [224, 229, 238];
 const SNOW_FROST = 0.45;
 const SNOW_AROUND = { line: 45, outline: 25, lift: 12, blur: 30 };
 // The 3D terrain's snow cover: the runs' traced outlines themselves, with this soft edge in metres.
-const RUN_SNOW_EDGE = 6;
+const RUN_SNOW_EDGE = 8;
 
 const LEVEL_TO_DIFFICULTY = [
   [/익스트림|파크|park/i, 'freeride'],
@@ -213,8 +213,31 @@ function pathData(points, closed) {
 
 // A run's outline rings (with holes), or the polygon of an area run; null for a bare line.
 function runRings(run) {
-  if (run.outline?.length) return run.outline;
+  if (run.outline?.length) {
+    if (!smoothedOutlines.has(run.outline)) smoothedOutlines.set(run.outline, run.outline.map(smoothRing));
+    return smoothedOutlines.get(run.outline);
+  }
   return run.area && run.points.length >= 3 ? [run.points] : null;
+}
+
+// The traced outlines follow the 10 m pixels of the scenes they came from, in steps. Each ring is evened out (two
+// passes of a 1-2-1 average around it) and its corners cut once (Chaikin), so edges run smooth on the map and in 3D.
+const smoothedOutlines = new WeakMap();
+export function smoothRing(ring) {
+  if (ring.length < 4) return ring;
+  const closed = ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1];
+  let points = closed ? ring.slice(0, -1) : ring.slice();
+  for (let pass = 0; pass < 2; pass++) {
+    points = points.map((point, i) => {
+      const [previous, next] = [points[(i + points.length - 1) % points.length], points[(i + 1) % points.length]];
+      return [(previous[0] + 2 * point[0] + next[0]) / 4, (previous[1] + 2 * point[1] + next[1]) / 4];
+    });
+  }
+  points = points.flatMap((point, i) => {
+    const next = points[(i + 1) % points.length];
+    return [[0.75 * point[0] + 0.25 * next[0], 0.75 * point[1] + 0.25 * next[1]], [0.25 * point[0] + 0.75 * next[0], 0.25 * point[1] + 0.75 * next[1]]];
+  });
+  return closed ? [...points, points[0]] : points;
 }
 
 // Strokes and dots are sized for an ordinary resort and shrink on smaller ones, down to the ski jumps.
@@ -790,6 +813,10 @@ function runSnowCanvas(meta, width, height, scale) {
   mask.height = height;
   const drawing = mask.getContext('2d');
   const m = metres => metres / meta.metersPerPixel;
+  // The shader reads the red channel, so the canvas starts black: on a transparent one the blurred rim keeps full white
+  // and only its alpha fades, which made every pixel the blur touched count as snow.
+  drawing.fillStyle = '#000';
+  drawing.fillRect(0, 0, width, height);
   drawing.filter = `blur(${m(RUN_SNOW_EDGE) * scale}px)`;
   drawing.setTransform(scale, 0, 0, scale, 0, 0);
   drawing.lineCap = drawing.lineJoin = 'round';
@@ -1328,7 +1355,9 @@ export async function mountSlopeMap(container, options) {
       const groundMap = () => (previewing ? (snowMap ||= makeTexture(snowCanvas(data, 2, dark, Math.max(0, rim)))) : reliefMap);
       const photoMap = ground && makeTexture(groundCanvas(ground.photo, meta.width, meta.height, Math.max(0, rim)));
       const aoMap = ground && new THREE.CanvasTexture(bitmapCanvas(ground.ao));
-      const snowMaskMap = ground && new THREE.CanvasTexture(runSnowCanvas(meta, meta.width * 4, meta.height * 4, 4));
+      // About 2.5 m a texel, within the GPU's texture limit.
+      const snowScale = Math.min(6, Math.floor(4096 / Math.max(meta.width, meta.height)));
+      const snowMaskMap = ground && new THREE.CanvasTexture(runSnowCanvas(meta, meta.width * snowScale, meta.height * snowScale, snowScale));
       // Woods above about three quarters of the runs' height range get a light frosting.
       const snowLine = (lowest.h + 0.75 * (highest.h - lowest.h) - low) * EXAGGERATION;
       const material = ground
@@ -1377,7 +1406,7 @@ export async function mountSlopeMap(container, options) {
       }
       scene.add(lifts);
 
-      const buildings = createBuildings(THREE, renderer, meta.buildings || [], toWorld, EXAGGERATION);
+      const buildings = createBuildings(THREE, renderer, meta.buildings || [], toWorld, EXAGGERATION, buildingMaterials(THREE, atmosphere.uniforms));
       buildings.group.traverse(object => { if (object.isMesh) object.castShadow = object.receiveShadow = true; });
       scene.add(buildings.group);
 

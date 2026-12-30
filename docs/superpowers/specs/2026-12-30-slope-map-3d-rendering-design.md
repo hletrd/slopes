@@ -103,3 +103,15 @@ several resorts in both themes.
   scene (C-correction with the scene's sun angles and the elevation grid), then the median. Leaf-off woods read as
   winter, and the credit is Copernicus alone. Shading finer than the 30 m elevation stays, from the same SSE side as
   the scene's sun.
+
+## Revision 2 (snow edges in steps; buildings)
+
+- The snow mask was white on a transparent canvas, and the shader reads its red channel: the blurred rim kept full
+  white and only its alpha faded, so every pixel the blur touched was snow and the edge fell on texel steps. The
+  canvas now starts black; the mask is about 2.5 m a texel with an 8 m soft rim, and the edge wanders with coarse
+  noise. That bug, not only the margins, was why the first snow reached so far past the runs.
+- Traced outlines follow the scenes' 10 m pixels. `smoothRing` (two 1-2-1 averages and one Chaikin pass) evens them
+  for the 2D map, the run overlay and the snow alike.
+- Buildings take `buildingMaterials`: standard materials in the scene's light and haze; facade panes are glass
+  (roughness 0.08, mirroring the sky through the IBL), and in the dark theme about one room in three is lit; roofs
+  hold snow up to about 45 degrees. Interior mapping is still left out: windows are a few pixels except up close.

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boundingRectangle, standTops, wallBase } from '../../slope-map-buildings.mjs';
-import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, previewFrom, fallLine, previewPitch, inSight, minimapSvg, minimapPose, minimapPoint, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
+import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, previewFrom, fallLine, previewPitch, inSight, minimapSvg, minimapPose, minimapPoint, smoothRing, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -352,4 +352,15 @@ test('the minimap draws runs in their colours, retired ones grey-brown, with str
   assert.equal((svg.match(/<path /g) || []).length, (svg.match(/non-scaling-stroke/g) || []).length);
   // Retired runs draw first, under the ones in use.
   assert.ok(svg.indexOf(RETIRED_COLOR) < svg.indexOf(DIFFICULTY_COLORS.expert));
+});
+
+test('run outlines lose their pixel steps but keep their place and closure', () => {
+  // A 10 x 4 rectangle whose long sides zigzag by 1 like pixel steps.
+  const ring = [[0, 0], [2, 1], [4, 0], [6, 1], [8, 0], [10, 0], [10, 4], [8, 4], [6, 3], [4, 4], [2, 3], [0, 4], [0, 0]];
+  const smooth = smoothRing(ring);
+  assert.deepEqual(smooth[0], smooth.at(-1));
+  const top = smooth.filter(([x, y]) => x > 2 && x < 8 && y < 2).map(([, y]) => y);
+  assert.ok(Math.max(...top) - Math.min(...top) < 0.5, `steps left: ${Math.max(...top) - Math.min(...top)}`);
+  const cx = smooth.reduce((sum, [x]) => sum + x, 0) / smooth.length;
+  assert.ok(Math.abs(cx - 5) < 0.5);
 });
