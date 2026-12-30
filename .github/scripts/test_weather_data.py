@@ -48,7 +48,7 @@ TM,-999,-999,-999,-999,-999,-999
 
     def test_request_uses_five_minute_samples_within_a_one_hour_window(self):
         response = Mock(status_code=200, text='#START7777\n202611210410,-3,50,1,0,-999,-999\n#7777END')
-        with patch.object(weather.requests, 'get', return_value=response) as get:
+        with patch.object(weather, 'kma_get', return_value=response) as get:
             result = weather.fetch_weather_data_for_location(37, 127, 'Base', 'Resort', 'test-key')
         params = get.call_args.kwargs['params']
         start = datetime.strptime(params['tm1'], '%Y%m%d%H%M')
@@ -60,8 +60,17 @@ TM,-999,-999,-999,-999,-999,-999
 
     def test_all_missing_response_keeps_previous_valid_data_instead_of_success(self):
         response = Mock(status_code=200, text='#START7777\n202611210410,-999,-999,-999,-999,-999,-999\n#7777END')
-        with patch.object(weather.requests, 'get', return_value=response):
+        with patch.object(weather, 'kma_get', return_value=response):
             self.assertIsNone(weather.fetch_weather_data_for_location(37, 127, 'Base', 'Resort', 'test-key'))
+
+    def test_kma_requests_reuse_one_connection_per_worker_with_a_short_connect_timeout(self):
+        weather._kma_local.__dict__.clear()
+        with patch.object(weather.requests.Session, 'get', return_value=Mock()) as get:
+            weather.kma_get('https://example.test/a')
+            first = weather._kma_local.session
+            weather.kma_get('https://example.test/b')
+        self.assertIs(weather._kma_local.session, first)
+        self.assertEqual(get.call_args.kwargs['timeout'][0], 5)
 
     def test_legacy_cache_is_cleaned_without_changing_observation_time(self):
         rows = weather.clean_weather_rows([
@@ -153,7 +162,7 @@ TM,-999,-999,-999,-999,-999,-999
     # The pages derive the wet-bulb temperature, which decides snowmaking, from temperature and humidity.
     def test_humidity_reaches_observations_and_forecasts(self):
         response = Mock(status_code=200, text='#START7777\n202611210410,-3.5,48.4,1,0,-999,-999\n#7777END')
-        with patch.object(weather.requests, 'get', return_value=response) as get:
+        with patch.object(weather, 'kma_get', return_value=response) as get:
             result = weather.fetch_weather_data_for_location(37, 127, 'Base', 'Resort', 'test-key')
         self.assertIn('hm', get.call_args.kwargs['params']['obs'].split(','))
         self.assertEqual(result['data'][0]['humidity'], 48.4)

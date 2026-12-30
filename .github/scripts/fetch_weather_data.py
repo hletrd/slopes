@@ -21,6 +21,19 @@ dotenv.load_dotenv()
 HOURS = 1
 INTERVAL = 5
 WEATHER_FIELDS = ('temperature', 'humidity', 'wind_speed', 'rainfall', 'snow_cover', 'snowfall_3hr')
+# KMA drops some new connections when a burst arrives, and each one used to
+# wait the full timeout. Each worker keeps one connection alive instead.
+KMA_WORKERS = 12
+KMA_TIMEOUT = (5, 20)
+KMA_RETRY_DELAYS = (3, 8)
+_kma_local = threading.local()
+
+
+def kma_get(url, **kwargs):
+  session = getattr(_kma_local, 'session', None)
+  if session is None:
+    session = _kma_local.session = requests.Session()
+  return session.get(url, timeout=KMA_TIMEOUT, **kwargs)
 
 
 def weather_value(field, value):
@@ -143,7 +156,7 @@ def fetch_weather_data_for_location(lat, lon, location_name, resort_name, auth_k
             'itv': INTERVAL, 'help': 0, 'authKey': auth_key}
 
   try:
-    response = requests.get(base_url, params=params, timeout=30)
+    response = kma_get(base_url, params=params)
 
     if response.status_code == 403:
       print(f"Received 403 Forbidden from API for {location_name}")
@@ -750,15 +763,15 @@ def main():
     print(f"Fetching weather data for {full_name}")
 
     result = None
-    for attempt in range(2):
+    for delay in (*KMA_RETRY_DELAYS, None):
       result = fetch_weather_data_for_location(
         lat, lon, location_name, resort_name, auth_key, is_north_korea=is_north_korea
       )
 
-      if result:
+      if result or delay is None:
         break
-      elif attempt == 0:
-        print(f"Retrying to fetch weather data for {full_name}...")
+      print(f"Retrying to fetch weather data for {full_name} in {delay}s...")
+      time.sleep(delay)
 
     if result:
       key = f"{resort_name}:{location_name}"
@@ -773,7 +786,7 @@ def main():
           nonlocal new_locations
           new_locations += 1
 
-  with ThreadPoolExecutor(max_workers=40) as executor:
+  with ThreadPoolExecutor(max_workers=KMA_WORKERS) as executor:
     for task in fetch_tasks:
       resort_name, location_name, lat, lon, full_name, is_north_korea = task
       executor.submit(fetch_location_data, resort_name, location_name, lat, lon, full_name, is_north_korea)
