@@ -163,16 +163,15 @@ ${NOISE}`)
   vec3 woods = mix(vec3(luma) * vec3(1.12, 1.0, 0.84) * 1.1, photo, 0.6);
   slopeRock = smoothstep(0.42, 0.62, steep + (coarse - 0.5) * 0.25);
   vec3 rock = vec3(0.26, 0.25, 0.24) * (0.7 + 0.6 * fine);
-  // The traced run outlines also take in woods between runs: inside them, snow lies where the photo shows a clearing.
-  float clearing = smoothstep(0.03, 0.055, luma);
-  float runs = texture2D(uSnowMask, vMapUv).r * clearing;
-  float high = smoothstep(uSnowLine, uSnowLine + 260.0, vSlopeWorld.y + (coarse - 0.5) * 140.0);
-  float snow = max(runs, high * mix(0.4, 0.85, uSnowBoost));
-  snow = max(snow, uSnowBoost * (0.12 + 0.3 * coarse));
-  snow *= 1.0 - smoothstep(0.55, 0.8, steep);
-  slopeSnow = smoothstep(0.18, 0.62, snow + (mix(coarse, fine, 0.3) - 0.5) * 0.4);
+  // Snow lies on the runs only, within their traced outlines; the woods above the snow line, and all of them while
+  // standing on a run, are frosted instead, the crowns staying dark.
+  float runs = texture2D(uSnowMask, vMapUv).r;
+  slopeSnow = smoothstep(0.3, 0.7, runs + (fine - 0.5) * 0.25);
+  float high = smoothstep(uSnowLine, uSnowLine + 300.0, vSlopeWorld.y + (coarse - 0.5) * 160.0);
+  float frost = max(high * 0.35, uSnowBoost * 0.3) * (1.0 - slopeCanopy * 0.6) * (1.0 - smoothstep(0.55, 0.8, steep));
   vec3 white = vec3(0.84, 0.87, 0.92) * (0.96 + 0.05 * fine);
   vec3 bare = mix(woods * (0.62 + 0.6 * slopeCanopy), rock * (0.9 + 0.2 * fine), slopeRock * 0.85);
+  bare = mix(bare, vec3(0.8, 0.83, 0.88), frost);
 #ifdef USE_AOMAP
   bare *= mix(1.0, texture2D(aoMap, vAoMapUv).r, 0.45);
 #endif

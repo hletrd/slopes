@@ -46,6 +46,8 @@ const SNOW_LIGHT = [246, 249, 253];
 const SNOW_DARK = [224, 229, 238];
 const SNOW_FROST = 0.45;
 const SNOW_AROUND = { line: 45, outline: 25, lift: 12, blur: 30 };
+// The 3D terrain's snow cover: the runs' traced outlines themselves, with this soft edge in metres.
+const RUN_SNOW_EDGE = 6;
 
 const LEVEL_TO_DIFFICULTY = [
   [/익스트림|파크|park/i, 'freeride'],
@@ -780,6 +782,30 @@ function snowCanvas(data, scale, dark, fade = 0) {
   return ground;
 }
 
+// White on the runs in use, exactly within their traced outlines (runs without one get a band 25 m wide), at `scale`
+// canvas pixels a grid pixel: the 3D terrain shader lays its snow there. Retired and never opened runs stay bare.
+function runSnowCanvas(meta, width, height, scale) {
+  const mask = document.createElement('canvas');
+  mask.width = width;
+  mask.height = height;
+  const drawing = mask.getContext('2d');
+  const m = metres => metres / meta.metersPerPixel;
+  drawing.filter = `blur(${m(RUN_SNOW_EDGE) * scale}px)`;
+  drawing.setTransform(scale, 0, 0, scale, 0, 0);
+  drawing.lineCap = drawing.lineJoin = 'round';
+  drawing.fillStyle = drawing.strokeStyle = '#fff';
+  for (const run of meta.runs) {
+    if (run.retired || run.unopened) continue;
+    const rings = runRings(run);
+    if (rings) drawing.fill(new Path2D(ringsPath(rings)), 'evenodd');
+    else {
+      drawing.lineWidth = m(25);
+      drawing.stroke(new Path2D(pathData(run.points)));
+    }
+  }
+  return mask;
+}
+
 // White where the run preview's snow lies (see SNOW_AROUND), on a canvas of the given size at `scale` canvas pixels a
 // grid pixel; the 3D terrain shader reads it as its snow cover too.
 function snowMaskCanvas(meta, width, height, scale) {
@@ -1302,9 +1328,9 @@ export async function mountSlopeMap(container, options) {
       const groundMap = () => (previewing ? (snowMap ||= makeTexture(snowCanvas(data, 2, dark, Math.max(0, rim)))) : reliefMap);
       const photoMap = ground && makeTexture(groundCanvas(ground.photo, meta.width, meta.height, Math.max(0, rim)));
       const aoMap = ground && new THREE.CanvasTexture(bitmapCanvas(ground.ao));
-      const snowMaskMap = ground && new THREE.CanvasTexture(snowMaskCanvas(meta, meta.width * 3, meta.height * 3, 3));
-      // Woods above about half the runs' height range get a frosting of snow.
-      const snowLine = (lowest.h + 0.55 * (highest.h - lowest.h) - low) * EXAGGERATION;
+      const snowMaskMap = ground && new THREE.CanvasTexture(runSnowCanvas(meta, meta.width * 4, meta.height * 4, 4));
+      // Woods above about three quarters of the runs' height range get a light frosting.
+      const snowLine = (lowest.h + 0.75 * (highest.h - lowest.h) - low) * EXAGGERATION;
       const material = ground
         ? terrainMaterial(THREE, { map: photoMap, aoMap, snowMask: snowMaskMap, snowLine, phone, uniforms: atmosphere.uniforms })
         : hazeMaterial(THREE, { map: reliefMap, transparent: true, roughness: 0.95 }, atmosphere.uniforms);
