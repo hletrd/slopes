@@ -109,6 +109,7 @@ function atmosphereUniforms(THREE) {
     uSunColor: { value: new THREE.Color(SUN_COLOR) },
     uHaze: { value: 0.16 },
     uHazeDistance: { value: 14000 },
+    uNight: { value: 0 },
   };
 }
 
@@ -166,7 +167,8 @@ ${NOISE}`)
   // Snow lies on the runs only, within their traced outlines; the woods above the snow line, and all of them while
   // standing on a run, are frosted instead, the crowns staying dark.
   float runs = texture2D(uSnowMask, vMapUv).r;
-  slopeSnow = smoothstep(0.3, 0.7, runs + (fine - 0.5) * 0.25);
+  // The edge wanders with the coarse noise, a few metres either way, and fades over the mask's soft rim.
+  slopeSnow = smoothstep(0.2, 0.8, runs + (coarse - 0.5) * 0.3);
   float high = smoothstep(uSnowLine, uSnowLine + 300.0, vSlopeWorld.y + (coarse - 0.5) * 160.0);
   float frost = max(high * 0.35, uSnowBoost * 0.3) * (1.0 - slopeCanopy * 0.6) * (1.0 - smoothstep(0.55, 0.8, steep));
   vec3 white = vec3(0.84, 0.87, 0.92) * (0.96 + 0.05 * fine);
@@ -201,6 +203,60 @@ ${NOISE}`)
   material.customProgramCacheKey = () => `slope-terrain-${phone ? 3 : 4}`;
   material.userData.uniforms = own;
   return material;
+}
+
+// The buildings (slope-map-buildings.mjs): walls tiled with one window a bay, whose glass is smooth enough to mirror the
+// sky and whose rooms light up here and there in the dark theme; roofs under snow where they are flat enough to hold
+// it. Both take vertex colours and sit in the same light and haze as the terrain.
+export function buildingMaterials(THREE, uniforms) {
+  const walls = map => {
+    const material = new THREE.MeshStandardMaterial({ map, vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+    material.onBeforeCompile = shader => {
+      patchHaze(shader, uniforms);
+      shader.uniforms.uNight = uniforms.uNight;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+uniform float uNight;
+float slopeGlass = 0.0;
+float slopeWindowHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
+        // The facade texture is white wall around a blue-grey pane: the pane is glass.
+        .replace('#include <map_fragment>', `vec4 slopeFacade = texture2D(map, vMapUv);
+slopeGlass = 1.0 - smoothstep(0.62, 0.85, slopeFacade.r);
+#include <map_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.2, 0.26), slopeGlass * 0.7);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.85, 0.08, slopeGlass);')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+  // One in three rooms lit at night, warm and a little uneven.
+  float room = slopeWindowHash(floor(vMapUv) + vec2(floor(vSlopeWorld.x * 0.05), floor(vSlopeWorld.z * 0.05)) * 7.0);
+  totalEmissiveRadiance += uNight * slopeGlass * step(0.66, room) * mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.86, 0.62), fract(room * 13.0)) * 1.4;
+}`);
+    };
+    material.customProgramCacheKey = () => 'slope-walls';
+    return material;
+  };
+  const roofs = () => {
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8, metalness: 0 });
+    material.onBeforeCompile = shader => {
+      patchHaze(shader, uniforms);
+      shader.defines = { ...shader.defines, SLOPE_OCTAVES: 3 };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+float slopeSnow = 0.0;
+${NOISE}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  // Snow stays on roofs up to about 45 degrees, thinning toward the edges of that and in patches.
+  float patches = slopeFbm(vSlopeWorld.xz * 0.6);
+  slopeSnow = smoothstep(0.68, 0.86, abs(vSlopeNormal.y) + (patches - 0.5) * 0.25);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.94) * (0.95 + 0.08 * patches), slopeSnow);
+}`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.8, 0.5, slopeSnow);');
+    };
+    material.customProgramCacheKey = () => 'slope-roofs';
+    return material;
+  };
+  return { walls, roofs };
 }
 
 // Any other standard material that should sit in the same haze.
@@ -272,6 +328,7 @@ export function createAtmosphere(THREE, { Sky }, renderer, scene, { dark, span, 
     fill.intensity = next ? 0.35 : 0.55;
     uniforms.uSunColor.value.set(next ? '#9aa6b8' : SUN_COLOR);
     uniforms.uHaze.value = next ? 0.08 : 0.16;
+    uniforms.uNight.value = next ? 1 : 0;
   };
   setTheme(dark);
   return {
