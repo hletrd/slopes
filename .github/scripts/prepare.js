@@ -48,7 +48,7 @@ const filesToCopy = {
   json: ['manifest.json', 'manifest-slope-map.json', 'weather-map-base.json'],
   resources: ['preview.png', 'favicon.ico'],
   xml: ['sitemap.xml', 'robots.txt'],
-  modules: ['stream-routing.mjs', 'save-image.mjs', 'resort-bookmarks.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-map-buildings.mjs', 'slope-map-text.mjs', 'slope-map-app.mjs', 'slope-status.mjs', 'weather-map.mjs', 'weather-map-app.mjs', 'timelapse-slug.mjs', 'timelapse-viewer.mjs', 'webcam-reorders.mjs']
+  modules: ['stream-routing.mjs', 'save-image.mjs', 'resort-bookmarks.mjs', 'weather-data.mjs', 'slope-map.mjs', 'slope-map-buildings.mjs', 'slope-map-render.mjs', 'slope-map-text.mjs', 'slope-map-app.mjs', 'slope-status.mjs', 'weather-map.mjs', 'weather-map-app.mjs', 'timelapse-slug.mjs', 'timelapse-viewer.mjs', 'webcam-reorders.mjs']
 };
 
 const screenshots = [
@@ -245,7 +245,8 @@ async function copyLangFiles() {
   }
 }
 
-// Slope map data built by build_slope_maps.py: geometry JSON and Terrarium elevation PNGs.
+// Slope map data built by build_slope_maps.py and build_slope_imagery.py: geometry JSON, Terrarium elevation PNGs,
+// and the 3D view's imagery (JPEG) and ambient occlusion (PNG).
 async function copyMaps() {
   const sourceDir = path.join(ROOT_DIR, 'maps');
   const destDir = path.join(DIST_DIR, 'maps');
@@ -255,7 +256,7 @@ async function copyMaps() {
     const sourcePath = path.join(sourceDir, file);
     if (fs.statSync(sourcePath).isDirectory()) continue;
     if (/\.(json|webmanifest)$/.test(file)) await minifyJsonFile(sourcePath, path.join(destDir, file));
-    else if (file.endsWith('.png')) await copyFile(sourcePath, path.join(destDir, file));
+    else if (/\.(png|jpg)$/.test(file)) await copyFile(sourcePath, path.join(destDir, file));
   }
 }
 

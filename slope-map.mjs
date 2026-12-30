@@ -5,6 +5,7 @@
 // Three.js loads only when a 3D view opens; both builds below are the same jsDelivr module, so OrbitControls
 // shares the one Three.js instance.
 import { createBuildings } from './slope-map-buildings.mjs';
+import { bitmapCanvas, createAtmosphere, createPonds, createPost, createSnowfall, groundCanvas, hazeMaterial, isPhone, loadGround, loadRenderAddons, terrainMaterial } from './slope-map-render.mjs';
 import { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark } from './resort-bookmarks.mjs';
 import { saveImage } from './save-image.mjs';
 import { SLOPE_SESSIONS, currentOperatingPhase } from './slope-status.mjs';
@@ -576,13 +577,14 @@ const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b
 // Open runs are bold; closed runs keep their difficulty colour but fade and dash. Retired runs and lifts, closed for good,
 // draw in RETIRED_COLOR under the rest, whatever the day's status says; runs that never opened draw so too, but dashed and
 // fainter. The 3D view leaves out the buildings, since they stand on the terrain there.
-export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [], buildings = true } = {}) {
+export function buildSvg(meta, matches, { language = 'ko', labels = true, size, osmNames = true, liftMatches = [], buildings = true, snow = 1, water = 1 } = {}) {
   const scale = drawingScale(meta);
   const m = metres => metres * scale / meta.metersPerPixel;
   const [left, top, right, bottom] = meta.focus || [0, 0, meta.width, meta.height];
   const [width, height] = size || [right - left, bottom - top];
   const parts = [`<svg xmlns="${SVG_NS}" viewBox="${left} ${top} ${right - left} ${bottom - top}" width="${width}" height="${height}">`];
-  for (const { points } of meta.water || []) parts.push(`<path d="${pathData(points, true)}" fill="#8fc1e3"/>`);
+  // `water` thins the ponds where the 3D view puts mirrors on them.
+  for (const { points } of meta.water || []) parts.push(`<path d="${pathData(points, true)}" fill="#8fc1e3" fill-opacity="${water}"/>`);
   for (const { points } of meta.parking || []) parts.push(`<path d="${pathData(points, true)}" fill="#aab4c4" stroke="#7d8aa0" stroke-width="${m(2)}"/>`);
   for (const [colour, extra] of [['#8d949e', 4], ['#f7f7f5', 0]]) {
     for (const { points, minor } of meta.roads || []) parts.push(`<path d="${pathData(points)}" fill="none" stroke="${colour}" stroke-width="${m((minor ? 5 : 8) + extra)}" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -612,7 +614,8 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
       continue;
     }
     const closed = state === 'closed';
-    parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${closed ? 0.6 : 1}" stroke="#fff" stroke-opacity="${closed ? 0.6 : 1}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
+    // `snow` thins the white of the run areas where the 3D terrain shader lays its own snow under them.
+    if (snow > 0) parts.push(`<path d="${ringsPath(rings)}" fill="#fff" fill-rule="evenodd" fill-opacity="${(closed ? 0.6 : 1) * snow}" stroke="#fff" stroke-opacity="${(closed ? 0.6 : 1) * snow}" stroke-width="${m(9)}" stroke-linejoin="round"/>`);
     parts.push(`<path d="${ringsPath(rings)}" fill="${color}" fill-rule="evenodd" fill-opacity="${closed ? 0.06 : 0.16}" stroke="${color}" stroke-opacity="${closed ? 0.7 : 1}" stroke-width="${m(closed ? 4 : 6)}" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(24)} ${m(16)}"` : ''}/>`);
     if (!run.area) parts.push(`<path d="${pathData(run.points)}" fill="none" stroke="${color}" stroke-opacity="${closed ? 0.4 : 0.9}" stroke-width="${m(closed ? 5 : 7)}" stroke-linecap="round" stroke-linejoin="round"${closed ? ` stroke-dasharray="${m(32)} ${m(22)}"` : ''}/>`);
   }
@@ -768,13 +771,25 @@ function snowCanvas(data, scale, dark, fade = 0) {
   context.drawImage(snow, 0, 0);
   // Drawn at one pixel a grid pixel and stretched, so the edge stays soft where the canvas has no blur filter.
   const shrink = Math.min(1, 1 / scale);
+  const mask = snowMaskCanvas(meta, Math.ceil(ground.width * shrink), Math.ceil(ground.height * shrink), scale * shrink);
+  const snowContext = snow.getContext('2d');
+  snowContext.globalCompositeOperation = 'destination-in';
+  snowContext.drawImage(mask, 0, 0, snow.width, snow.height);
+  context.globalAlpha = 1;
+  context.drawImage(snow, 0, 0);
+  return ground;
+}
+
+// White where the run preview's snow lies (see SNOW_AROUND), on a canvas of the given size at `scale` canvas pixels a
+// grid pixel; the 3D terrain shader reads it as its snow cover too.
+function snowMaskCanvas(meta, width, height, scale) {
   const mask = document.createElement('canvas');
-  mask.width = Math.ceil(ground.width * shrink);
-  mask.height = Math.ceil(ground.height * shrink);
+  mask.width = width;
+  mask.height = height;
   const drawing = mask.getContext('2d');
   const m = metres => metres / meta.metersPerPixel;
-  drawing.filter = `blur(${m(SNOW_AROUND.blur) * scale * shrink}px)`;
-  drawing.setTransform(scale * shrink, 0, 0, scale * shrink, 0, 0);
+  drawing.filter = `blur(${m(SNOW_AROUND.blur) * scale}px)`;
+  drawing.setTransform(scale, 0, 0, scale, 0, 0);
   drawing.lineCap = drawing.lineJoin = 'round';
   drawing.fillStyle = drawing.strokeStyle = '#fff';
   for (const run of meta.runs) {
@@ -792,12 +807,7 @@ function snowCanvas(data, scale, dark, fade = 0) {
   }
   drawing.lineWidth = m(SNOW_AROUND.lift * 2);
   for (const lift of meta.lifts) drawing.stroke(new Path2D(pathData(lift.points)));
-  const snowContext = snow.getContext('2d');
-  snowContext.globalCompositeOperation = 'destination-in';
-  snowContext.drawImage(mask, 0, 0, snow.width, snow.height);
-  context.globalAlpha = 1;
-  context.drawImage(snow, 0, 0);
-  return ground;
+  return mask;
 }
 
 async function svgImage(svg) {
@@ -1072,13 +1082,13 @@ export async function mountSlopeMap(container, options) {
   }
 
   // The runs and lifts, rasterized for the mesh over the focus area, whose vertices sit at pixel centres.
-  async function overlayTexture(maxSide) {
+  async function overlayTexture(maxSide, snow = 1, water = 1) {
     const [width, height] = [focus[2] - focus[0], focus[3] - focus[1]];
     const scale = maxSide / Math.max(width, height);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round((width - 1) * scale);
     canvas.height = Math.round((height - 1) * scale);
-    const overlay = await svgImage(buildSvg(meta, matches, { language, labels: false, buildings: false, size: [Math.round(width * scale), Math.round(height * scale)], osmNames, liftMatches }));
+    const overlay = await svgImage(buildSvg(meta, matches, { language, labels: false, buildings: false, size: [Math.round(width * scale), Math.round(height * scale)], osmNames, liftMatches, snow, water }));
     canvas.getContext('2d').drawImage(overlay, -0.5 * scale, -0.5 * scale, width * scale, height * scale);
     return canvas;
   }
@@ -1193,7 +1203,7 @@ export async function mountSlopeMap(container, options) {
   // Everything slow (module import, relief and SVG rasterizing) happens before any GPU object exists, so a view
   // abandoned mid-load leaves nothing to clean up. From the renderer on, setup is synchronous.
   async function show3d(isCurrent) {
-    const [THREE, { OrbitControls }] = await Promise.all([import(THREE_URL), import(ORBIT_URL)]);
+    const [THREE, { OrbitControls }, addons, ground] = await Promise.all([import(THREE_URL), import(ORBIT_URL), loadRenderAddons(), loadGround(id, base)]);
     if (!isCurrent()) return null;
 
     let lowest = null, highest = null;
@@ -1205,7 +1215,11 @@ export async function mountSlopeMap(container, options) {
       }
     }
     const textureSide = TEXTURE_MAX();
-    const firstOverlay = await overlayTexture(textureSide);
+    // Over the photo the shader lays the snow, so the run areas keep only a trace of white.
+    const overlaySnow = ground ? 0.15 : 1;
+    // Desktops put mirrors on the ponds (createPonds), which show through a light tint.
+    const overlayWater = isPhone() ? 1 : 0.3;
+    const firstOverlay = await overlayTexture(textureSide, overlaySnow, overlayWater);
     if (!isCurrent()) return null;
 
     let renderer = null;
@@ -1219,9 +1233,11 @@ export async function mountSlopeMap(container, options) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+      const phone = isPhone();
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(dark ? '#1b2230' : '#cfe3f3');
-      scene.fog = new THREE.Fog(scene.background);
+      scene.fog = new THREE.Fog('#c3d6e6');
+      // Sky, sun, shadows and haze (slope-map-render.mjs).
+      const atmosphere = createAtmosphere(THREE, addons, renderer, scene, { dark, span: Math.max(width, depth), phone });
 
       const geometry = new THREE.PlaneGeometry(width, depth, meta.width - 1, meta.height - 1);
       geometry.rotateX(-Math.PI / 2);
@@ -1238,11 +1254,21 @@ export async function mountSlopeMap(container, options) {
       const rim = 0.45 * Math.min(focus[0], focus[1], meta.width - focus[2], meta.height - focus[3]);
       const terrainRelief = () => reliefCanvas(data, 2, dark, undefined, Math.max(0, rim));
       // The run preview lays snow over the ground (see setPreviewing); it is drawn the first time it is needed.
-      let reliefMap = makeTexture(terrainRelief());
+      // The baked photo where there is one, winterized in the shader; otherwise the drawn relief, which the run
+      // preview swaps for snow.
+      let reliefMap = ground ? null : makeTexture(terrainRelief());
       let snowMap = null;
       const groundMap = () => (previewing ? (snowMap ||= makeTexture(snowCanvas(data, 2, dark, Math.max(0, rim)))) : reliefMap);
-      const material = new THREE.MeshLambertMaterial({ map: reliefMap, transparent: true });
+      const photoMap = ground && makeTexture(groundCanvas(ground.photo, meta.width, meta.height, Math.max(0, rim)));
+      const aoMap = ground && new THREE.CanvasTexture(bitmapCanvas(ground.ao));
+      const snowMaskMap = ground && new THREE.CanvasTexture(snowMaskCanvas(meta, meta.width * 3, meta.height * 3, 3));
+      // Woods above about half the runs' height range get a frosting of snow.
+      const snowLine = (lowest.h + 0.55 * (highest.h - lowest.h) - low) * EXAGGERATION;
+      const material = ground
+        ? terrainMaterial(THREE, { map: photoMap, aoMap, snowMask: snowMaskMap, snowLine, phone, uniforms: atmosphere.uniforms })
+        : hazeMaterial(THREE, { map: reliefMap, transparent: true, roughness: 0.95 }, atmosphere.uniforms);
       const terrainMesh = new THREE.Mesh(geometry, material);
+      terrainMesh.castShadow = terrainMesh.receiveShadow = true;
       scene.add(terrainMesh);
 
       // The runs lie on a second mesh that repeats the terrain's triangles under the focus area, so their texture
@@ -1260,16 +1286,14 @@ export async function mountSlopeMap(container, options) {
         const source = (focus[1] + Math.floor(i / columns)) * meta.width + focus[0] + i % columns;
         overlayGeometry.attributes.normal.setXYZ(i, geometry.attributes.normal.getX(source), geometry.attributes.normal.getY(source), geometry.attributes.normal.getZ(source));
       }
-      const overlayMaterial = new THREE.MeshLambertMaterial({
+      const overlayMaterial = hazeMaterial(THREE, {
         map: makeTexture(firstOverlay), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      });
+        roughness: 0.75,
+      }, atmosphere.uniforms);
       const overlayMesh = new THREE.Mesh(overlayGeometry, overlayMaterial);
       overlayMesh.renderOrder = 1;
+      overlayMesh.receiveShadow = true;
       scene.add(overlayMesh);
-      scene.add(new THREE.HemisphereLight('#ffffff', '#7d8a96', 1.6));
-      const sun = new THREE.DirectionalLight('#ffffff', 1.3);
-      sun.position.set(-width, Math.max(width, depth), -depth);
-      scene.add(sun);
 
       const toWorld = (x, y, lift = 0) => new THREE.Vector3(
         (x - meta.width / 2) * mpp,
@@ -1287,7 +1311,24 @@ export async function mountSlopeMap(container, options) {
       scene.add(lifts);
 
       const buildings = createBuildings(THREE, renderer, meta.buildings || [], toWorld, EXAGGERATION);
+      buildings.group.traverse(object => { if (object.isMesh) object.castShadow = object.receiveShadow = true; });
       scene.add(buildings.group);
+
+      // Mirrors on the largest ponds (desktops only: each draws the scene again) and the run preview's snowfall.
+      const pondArea = points => Math.abs(points.reduce((sum, [x, y], i) => {
+        const [nextX, nextY] = points[(i + 1) % points.length];
+        return sum + x * nextY - nextX * y;
+      }, 0) / 2) * mpp * mpp;
+      const ponds = phone ? null : createPonds(THREE, addons, (meta.water || [])
+        .filter(({ points }) => points.length > 2 && pondArea(points) > 1500)
+        .sort((a, b) => pondArea(b.points) - pondArea(a.points)).slice(0, 3)
+        .map(({ points }) => ({
+          ring: points.map(([x, y]) => [(x - meta.width / 2) * mpp, (y - meta.height / 2) * mpp]),
+          height: (Math.min(...points.map(([x, y]) => heightAt(data, x, y))) - low) * EXAGGERATION + 0.4,
+        })));
+      if (ponds) scene.add(ponds.group);
+      const snowfall = createSnowfall(THREE, { phone });
+      scene.add(snowfall.points);
 
       const highlightMaterial = new THREE.LineBasicMaterial({ color: '#ffd43b' });
       let highlightLine = null;
@@ -1302,6 +1343,8 @@ export async function mountSlopeMap(container, options) {
       const defaultPos = defaultTarget.clone().addScaledVector(downhill, reach * 0.8).add(new THREE.Vector3(0, reach * 0.6, 0));
       const camera = new THREE.PerspectiveCamera(42, 1, Math.min(10, reach * 0.01), span * 4);
       camera.position.copy(defaultPos);
+      const post = createPost(THREE, addons, renderer, scene, camera, atmosphere, { phone });
+      post.setTheme(dark);
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.copy(defaultTarget);
@@ -1416,7 +1459,9 @@ export async function mountSlopeMap(container, options) {
       const setPreviewing = next => {
         if (previewing === next) return;
         previewing = next;
-        material.map = groundMap();
+        if (ground) material.userData.uniforms.uSnowBoost.value = next ? 1 : 0;
+        else material.map = groundMap();
+        snowfall.setActive(next);
         minimap.hidden = !next;
         viewport.classList.toggle('is-previewing', next);
       };
@@ -1465,7 +1510,11 @@ export async function mountSlopeMap(container, options) {
         const farthest = Math.max(...runPoints.map(point => point.distanceTo(camera.position)));
         scene.fog.near = farthest;
         scene.fog.far = farthest + reach * 0.3;
-        renderer.render(scene, camera);
+        if (snowfall.active) {
+          snowfall.update(camera);
+          requestRender();
+        }
+        post.render();
         placeLabels();
         placeMarker();
       }
@@ -1539,6 +1588,7 @@ export async function mountSlopeMap(container, options) {
         const { clientWidth, clientHeight } = stage;
         if (!clientWidth || !clientHeight) return;
         renderer.setSize(clientWidth, clientHeight, false);
+        post.setSize(clientWidth, clientHeight, renderer.getPixelRatio());
         sizeMinimap();
         camera.aspect = clientWidth / clientHeight;
         camera.updateProjectionMatrix();
@@ -1701,7 +1751,7 @@ export async function mountSlopeMap(container, options) {
         },
         async capture() {
           // Drawn and read in one go, since the browser clears the WebGL buffer after each frame.
-          renderer.render(scene, camera);
+          post.render();
           const canvas = document.createElement('canvas');
           [canvas.width, canvas.height] = [renderer.domElement.width, renderer.domElement.height];
           const context = canvas.getContext('2d');
@@ -1733,22 +1783,24 @@ export async function mountSlopeMap(container, options) {
         },
         async refresh() {
           const mine = ++refreshes;
-          const canvas = await overlayTexture(textureSide);
+          const canvas = await overlayTexture(textureSide, overlaySnow, overlayWater);
           if (disposed || mine !== refreshes) return null;
           overlayMaterial.map.dispose();
           overlayMaterial.map = makeTexture(canvas);
           if (reliefDark !== dark) {
             reliefDark = dark;
-            reliefMap.dispose();
-            snowMap?.dispose();
-            reliefMap = makeTexture(terrainRelief());
-            snowMap = null;
-            material.map = groundMap();
+            if (!ground) {
+              reliefMap.dispose();
+              snowMap?.dispose();
+              reliefMap = makeTexture(terrainRelief());
+              snowMap = null;
+              material.map = groundMap();
+            }
+            atmosphere.setTheme(dark);
+            post.setTheme(dark);
           }
           buildLabels();
           drawMinimap();
-          scene.background.set(dark ? '#1b2230' : '#cfe3f3');
-          scene.fog.color.copy(scene.background);
           cableMaterial.color.set(dark ? '#f1f3f4' : '#202124');
           retiredCableMaterial.color.set(dark ? RETIRED_CABLE.dark : RETIRED_CABLE.light);
           requestRender();
@@ -1765,9 +1817,16 @@ export async function mountSlopeMap(container, options) {
           if (highlightLine) highlightLine.geometry.dispose();
           highlightMaterial.dispose();
           geometry.dispose();
-          reliefMap.dispose();
+          reliefMap?.dispose();
           snowMap?.dispose();
+          photoMap?.dispose();
+          aoMap?.dispose();
+          snowMaskMap?.dispose();
           material.dispose();
+          atmosphere.dispose();
+          post.dispose();
+          snowfall.dispose();
+          ponds?.dispose();
           overlayGeometry.dispose();
           overlayMaterial.map.dispose();
           overlayMaterial.dispose();

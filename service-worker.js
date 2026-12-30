@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slopes-cam-v25';
+const CACHE_NAME = 'slopes-cam-v26';
 const NETWORK_TIMEOUT = 4000;
 const urlsToCache = [
   './',
@@ -16,6 +16,7 @@ const urlsToCache = [
   './slope-map.html',
   './slope-map.mjs',
   './slope-map-buildings.mjs',
+  './slope-map-render.mjs',
   './slope-map-text.mjs',
   './slope-map-app.mjs',
   './manifest-slope-map.json',
