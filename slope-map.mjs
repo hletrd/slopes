@@ -1495,9 +1495,21 @@ export async function mountSlopeMap(container, options) {
         return false;
       };
       const projected = new THREE.Vector3();
+      // The buttons and the legend sit over the canvas, so labels keep clear of them as of each other. Their boxes are
+      // measured again only after a resize, so placing labels each frame forces no layout.
+      let overlays = null;
+      const overlayBoxes = () => {
+        if (overlays) return [...overlays];
+        const origin = stage.getBoundingClientRect();
+        overlays = [...toolbar.children, ...footer.children].filter(node => !node.hidden && node.offsetWidth).map(node => {
+          const box = node.getBoundingClientRect();
+          return [box.left - origin.left, box.top - origin.top, box.right - origin.left, box.bottom - origin.top];
+        });
+        return [...overlays];
+      };
       const placeLabels = () => {
         const { clientWidth, clientHeight } = stage;
-        const placed = [];
+        const placed = overlayBoxes();
         for (const { node, spots, size } of labels) {
           let box = null;
           for (const spot of spots) {
@@ -1681,6 +1693,7 @@ export async function mountSlopeMap(container, options) {
         cone.setAttribute('d', `M0 0L${(-x).toFixed(2)} ${y.toFixed(2)}A20 20 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}Z`);
       };
       const resize = () => {
+        overlays = null;
         const { clientWidth, clientHeight } = stage;
         if (!clientWidth || !clientHeight) return;
         renderer.setSize(clientWidth, clientHeight, false);
@@ -1692,6 +1705,7 @@ export async function mountSlopeMap(container, options) {
       };
       const resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(stage);
+      resizeObserver.observe(footer);
       const visibility = new IntersectionObserver(entries => {
         visible = entries.some(entry => entry.isIntersecting);
         if (visible) requestRender();

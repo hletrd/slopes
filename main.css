@@ -3356,7 +3356,8 @@ body.light-mode .location-name.clickable:hover {
   gap: 4px 10px;
   padding: 4px 8px;
   border-radius: 4px;
-  background-color: rgba(0, 0, 0, 0.6);
+  /* Labels behind the legend showed through at 0.6. */
+  background-color: rgba(0, 0, 0, 0.78);
   color: #fff;
   font-size: 0.82rem;
   font-weight: 600;
@@ -4034,10 +4035,15 @@ body.light-mode .webcam-offline-badge {
     margin: 0 12px;
   }
 
+  /* Nine buttons fit one row of a 390 px phone. */
+  .slope-map-toolbar {
+    gap: 3px;
+  }
+
   .slope-map-toolbar a,
   .slope-map-toolbar button {
-    min-width: 32px;
-    padding: 0 6px;
+    min-width: 30px;
+    padding: 0 5px;
   }
 
   .slope-map-stage {
