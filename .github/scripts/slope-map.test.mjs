@@ -49,6 +49,17 @@ test('short names never match by spelling slip', () => {
   assert.equal(matches[0], null);
 });
 
+// 무주: OSM's 스피츠 상단 took the open 스피츠하단's status (2026-12-30).
+test('a spelling slip never swaps a section or a number', () => {
+  const runs = { ...meta, runs: [
+    { id: 1, name: '스피츠 상단', difficulty: 'advanced', points: [[10, 10], [20, 40]] },
+    { id: 2, name: '제우스 2', difficulty: 'easy', points: [[30, 10], [35, 40]] },
+    { id: 3, name: '실버중단', difficulty: 'easy', points: [[50, 10], [55, 40]] },
+  ] };
+  const status = { slopes: [{ name: '스피츠하단', open: true }, { name: '제우스 3', open: true }, { name: '실버하단', open: true }] };
+  assert.deepEqual(matchRuns(runs, status), [null, null, null]);
+});
+
 test('the SVG escapes run names and shows closed runs dashed', () => {
   const svg = buildSvg(meta, matchRuns(meta, { slopes: [{ name: '뉴레드', open: false }] }));
   assert.ok(svg.includes('&lt;script&gt;'));

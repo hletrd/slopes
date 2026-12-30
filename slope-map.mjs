@@ -137,13 +137,16 @@ export function normalizeName(value) {
 function nearlyEqual(a, b) {
   if (a === b) return true;
   if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return false;
-  // One substitution, insertion or deletion: OSM spellings such as 뉴엘로우 for 뉴옐로우.
+  // One substitution, insertion or deletion: OSM spellings such as 뉴엘로우 for 뉴옐로우. An edit to a digit or to
+  // 상, 중 or 하 is another run, not a slip: 스피츠 상단 is not 스피츠하단, nor 제우스 2 제우스 3.
+  const meaningful = character => /[\d상중하]/u.test(character || '');
   let i = 0, j = 0, edits = 0;
   while (i < a.length && j < b.length) {
     if (a[i] === b[j]) { i++; j++; continue; }
-    if (++edits > 1) return false;
+    if (++edits > 1 || meaningful(a[i]) || meaningful(b[j])) return false;
     if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
   }
+  if (meaningful(a[i]) || meaningful(b[j])) return false;
   return edits + (a.length - i) + (b.length - j) <= 1;
 }
 
