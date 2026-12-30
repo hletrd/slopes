@@ -23,10 +23,25 @@ class ImageryTests(unittest.TestCase):
         self.assertLess(ao[20, 20], 0.2)
         self.assertGreater(ao[5, 5], 0.95)
 
-    def test_credit_is_added_once(self):
-        once = imagery.with_credit('© OpenStreetMap contributors')
+    def test_credit_is_added_once_and_replaces_eox(self):
+        once = imagery.with_credit('© OpenStreetMap contributors | ' + imagery.OLD_CREDITS[0])
+        self.assertEqual(once, '© OpenStreetMap contributors | ' + imagery.CREDIT)
         self.assertEqual(imagery.with_credit(once), once)
-        self.assertTrue(once.endswith(imagery.CREDIT))
+
+    def test_flat_ground_keeps_its_colour_and_shaded_slopes_brighten(self):
+        normals = np.zeros((3, 2, 2))
+        normals[2] = 1
+        flat = np.full((3, 2, 2), 80.0)
+        self.assertTrue(np.allclose(imagery.flatten_light(flat.copy(), normals, 160, 35), 80))
+        # A north-facing slope with half the light of a south-facing one comes out closer to it.
+        tilt = np.radians(30)
+        normals = np.array([[[0, 0], [0, 0]], [[np.sin(tilt), -np.sin(tilt)], [np.sin(tilt), -np.sin(tilt)]],
+                            [[np.cos(tilt)] * 2] * 2])
+        sun = np.array([0, -np.cos(np.radians(35)), np.sin(np.radians(35))])   # Toward the sun, due south.
+        light = np.tensordot(sun, normals, axes=1)
+        colour = np.stack([20 + 100 * light] * 3)
+        flattened = imagery.flatten_light(colour.copy(), normals, 180, 35)
+        self.assertLess(np.ptp(flattened[0]), np.ptp(colour[0]) * 0.5)
 
 
 if __name__ == '__main__':

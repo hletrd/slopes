@@ -90,3 +90,16 @@ several resorts in both themes.
 - Woods get tree crowns about 6 m across (colour and bumps); snow and rock a finer grain.
 - Snow flakes fill a 40 m box standing mostly above the eye and draw after the transparent terrain.
 - `prepare.js` now copies `maps/*.jpg` to the site; it copied only PNGs before.
+
+## Revision (2026-12-30, after the owner's look: "눈밭이 엄청 넓고 이상해")
+
+- Snow was laid with the run preview's mask (outlines plus 25 m, line runs 45 m each side, 30 m blur), gated by the
+  photo's brightness. It now lies exactly within the traced run outlines (6 m soft edge), without a photo gate;
+  retired and never-opened runs stay bare. The woods above three quarters of the runs' height range get a light
+  frost (35 %, crowns dark) instead of snow; the run preview frosts all woods a little.
+- EOX's 2016 mosaic kept clouds over several resorts (Muju, Jisan, Kanggye) and showed runs as summer grass. The
+  imagery is now built from Sentinel-2 L2A (Earth Search): up to 12 scenes from 28 October to 22 November,
+  2019-2025, cloud, shadow and cirrus pixels removed by each scene's classification, the sun's shading taken out per
+  scene (C-correction with the scene's sun angles and the elevation grid), then the median. Leaf-off woods read as
+  winter, and the credit is Copernicus alone. Shading finer than the 30 m elevation stays, from the same SSE side as
+  the scene's sun.
