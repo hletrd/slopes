@@ -2435,7 +2435,8 @@ body.light-mode .location-name.clickable:hover {
   }
 }
 
-@media (min-width: 1400px) {
+/* A card's five readings need about 420 px on one line; below 1600 px three columns wrapped the rainfall. */
+@media (min-width: 1600px) {
   .weather-info-wrapper {
     width: 33.33%;
   }
