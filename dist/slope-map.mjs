@@ -863,6 +863,8 @@ export async function mountSlopeMap(container, options) {
   let course = null;
   let compass = null;
   let onBookmarks = null;
+  // Listeners on the document, such as the sources popover's, end with the viewer.
+  const listeners = new AbortController();
 
   const teardown = () => {
     if (destroyed) return;
@@ -871,6 +873,7 @@ export async function mountSlopeMap(container, options) {
     stopLocating?.();
     setFollowing(false);
     removeEventListener(BOOKMARKS_CHANGED, onBookmarks);
+    listeners.abort();
     view?.destroy();
     view = null;
     container.replaceChildren();
@@ -897,12 +900,50 @@ export async function mountSlopeMap(container, options) {
   infoCard.hidden = true;
   const legend = document.createElement('div');
   legend.className = 'slope-map-legend';
+  // Sources and licences open from an info button in the corner instead of covering the map.
+  const creditButton = document.createElement('button');
+  creditButton.type = 'button';
+  creditButton.className = 'slope-map-credit-toggle';
+  creditButton.setAttribute('aria-label', text.credits || '출처 및 라이선스');
+  creditButton.setAttribute('aria-expanded', 'false');
+  creditButton.innerHTML = '<i class="bi bi-info-circle" aria-hidden="true"></i>';
   const credit = document.createElement('div');
   credit.className = 'slope-map-credit';
-  credit.textContent = meta.attribution;
+  credit.id = `slope-map-credit-${id}`;
+  credit.hidden = true;
+  credit.setAttribute('role', 'dialog');
+  credit.setAttribute('aria-label', text.credits || '출처 및 라이선스');
+  creditButton.setAttribute('aria-controls', credit.id);
+  const creditList = document.createElement('ul');
+  for (const line of meta.attribution.split(' | ')) {
+    const item = document.createElement('li');
+    // Links stay links: EOX's licence asks for them in online use.
+    for (const part of line.split(/(https?:\/\/[^\s)]+)/)) {
+      if (!/^https?:\/\//.test(part)) { item.append(part); continue; }
+      const link = document.createElement('a');
+      link.href = part;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = part.replace(/^https?:\/\//, '');
+      item.append(link);
+    }
+    creditList.append(item);
+  }
+  credit.append(creditList);
+  const showCredit = open => {
+    credit.hidden = !open;
+    creditButton.setAttribute('aria-expanded', String(open));
+  };
+  creditButton.addEventListener('click', () => showCredit(credit.hidden));
+  document.addEventListener('pointerdown', event => {
+    if (!credit.hidden && !credit.contains(event.target) && !creditButton.contains(event.target)) showCredit(false);
+  }, { signal: listeners.signal });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !credit.hidden) { showCredit(false); creditButton.focus(); }
+  }, { signal: listeners.signal });
   const footer = document.createElement('div');
   footer.className = 'slope-map-footer';
-  footer.append(legend, credit);
+  footer.append(legend, creditButton, credit);
   viewport.append(stage, toolbar, tooltip, infoCard, footer);
   container.replaceChildren(viewport);
 
