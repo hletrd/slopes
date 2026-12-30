@@ -52,8 +52,10 @@ splatting, Rayleigh scattering, interior mapping, image-based lighting and crepu
 | Geometry clipmaps | no | the grid is at most 680 × 680 from 30 m SRTM; clipmaps pay off only with finer elevation, which we do not have |
 | Interior mapping | no | buildings are seen from hundreds of metres; windows are a few pixels |
 
-The sun is fixed south-south-east and about 45 degrees up: the Sentinel-2 passes are near 10:30 local time, so the
-light agrees with the shadows already in the photo. The dark theme keeps its dark sky, dims the scene and drops the
+The sun is fixed south-south-east and 28 degrees up, a winter late morning (solstice noon is about 29 degrees): the
+Sentinel-2 passes are near 10:30 local time, so the light comes from the side of the shading already in the photo.
+At 42 degrees, the first choice, the orbit camera could never bring the sun near the screen and the shafts never
+showed. The dark theme keeps its dark sky, dims the scene and drops the
 sun glow and rays.
 
 ## Build
@@ -78,3 +80,13 @@ ground. Capture renders through the composer.
 
 Shader constants, splat thresholds, exact grade values, how the rays fade, and phone limits, judged on screenshots of
 several resorts in both themes.
+
+## As built (2026-12-30)
+
+- The traced run outlines take in woods between runs, so inside them snow lies only where the photo is bright (a
+  clearing: linear luma 0.03 to 0.055; woods sit near 0.025, runs near 0.06 at High1).
+- Over the photo the run overlay keeps 15 % of its white run areas and 30 % of its pond fill (desktops, which mirror
+  the ponds), so the shader's snow and the mirrors show through.
+- Woods get tree crowns about 6 m across (colour and bumps); snow and rock a finer grain.
+- Snow flakes fill a 40 m box standing mostly above the eye and draw after the transparent terrain.
+- `prepare.js` now copies `maps/*.jpg` to the site; it copied only PNGs before.
