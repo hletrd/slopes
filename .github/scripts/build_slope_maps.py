@@ -73,6 +73,8 @@ CREDIT = '© OpenStreetMap contributors | SRTM, GMTED2010: U.S. Geological Surve
 SNOW_CREDIT = 'Contains modified Copernicus Sentinel data'
 LANDSAT_CREDIT = 'Landsat: U.S. Geological Survey'
 BUILDING_CREDIT = 'Overture Maps Foundation, Shi et al. (CC BY 4.0)'
+IMAGERY_CREDIT = ('Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH '
+                  '(Contains modified Copernicus Sentinel data 2016 & 2017)')
 # OSM lifecycle prefixes and tags of a run or lift that is out of use for good.
 LIFECYCLE = ('disused', 'abandoned')
 Sources = collections.namedtuple('Sources', 'resorts names aliases traced outlines specs surroundings places english closed retired',
@@ -345,6 +347,8 @@ def build(resort_id, sources, cache, osm_dir=None):
         credit.append(LANDSAT_CREDIT)
     if around.get('buildings'):
         credit.append(BUILDING_CREDIT)
+    # build_slope_imagery.py drapes EOX's Sentinel-2 mosaic over every map; keep its credit when rebuilding.
+    credit.append(IMAGERY_CREDIT)
     return image, {
         'id': resort_id, 'name': sources.names[resort_id], 'zoom': zoom, 'width': image.width, 'height': image.height,
         'origin': [left, top], 'bounds': [round(b, 6) for b in bounds],
