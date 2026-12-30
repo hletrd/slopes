@@ -3753,9 +3753,29 @@ document.addEventListener('DOMContentLoaded', async function () {
   const closeBugReportModal = document.getElementById('closeBugReportModal');
   const bugReportForm = document.getElementById('bugReportForm');
 
+  // reCAPTCHA is about 400 KB, so it loads when someone opens the report form.
+  const RECAPTCHA_KEY = '6LdnzyUsAAAAAKh6eSEaERifPRTh51qnRnpmX6S0';
+  let recaptchaReady = null;
+  function loadRecaptcha() {
+    recaptchaReady ||= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_KEY}`;
+      script.async = true;
+      script.onload = () => grecaptcha.ready(resolve);
+      script.onerror = () => {
+        recaptchaReady = null;
+        script.remove();
+        reject(new Error('reCAPTCHA did not load'));
+      };
+      document.head.appendChild(script);
+    });
+    return recaptchaReady;
+  }
+
   if (bugReportButton && bugReportModal) {
     bugReportButton.addEventListener('click', function () {
       bugReportModal.classList.add('active');
+      loadRecaptcha().catch(() => {});
     });
 
     closeBugReportModal.addEventListener('click', function () {
@@ -3780,7 +3800,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       submitButton.textContent = t('bugReport.submitting');
 
       try {
-        const recaptchaResponse = await grecaptcha.execute('6LdnzyUsAAAAAKh6eSEaERifPRTh51qnRnpmX6S0', { action: 'submit' });
+        await loadRecaptcha();
+        const recaptchaResponse = await grecaptcha.execute(RECAPTCHA_KEY, { action: 'submit' });
 
         const payload = {
           recaptchaResponse: recaptchaResponse,

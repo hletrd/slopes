@@ -77,8 +77,8 @@ export default function RootLayout({
           src="https://cdn.jsdelivr.net/npm/video.js@8.23.3/dist/alt/video.novtt.min.js"
         />
         {/* Chart.js */}
-        <script src="https://cdn.jsdelivr.net/npm/chart.js" defer />
-        <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns" defer />
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" defer />
+        <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js" defer />
         {/* Google Analytics */}
         <script
           async
