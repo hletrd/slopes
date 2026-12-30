@@ -352,6 +352,26 @@ const SettingsModal = React.memo(function SettingsModal({
 });
 
 // Bug Report Modal
+const RECAPTCHA_KEY = "6LdnzyUsAAAAAKh6eSEaERifPRTh51qnRnpmX6S0";
+let recaptchaReady: Promise<void> | null = null;
+
+// reCAPTCHA is about 400 KB, so it loads when someone opens the report form.
+function loadRecaptcha(): Promise<void> {
+  recaptchaReady ||= new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_KEY}`;
+    script.async = true;
+    script.onload = () => grecaptcha.ready(() => resolve());
+    script.onerror = () => {
+      recaptchaReady = null;
+      script.remove();
+      reject(new Error("reCAPTCHA did not load"));
+    };
+    document.head.appendChild(script);
+  });
+  return recaptchaReady;
+}
+
 interface BugReportModalProps {
   open: boolean;
   onClose: () => void;
@@ -364,6 +384,10 @@ const BugReportModal = React.memo(function BugReportModal({ open, onClose }: Bug
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const trapRef = useFocusTrap(open);
+
+  useEffect(() => {
+    if (open) loadRecaptcha().catch(() => {});
+  }, [open]);
 
   const showToast = useCallback((message: string, type: string = "success") => {
     const toast = document.createElement("div");
@@ -381,11 +405,13 @@ const BugReportModal = React.memo(function BugReportModal({ open, onClose }: Bug
     e.preventDefault();
     setSubmitting(true);
     try {
-      if (typeof grecaptcha === "undefined") {
+      try {
+        await loadRecaptcha();
+      } catch {
         showToast(t("bugReport.captchaRequired") || "CAPTCHA required", "warning");
         return;
       }
-      const token = await grecaptcha.execute("6LdnzyUsAAAAAKh6eSEaERifPRTh51qnRnpmX6S0", { action: "submit" });
+      const token = await grecaptcha.execute(RECAPTCHA_KEY, { action: "submit" });
       const res = await fetch("/report.php", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

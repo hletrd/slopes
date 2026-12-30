@@ -66,12 +66,6 @@ export default function RootLayout({
         />
         {/* App CSS - must load AFTER external CSS for correct cascade */}
         <link rel="stylesheet" href={`${"/vinext/"}main.css`} />
-        {/* reCAPTCHA */}
-        <script
-          src="https://www.google.com/recaptcha/api.js?render=6LdnzyUsAAAAAKh6eSEaERifPRTh51qnRnpmX6S0"
-          async
-          defer
-        />
         {/* video.js */}
         <script
           src="https://cdn.jsdelivr.net/npm/video.js@8.23.3/dist/alt/video.novtt.min.js"
