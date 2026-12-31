@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refreshes weather.json, weather.grid.json and preview.png every five minutes; GitHub's schedule ran about once a day.
+# Refreshes weather.json, weather.grid.json and preview.png every ten minutes; GitHub's schedule ran about once a day.
 # It works in its own directory so the hourly scraper's `git reset` in the clone cannot collide with it.
 main() {
   set -eu

@@ -1,6 +1,8 @@
 # The same jobs and times as on OCI (Asia/Seoul). supercronic does not start a job while its last run is going.
 23 * * * * /srv/slopes-cron/repo/ops/cron/scraper.sh
-*/5 * * * * /srv/slopes-cron/repo/ops/cron/weather.sh
+# KMA allows a general member's key 20,000 requests a day. A weather run makes 69 and the weather map about 4,400 a day,
+# so every five minutes came to about 24,000; every ten is about 14,400.
+*/10 * * * * /srv/slopes-cron/repo/ops/cron/weather.sh
 2-59/5 * * * * /srv/slopes-cron/repo/ops/cron/weather-map.sh
 */10 * * * * /srv/slopes-cron/repo/ops/cron/slope-status.sh
 17 10 * * * /srv/slopes-cron/repo/ops/cron/audit.sh

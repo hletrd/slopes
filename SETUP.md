@@ -147,10 +147,10 @@ crontab -e
 # 17 10 * * * flock -n /tmp/slopes-audit.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/audit.sh > /home/ubuntu/slopes-cron/logs/audit.log 2>&1'
 ```
 
-`ops/cron/weather.sh` refreshes `weather.json`, `weather.grid.json` and `preview.png` every five minutes in its own directory, starting from the published files so temporary source outages keep the previous data. Forecasts refresh every three hours; in between, only locations without one are fetched. It reads the weather API keys from `$base/secrets/`, which the manual `날씨 API 키 서버 저장` workflow writes from the repository secrets (run it again after rotating a key). The `날씨 업데이트` workflow remains for manual runs.
+`ops/cron/weather.sh` refreshes `weather.json`, `weather.grid.json` and `preview.png` every ten minutes in its own directory, starting from the published files so temporary source outages keep the previous data. Forecasts refresh every three hours; in between, only locations without one are fetched. It reads the weather API keys from `$base/secrets/`, which the manual `날씨 API 키 서버 저장` workflow writes from the repository secrets (run it again after rotating a key). The `날씨 업데이트` workflow remains for manual runs.
 
 ```bash
-# */5 * * * * flock -n /tmp/slopes-weather.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/weather.sh > /home/ubuntu/slopes-cron/logs/weather.log 2>&1'
+# */10 * * * * flock -n /tmp/slopes-weather.lock sh -c '/home/ubuntu/slopes-cron/repo/ops/cron/weather.sh > /home/ubuntu/slopes-cron/logs/weather.log 2>&1'
 ```
 
 `ops/cron/slope-status.sh` refreshes `slope-status.json` every ten minutes with `.github/scripts/slope_status.py`, which reads slope and lift status from each resort's official page or API (12 Korean resorts; Eden Valley publishes none). A resort whose site fails keeps its previous entry with `ok: false`, and the page shows it as stale. Pages hide any status older than three hours. Alpensia publishes only season date ranges, so its entry is marked `scheduled`. The parsers are tested against trimmed captures in `.github/scripts/fixtures/slope_status/`; when a resort redesigns its page, update the parser and replace its fixture. nginx serves the file from `/var/www/ski` like `weather.json`, so `slope-status\.json` must be in the data-file `location` pattern.
