@@ -3167,6 +3167,36 @@ body.light-mode .location-name.clickable:hover {
   height: 100%;
 }
 
+/* The loading note fills the stage, and the 3D map fades in over it instead of popping up. A refresh keeps the
+   canvas, so the fade plays once a view. */
+.slope-map-stage > .slope-map-message {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+.slope-map-stage > canvas,
+.slope-map-stage > .slope-map-labels {
+  animation: slope-map-appear 0.35s ease-out;
+}
+
+@keyframes slope-map-appear {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slope-map-stage > canvas,
+  .slope-map-stage > .slope-map-labels {
+    animation: none;
+  }
+}
+
+/* While the viewer itself loads, the card already stands as tall as the map will, so nothing below it jumps. */
+.slope-map > .slope-map-message,
+.slope-map-mount > .slope-map-message {
+  height: min(70vh, 640px);
+}
+
 .slope-map-labels {
   position: absolute;
   inset: 0;
@@ -3759,6 +3789,11 @@ body.light-mode .resort-bookmark {
   min-height: 0;
 }
 
+.slope-map-app .slope-map-mount > .slope-map-message {
+  flex: 1;
+  height: auto;
+}
+
 .slope-map-app .slope-map-stage,
 .slope-map-app .slope-map-stage.is-2d {
   height: 100%;
@@ -4054,6 +4089,11 @@ body.light-mode .webcam-offline-badge {
   .slope-map-stage.is-2d {
     height: auto;
     max-height: min(65vh, 520px);
+  }
+
+  .slope-map > .slope-map-message,
+  .slope-map-mount > .slope-map-message {
+    height: min(65vh, 520px);
   }
 
   .slope-map-info {

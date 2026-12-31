@@ -211,31 +211,56 @@ function pathData(points, closed) {
   return points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('') + (closed ? 'Z' : '');
 }
 
-// A run's outline rings (with holes), or the polygon of an area run; null for a bare line.
-function runRings(run) {
+// A run's outline rings (with holes), or the polygon of an area run; null for a bare line. `mpp` is the grid's metres
+// per pixel, which sets how far the outline smoothing reaches.
+function runRings(run, mpp) {
   if (run.outline?.length) {
-    if (!smoothedOutlines.has(run.outline)) smoothedOutlines.set(run.outline, run.outline.map(smoothRing));
+    if (!smoothedOutlines.has(run.outline)) smoothedOutlines.set(run.outline, run.outline.map(ring => smoothRing(ring, mpp)));
     return smoothedOutlines.get(run.outline);
   }
   return run.area && run.points.length >= 3 ? [run.points] : null;
 }
 
-// The traced outlines follow the 10 m pixels of the scenes they came from, in steps. Each ring is evened out (two
-// passes of a 1-2-1 average around it) and its corners cut once (Chaikin), so edges run smooth on the map and in 3D.
+// The traced outlines follow the 10 m pixels of the scenes they came from, in steps of 5 to 20 m between straight
+// stretches of 50 m and more. Each ring is laid out again in even steps of a metre or two and averaged with a Gaussian
+// a few metres wide, measured along the edge, so the steps go and the shape, the narrow ends of the runs included,
+// stays. (Averaging neighbouring vertices instead reaches across 100 m or more where they lie far apart, and rounds
+// every end into a blob.)
+const OUTLINE_SMOOTHING = { sigma: 9, step: 1.5, keep: 4, maxPoints: 6000 };
 const smoothedOutlines = new WeakMap();
-export function smoothRing(ring) {
-  if (ring.length < 4) return ring;
+export function smoothRing(ring, mpp) {
+  if (ring.length < 4 || !(mpp > 0)) return ring;
   const closed = ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1];
-  let points = closed ? ring.slice(0, -1) : ring.slice();
-  for (let pass = 0; pass < 2; pass++) {
-    points = points.map((point, i) => {
-      const [previous, next] = [points[(i + points.length - 1) % points.length], points[(i + 1) % points.length]];
-      return [(previous[0] + 2 * point[0] + next[0]) / 4, (previous[1] + 2 * point[1] + next[1]) / 4];
-    });
+  const corners = closed ? ring.slice(0, -1) : ring.slice();
+  const lengths = corners.map((point, i) => Math.hypot(corners[(i + 1) % corners.length][0] - point[0], corners[(i + 1) % corners.length][1] - point[1]));
+  const perimeter = lengths.reduce((sum, length) => sum + length, 0);
+  if (!perimeter) return ring;
+  const count = Math.max(8, Math.min(OUTLINE_SMOOTHING.maxPoints, Math.round(perimeter * mpp / OUTLINE_SMOOTHING.step)));
+  const step = perimeter / count;
+  const samples = [];
+  for (let i = 0, corner = 0, start = 0; i < count; i++) {
+    const at = i * step;
+    while (corner < corners.length - 1 && start + lengths[corner] < at) start += lengths[corner++];
+    const t = lengths[corner] ? (at - start) / lengths[corner] : 0;
+    const [a, b] = [corners[corner], corners[(corner + 1) % corners.length]];
+    samples.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
   }
-  points = points.flatMap((point, i) => {
-    const next = points[(i + 1) % points.length];
-    return [[0.75 * point[0] + 0.25 * next[0], 0.75 * point[1] + 0.25 * next[1]], [0.25 * point[0] + 0.75 * next[0], 0.25 * point[1] + 0.75 * next[1]]];
+  const sigma = OUTLINE_SMOOTHING.sigma / mpp / step;
+  const reach = Math.min(Math.floor(count / 2) - 1, Math.ceil(sigma * 3));
+  if (reach < 1) return ring;
+  const weights = Array.from({ length: reach * 2 + 1 }, (_, k) => Math.exp(-((k - reach) ** 2) / (2 * sigma * sigma)));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  // The smoothed edge keeps a point every few metres, which is plenty for a curve this even.
+  const every = Math.max(1, Math.round(OUTLINE_SMOOTHING.keep / mpp / step));
+  const points = samples.filter((_, i) => i % every === 0).map((_, j) => {
+    const i = j * every;
+    let x = 0, y = 0;
+    weights.forEach((weight, k) => {
+      const [px, py] = samples[(i + k - reach + count) % count];
+      x += px * weight;
+      y += py * weight;
+    });
+    return [x / total, y / total];
   });
   return closed ? [...points, points[0]] : points;
 }
@@ -616,9 +641,9 @@ export function buildSvg(meta, matches, { language = 'ko', labels = true, size, 
   }
   const runs = meta.runs.map((run, i) => {
     const difficulty = resolveDifficulty(run, matches[i]);
-    if (run.unopened) return { run, rings: runRings(run), color: RETIRED_COLOR, state: 'unopened' };
-    if (run.retired) return { run, rings: runRings(run), color: RETIRED_COLOR, state: 'retired' };
-    return { run, rings: runRings(run), color: difficulty ? DIFFICULTY_COLORS[difficulty] : UNKNOWN_COLOR, state: matches[i] ? (matches[i].open ? 'open' : 'closed') : 'unknown' };
+    if (run.unopened) return { run, rings: runRings(run, meta.metersPerPixel), color: RETIRED_COLOR, state: 'unopened' };
+    if (run.retired) return { run, rings: runRings(run, meta.metersPerPixel), color: RETIRED_COLOR, state: 'retired' };
+    return { run, rings: runRings(run, meta.metersPerPixel), color: difficulty ? DIFFICULTY_COLORS[difficulty] : UNKNOWN_COLOR, state: matches[i] ? (matches[i].open ? 'open' : 'closed') : 'unknown' };
   });
   // Retired and never opened, then closed runs first so open ones draw on top where they share a trail.
   const layer = { unopened: 0, retired: 0, closed: 1, unknown: 2, open: 2 };
@@ -693,7 +718,7 @@ export function minimapSvg(meta, matches = [], liftMatches = []) {
   const thin = 'vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"';
   const parts = [`<svg xmlns="${SVG_NS}" viewBox="${left} ${top} ${right - left} ${bottom - top}" preserveAspectRatio="none" aria-hidden="true">`];
   const runs = meta.runs.map((run, i) => ({
-    run, rings: runRings(run), closed: !run.retired && Boolean(matches[i] && !matches[i].open), muted: Boolean(run.retired || run.unopened),
+    run, rings: runRings(run, meta.metersPerPixel), closed: !run.retired && Boolean(matches[i] && !matches[i].open), muted: Boolean(run.retired || run.unopened),
     color: run.retired || run.unopened ? RETIRED_COLOR : DIFFICULTY_COLORS[resolveDifficulty(run, matches[i])] || UNKNOWN_COLOR,
   }));
   // Retired and never opened runs first, so the ones in use draw over them.
@@ -823,7 +848,7 @@ function runSnowCanvas(meta, width, height, scale) {
   drawing.fillStyle = drawing.strokeStyle = '#fff';
   for (const run of meta.runs) {
     if (run.retired || run.unopened) continue;
-    const rings = runRings(run);
+    const rings = runRings(run, meta.metersPerPixel);
     if (rings) drawing.fill(new Path2D(ringsPath(rings)), 'evenodd');
     else {
       drawing.lineWidth = m(25);
@@ -846,7 +871,7 @@ function snowMaskCanvas(meta, width, height, scale) {
   drawing.lineCap = drawing.lineJoin = 'round';
   drawing.fillStyle = drawing.strokeStyle = '#fff';
   for (const run of meta.runs) {
-    const rings = runRings(run);
+    const rings = runRings(run, meta.metersPerPixel);
     if (rings) {
       const outline = new Path2D(ringsPath(rings));
       drawing.fill(outline, 'evenodd');
@@ -1214,7 +1239,7 @@ export async function mountSlopeMap(container, options) {
       if (!hit) { highlight.style.display = 'none'; return; }
       const feat = hit.kind === 'lift' ? meta.lifts[hit.index] : meta.runs[hit.index];
       if (!feat?.points?.length) { highlight.style.display = 'none'; return; }
-      const rings = hit.kind === 'run' && runRings(feat);
+      const rings = hit.kind === 'run' && runRings(feat, meta.metersPerPixel);
       highlight.setAttribute('d', rings ? ringsPath(rings) : pathData(feat.points));
       highlight.setAttribute('fill', rings ? 'rgba(255, 212, 59, 0.28)' : 'none');
       highlight.setAttribute('stroke-width', String((rings ? 12 : 30) * drawingScale(meta) / meta.metersPerPixel));
@@ -1638,7 +1663,7 @@ export async function mountSlopeMap(container, options) {
           const feat = hit.kind === 'lift' ? meta.lifts[hit.index] : meta.runs[hit.index];
           if (feat?.points?.length >= 2) {
             const clearance = (hit.kind === 'lift' ? LIFT_CLEARANCE + 4 : 8) * scale;
-            const rings = (hit.kind === 'run' && runRings(feat)) || [feat.points];
+            const rings = (hit.kind === 'run' && runRings(feat, meta.metersPerPixel)) || [feat.points];
             const pts = rings.flatMap(ring => ring.slice(1).flatMap((point, i) => [toWorld(...ring[i], clearance), toWorld(...point, clearance)]));
             highlightLine = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), highlightMaterial);
             scene.add(highlightLine);
@@ -2091,6 +2116,14 @@ export async function mountSlopeMap(container, options) {
     syncButtons();
     view?.destroy();
     view = null;
+    // Three.js, the imagery and the textures take a moment, longer on a phone: the stage says so instead of standing
+    // empty, and the picture fades in over the note (see .slope-map-stage in main.css).
+    if (next === '3d') {
+      const note = document.createElement('div');
+      note.className = 'slope-map-message';
+      note.textContent = text.loading || '지도를 불러오는 중...';
+      stage.replaceChildren(note);
+    }
     let created = null;
     try {
       created = next === '3d' ? await show3d(isCurrent) : show2d();
