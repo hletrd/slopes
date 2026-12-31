@@ -3,7 +3,11 @@
 import { useEffect } from "react";
 
 // Matches pwa.js on the main site: the worker activates itself on install, so a deploy reaches open tabs with one
-// reload and no prompt. The first claim of a page that had no worker yet needs no reload.
+// reload and no prompt. Pages come from the network first, so one that has only just opened already runs the new files
+// and is left alone. So is a page whose first worker was the main site's: its scope covers /vinext/ until this app's
+// own worker takes over.
+const JUST_OPENED = 60 * 1000;
+
 export function useServiceWorker() {
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
@@ -14,7 +18,8 @@ export function useServiceWorker() {
     const onControllerChange = () => {
       const replaced = controller;
       controller = navigator.serviceWorker.controller;
-      if (replaced && !refreshing) {
+      if (!replaced || replaced.scriptURL !== controller?.scriptURL || performance.now() < JUST_OPENED) return;
+      if (!refreshing) {
         refreshing = true;
         window.location.reload();
       }
