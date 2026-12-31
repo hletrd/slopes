@@ -78,11 +78,13 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // A new service worker takes control immediately; pages that ran under the previous one reload once.
-    // First visits have no controller and are not reloaded.
+    // First visits have no controller and are not reloaded. Nor are pages opened within the last minute: they come
+    // from the network first, so they already run the new files.
+    const JUST_OPENED = 60 * 1000;
     const hadController = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || refreshing) return;
+      if (!hadController || refreshing || performance.now() < JUST_OPENED) return;
       refreshing = true;
       window.location.reload();
     });
