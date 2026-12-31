@@ -26,14 +26,42 @@ WEATHER_FIELDS = ('temperature', 'humidity', 'wind_speed', 'rainfall', 'snow_cov
 KMA_WORKERS = 12
 KMA_TIMEOUT = (5, 20)
 KMA_RETRY_DELAYS = (3, 8)
+# KMA sometimes holds this key's requests without answering. Asking on, with
+# retries, kept a dozen hung requests open for ten minutes a run, so after this
+# many timeouts in a row the rest of the run leaves KMA alone.
+KMA_TIMEOUTS_TO_STOP = 12
 _kma_local = threading.local()
+_kma_lock = Lock()
+_kma_timeouts = 0
+
+
+class KmaUnavailable(Exception):
+  pass
+
+
+def kma_unavailable():
+  return _kma_timeouts >= KMA_TIMEOUTS_TO_STOP
 
 
 def kma_get(url, **kwargs):
+  global _kma_timeouts
+  if kma_unavailable():
+    raise KmaUnavailable
   session = getattr(_kma_local, 'session', None)
   if session is None:
     session = _kma_local.session = requests.Session()
-  return session.get(url, timeout=KMA_TIMEOUT, **kwargs)
+  try:
+    response = session.get(url, timeout=KMA_TIMEOUT, **kwargs)
+  except requests.exceptions.Timeout:
+    with _kma_lock:
+      _kma_timeouts += 1
+      if _kma_timeouts == KMA_TIMEOUTS_TO_STOP:
+        print("KMA is not answering; keeping the last readings until the next run")
+    raise
+  with _kma_lock:
+    if not kma_unavailable():
+      _kma_timeouts = 0
+  return response
 
 
 def weather_value(field, value):
@@ -185,6 +213,8 @@ def fetch_weather_data_for_location(lat, lon, location_name, resort_name, auth_k
       "data": data_rows
     }
 
+  except KmaUnavailable:
+    return None
   except Exception as e:
     # Request exception URLs can contain the API credential.
     print(f"Error fetching weather data for {location_name}: {type(e).__name__}")
@@ -768,7 +798,7 @@ def main():
         lat, lon, location_name, resort_name, auth_key, is_north_korea=is_north_korea
       )
 
-      if result or delay is None:
+      if result or delay is None or (kma_unavailable() and not is_north_korea):
         break
       print(f"Retrying to fetch weather data for {full_name} in {delay}s...")
       time.sleep(delay)

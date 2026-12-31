@@ -63,6 +63,25 @@ TM,-999,-999,-999,-999,-999,-999
         with patch.object(weather, 'kma_get', return_value=response):
             self.assertIsNone(weather.fetch_weather_data_for_location(37, 127, 'Base', 'Resort', 'test-key'))
 
+    def test_kma_is_left_alone_after_timeouts_in_a_row(self):
+        self.addCleanup(setattr, weather, '_kma_timeouts', 0)
+        weather._kma_local.__dict__.clear()
+        timeout = weather.requests.exceptions.ReadTimeout()
+        limit = weather.KMA_TIMEOUTS_TO_STOP
+        # One answer in between starts the count again.
+        answers = [timeout] * (limit - 1) + [Mock()] + [timeout] * limit
+        with patch.object(weather.requests.Session, 'get', side_effect=answers) as get:
+            for answer in answers:
+                self.assertFalse(weather.kma_unavailable())
+                if answer is timeout:
+                    with self.assertRaises(weather.requests.exceptions.ReadTimeout):
+                        weather.kma_get('https://example.test')
+                else:
+                    weather.kma_get('https://example.test')
+            self.assertTrue(weather.kma_unavailable())
+            self.assertIsNone(weather.fetch_weather_data_for_location(37, 127, 'Base', 'Resort', 'test-key'))
+        self.assertEqual(get.call_count, len(answers))
+
     def test_kma_requests_reuse_one_connection_per_worker_with_a_short_connect_timeout(self):
         weather._kma_local.__dict__.clear()
         with patch.object(weather.requests.Session, 'get', return_value=Mock()) as get:
