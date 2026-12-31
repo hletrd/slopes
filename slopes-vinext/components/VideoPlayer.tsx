@@ -406,6 +406,8 @@ export function VideoPlayer({
 
         playerRef.current = player;
         unloaded = false;
+        // A play() before video.js has set the source is lost with preload="none", so playback starts right after it.
+        player.one("sourceset", () => setTimeout(syncPlayback));
         player.ready(syncPlayback);
       } catch (e) {
         console.error("Error creating video player:", e);

@@ -2860,7 +2860,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         const index = list.indexOf(standIn);
         if (index >= 0) list[index] = player;
       }
-      manageVideoPlayback();
+      // A play() before video.js has set the source is lost with preload="none", so playback starts right after it.
+      player?.one('sourceset', () => setTimeout(manageVideoPlayback));
     });
     return standIn;
   }
