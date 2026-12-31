@@ -26,7 +26,7 @@ const i18n = (function () {
 
   async function loadTranslations(lang) {
     try {
-      const response = await fetch(`lang/${lang}.json?v=${new Date().getTime()}`);
+      const response = await fetch(`lang/${lang}.json`, { cache: 'no-cache' });
       if (!response.ok) {
         throw new Error(`Failed to load ${lang} translations`);
       }

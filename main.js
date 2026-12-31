@@ -22,7 +22,59 @@ function showGlobalToast(message, type = 'info', duration = 3000) {
   }, duration);
 }
 
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(`${src} did not load`));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+// Runs `load` once; a failed attempt may be repeated.
+function once(load) {
+  let promise = null;
+  return () => promise ||= load().catch(error => { promise = null; throw error; });
+}
+
+// The player (about 160 KB) loads when a page with cameras opens, or in a quiet moment on the home page, so the next
+// click finds it ready. Its styles go before main.css, which overrides them.
+const loadVideoJs = once(() => {
+  const siteStyles = document.querySelector('link[rel="stylesheet"][href*="main.css"]');
+  const styles = ['video.js@8.23.3/dist/video-js.min.css', '@videojs/themes@1/dist/forest/index.css'].map(path => new Promise(resolve => {
+    const href = `https://cdn.jsdelivr.net/npm/${path}`;
+    if (document.querySelector(`link[href="${href}"]`)) { resolve(); return; }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.onload = link.onerror = resolve;
+    siteStyles.before(link);
+  }));
+  return Promise.all([loadScript('https://cdn.jsdelivr.net/npm/video.js@8.23.3/dist/alt/video.novtt.min.js'), ...styles]);
+});
+
+// The forecast page's charts. The date adapter registers itself with Chart.js, so it comes second.
+const loadCharts = once(() => loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js')
+  .then(() => loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js')));
+
+if (location.hash) loadVideoJs().catch(() => {});
+else {
+  addEventListener('load', () => {
+    if (navigator.connection?.saveData) return;
+    (window.requestIdleCallback || setTimeout)(() => loadVideoJs().catch(() => {}));
+  });
+}
+
+// The catalog is asked for before the modules and translations arrive, since every page needs it.
+const catalogRequest = fetch('links.json', { cache: 'no-cache' });
+catalogRequest.catch(() => {});
+
 document.addEventListener('DOMContentLoaded', async function () {
+  const translated = i18n.init();
   const [
     { relayVideoUrl, relayImageUrl },
     { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark },
@@ -35,7 +87,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     import('./stream-routing.mjs'), import('./resort-bookmarks.mjs'), import('./save-image.mjs'), import('./weather-data.mjs'), import('./slope-status.mjs'),
     import('./timelapse-viewer.mjs'), import('./webcam-reorders.mjs')
   ]);
-  await i18n.init();
+  await translated;
 
   const t = (key, params) => i18n.t(key, params);
   const getResortName = (resort) => i18n.getResortName(resort.id, resort.name);
@@ -2636,16 +2688,18 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     const shouldAutoplay = autoplayOverride !== null ? autoplayOverride : autoplayEnabled();
+    // Until video.js is there the bare element stays idle; the options below start it.
+    const playerReady = typeof videojs !== 'undefined';
 
     container.innerHTML = `
       <video
         id="webcam-player-${id}"
         class="video-js vjs-theme-forest vjs-big-play-centered"
         controls
-        ${shouldAutoplay ? 'autoplay' : ''}
+        ${shouldAutoplay && playerReady ? 'autoplay' : ''}
         muted
         playsinline
-        preload="${shouldAutoplay ? 'auto' : 'none'}"
+        preload="${shouldAutoplay && playerReady ? 'auto' : 'none'}"
         crossorigin="anonymous"
       >
         <source src="${videoUrl}" type="application/x-mpegURL">
@@ -2655,138 +2709,160 @@ document.addEventListener('DOMContentLoaded', async function () {
       </video>
     `;
 
-    try {
-      const player = videojs(`webcam-player-${id}`, {
-        autoplay: shouldAutoplay,
-        muted: true,
-        controls: true,
-        preload: shouldAutoplay ? 'auto' : 'none',
-        fluid: true,
-        html5: {
-          hls: {
-            enableLowInitialPlaylist: true,
-            smoothQualityChange: true,
-            overrideNative: true
+    const startPlayer = () => {
+      try {
+        const player = videojs(`webcam-player-${id}`, {
+          autoplay: shouldAutoplay,
+          muted: true,
+          controls: true,
+          preload: shouldAutoplay ? 'auto' : 'none',
+          fluid: true,
+          html5: {
+            hls: {
+              enableLowInitialPlaylist: true,
+              smoothQualityChange: true,
+              overrideNative: true
+            },
+            nativeVideoTracks: false,
+            nativeAudioTracks: false
           },
-          nativeVideoTracks: false,
-          nativeAudioTracks: false
-        },
-        controlBar: {
-          captionsButton: false,
-          pictureInPictureToggle: false
-        },
-        notSupportedMessage: t('errors.videoPlayback')
-      });
+          controlBar: {
+            captionsButton: false,
+            pictureInPictureToggle: false
+          },
+          notSupportedMessage: t('errors.videoPlayback')
+        });
 
-      player.slopesSource = { src: videoUrl, type: 'application/x-mpegURL' };
+        player.slopesSource = { src: videoUrl, type: 'application/x-mpegURL' };
 
-      addCaptureButton(container, () => {
-        const video = player.el().querySelector('video');
-        if (video.readyState < 2) {
-          showToastMessage(container, t('errors.videoNotLoaded'), 'warning');
-          return;
-        }
-        try {
-          saveCapture(container, id, videoFrame(video));
-        } catch (error) {
-          if (canCaptureTab()) { saveCapture(container, id, captureTab(video)); return; }
-          console.error('Error capturing frame:', error);
-          showToastMessage(container, t('errors.captureError'), 'danger');
-        }
-      });
+        addCaptureButton(container, () => {
+          const video = player.el().querySelector('video');
+          if (video.readyState < 2) {
+            showToastMessage(container, t('errors.videoNotLoaded'), 'warning');
+            return;
+          }
+          try {
+            saveCapture(container, id, videoFrame(video));
+          } catch (error) {
+            if (canCaptureTab()) { saveCapture(container, id, captureTab(video)); return; }
+            console.error('Error capturing frame:', error);
+            showToastMessage(container, t('errors.captureError'), 'danger');
+          }
+        });
 
-      if (document.pictureInPictureEnabled || (document.exitPictureInPicture && document.requestPictureInPicture)) {
-        const pipBtn = document.createElement('button');
-        pipBtn.className = 'pip-button';
-        pipBtn.innerHTML = `
-          <i class="bi bi-pip"></i>
-          PIP
-        `;
-        pipBtn.addEventListener('click', () => togglePictureInPicture(player));
-        container.appendChild(pipBtn);
-      }
-
-      if (resortId && !isNaN(webcamIndex)) {
-        addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.DEFAULT);
-      }
-
-      // A dropped connection or a page that slept in the background ends a stream; most come back within seconds.
-      let retries = 0;
-      player.on('playing', () => { setTimeout(() => { if (!player.isDisposed() && !player.paused()) retries = 0; }, 15000); });
-      player.on('error', function () {
-        const error = player.error();
-        console.error('Video player error:', error);
-        if (retries < STREAM_RETRY_DELAYS.length) {
-          const wasPlaying = shouldAutoplay || player.hasStarted();
-          player.error(null);
-          setTimeout(() => {
-            if (player.isDisposed() || !player.el().isConnected) return;
-            player.src({ src: videoUrl, type: 'application/x-mpegURL' });
-            if (wasPlaying) player.play()?.catch(() => {});
-          }, STREAM_RETRY_DELAYS[retries++]);
-          return;
+        if (document.pictureInPictureEnabled || (document.exitPictureInPicture && document.requestPictureInPicture)) {
+          const pipBtn = document.createElement('button');
+          pipBtn.className = 'pip-button';
+          pipBtn.innerHTML = `
+            <i class="bi bi-pip"></i>
+            PIP
+          `;
+          pipBtn.addEventListener('click', () => togglePictureInPicture(player));
+          container.appendChild(pipBtn);
         }
 
-        let directLink = null;
-        if (resort && resort.webcam) {
-          directLink = resort.webcam.link || null;
-        } else {
-          const resortData = data.find(r => r.id === resortId);
-          if (resortData) {
-            const webcams = resortData.links || resortData.webcams || [];
-            if (webcams[webcamIndex] && webcams[webcamIndex].link) {
-              directLink = webcams[webcamIndex].link;
+        if (resortId && !isNaN(webcamIndex)) {
+          addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.DEFAULT);
+        }
+
+        // A dropped connection or a page that slept in the background ends a stream; most come back within seconds.
+        let retries = 0;
+        player.on('playing', () => { setTimeout(() => { if (!player.isDisposed() && !player.paused()) retries = 0; }, 15000); });
+        player.on('error', function () {
+          const error = player.error();
+          console.error('Video player error:', error);
+          if (retries < STREAM_RETRY_DELAYS.length) {
+            const wasPlaying = shouldAutoplay || player.hasStarted();
+            player.error(null);
+            setTimeout(() => {
+              if (player.isDisposed() || !player.el().isConnected) return;
+              player.src({ src: videoUrl, type: 'application/x-mpegURL' });
+              if (wasPlaying) player.play()?.catch(() => {});
+            }, STREAM_RETRY_DELAYS[retries++]);
+            return;
+          }
+
+          let directLink = null;
+          if (resort && resort.webcam) {
+            directLink = resort.webcam.link || null;
+          } else {
+            const resortData = data.find(r => r.id === resortId);
+            if (resortData) {
+              const webcams = resortData.links || resortData.webcams || [];
+              if (webcams[webcamIndex] && webcams[webcamIndex].link) {
+                directLink = webcams[webcamIndex].link;
+              }
             }
           }
-        }
 
-        let errorHtml = `<div class="error-message"><p>${t('errors.videoPlayback')}</p>`;
+          let errorHtml = `<div class="error-message"><p>${t('errors.videoPlayback')}</p>`;
 
-        errorHtml += '<div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">';
+          errorHtml += '<div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">';
 
-        if (directLink) {
+          if (directLink) {
+            errorHtml += `
+              <a href="${directLink}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                <i class="bi bi-box-arrow-up-right me-2"></i>
+                ${t('buttons.originalLink')}
+              </a>`;
+          }
+
           errorHtml += `
-            <a href="${directLink}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-              <i class="bi bi-box-arrow-up-right me-2"></i>
-              ${t('buttons.originalLink')}
-            </a>`;
-        }
+            <button class="btn btn-secondary retry-button">
+              <i class="bi bi-arrow-clockwise me-2"></i>
+              ${t('buttons.retry')}
+            </button>`;
 
-        errorHtml += `
-          <button class="btn btn-secondary retry-button">
-            <i class="bi bi-arrow-clockwise me-2"></i>
-            ${t('buttons.retry')}
-          </button>`;
+          errorHtml += '</div>';
+          errorHtml += '</div>';
+          container.innerHTML = errorHtml;
 
-        errorHtml += '</div>';
-        errorHtml += '</div>';
-        container.innerHTML = errorHtml;
+          if (resortId && !isNaN(webcamIndex)) {
+            addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.ERROR);
+          }
+
+          const retryBtn = container.querySelector('.retry-button');
+          if (retryBtn) {
+            retryBtn.addEventListener('click', function (e) {
+              e.preventDefault();
+              console.log('Retrying video load:', id);
+              createVideoPlayer(videoUrl, container, id, videoType);
+            });
+          }
+        });
+
+        return player;
+      } catch (e) {
+        console.error('Error creating video player:', e);
+        container.innerHTML = '<div class="error-message">비디오 플레이어를 생성하는 중 오류가 발생했습니다.</div>';
 
         if (resortId && !isNaN(webcamIndex)) {
           addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.ERROR);
         }
 
-        const retryBtn = container.querySelector('.retry-button');
-        if (retryBtn) {
-          retryBtn.addEventListener('click', function (e) {
-            e.preventDefault();
-            console.log('Retrying video load:', id);
-            createVideoPlayer(videoUrl, container, id, videoType);
-          });
-        }
-      });
-
-      return player;
-    } catch (e) {
-      console.error('Error creating video player:', e);
-      container.innerHTML = '<div class="error-message">비디오 플레이어를 생성하는 중 오류가 발생했습니다.</div>';
-
-      if (resortId && !isNaN(webcamIndex)) {
-        addBookmarkButton(container, resortId, webcamIndex, webcamName, videoUrl, videoType, BookmarkButtonType.ERROR);
+        return null;
       }
+    };
+    if (playerReady) return startPlayer();
 
-      return null;
-    }
+    // Callers get a stand-in that the player replaces wherever they keep it.
+    let disposed = false;
+    const standIn = {
+      dispose() {
+        disposed = true;
+        container.innerHTML = '';
+      }
+    };
+    loadVideoJs().catch(() => {}).then(() => {
+      if (disposed || !container.isConnected) return;
+      const player = startPlayer();
+      for (const list of [activePlayers, quadPlayers]) {
+        const index = list.indexOf(standIn);
+        if (index >= 0) list[index] = player;
+      }
+      manageVideoPlayback();
+    });
+    return standIn;
   }
 
   function togglePictureInPicture(player) {
@@ -3152,32 +3228,26 @@ document.addEventListener('DOMContentLoaded', async function () {
   window.addEventListener('hashchange', handleHashChange);
 
   function initializeApp() {
-    let initialWeatherDataPromise = Promise.resolve(null);
     vivaldiStatusReady = loadVivaldiStatus();
 
-    if (window.location.hash) {
-      initialWeatherDataPromise = fetch('weather.json?v=' + new Date().getTime())
-        .then(response => {
-          if (!response.ok) {
-            console.warn('Weather data not available');
-            return null;
-          }
-          return response.json();
-        })
-        .then(weatherResult => {
-          if (weatherResult) {
-            weatherData = weatherResult;
-            return weatherResult;
-          }
+    const initialWeatherDataPromise = fetch('weather.json?v=' + new Date().getTime())
+      .then(response => {
+        if (!response.ok) {
+          console.warn('Weather data not available');
           return null;
-        })
-        .catch(error => {
-          console.error('Error loading weather data:', error);
-          return null;
-        });
-    }
+        }
+        return response.json();
+      })
+      .then(weatherResult => {
+        if (weatherResult) weatherData = weatherResult;
+        return weatherResult || null;
+      })
+      .catch(error => {
+        console.error('Error loading weather data:', error);
+        return null;
+      });
 
-    fetch('links.json?v=' + new Date().getTime())
+    catalogRequest
       .then(response => {
         if (!response.ok) {
           throw new Error('Network response was not ok');
@@ -3268,8 +3338,8 @@ document.addEventListener('DOMContentLoaded', async function () {
   document.addEventListener('visibilitychange', refreshSlopeStatus);
 
   function loadForecastCharts() {
-    fetch('weather.grid.json?v=' + new Date().getTime(), { cache: 'no-store' })
-      .then(response => {
+    Promise.all([fetch('weather.grid.json?v=' + new Date().getTime(), { cache: 'no-store' }), loadCharts()])
+      .then(([response]) => {
         if (!response.ok) {
           throw new Error('Failed to load forecast data');
         }
@@ -3318,6 +3388,21 @@ document.addEventListener('DOMContentLoaded', async function () {
     const chartGrid = document.createElement('div');
     chartGrid.className = 'chart-grid';
     forecastDiv.appendChild(chartGrid);
+
+    // Chart theme for dark mode
+    Chart.defaults.color = '#e0e0e0';
+    Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+
+    // Each chart is drawn as it comes near the screen. The containers have a fixed height, so nothing moves.
+    const drawings = new Map();
+    const nearScreen = new IntersectionObserver(entries => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        nearScreen.unobserve(target);
+        drawings.get(target)?.();
+        drawings.delete(target);
+      }
+    }, { rootMargin: '400px' });
 
     const forecastData = forecastLocations(gridData).map(entry => ({
       ...entry, forecasts: entry.data.map(point => ({ timestamp: point.time,
@@ -3430,12 +3515,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         }
       });
 
-      // Configure chart theme for dark mode
-      Chart.defaults.color = '#e0e0e0';
-      Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
-
-      // Create the chart
-      new Chart(canvas, {
+      drawings.set(canvas, () => new Chart(canvas, {
         type: 'line',
         data: {
           labels: actualTimeLabels,
@@ -3630,7 +3710,8 @@ document.addEventListener('DOMContentLoaded', async function () {
             }
           }
         }
-      });
+      }));
+      nearScreen.observe(canvas);
     });
 
     if (chartGrid.children.length === 0) {

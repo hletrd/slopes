@@ -47,13 +47,20 @@
   <meta name="mobile-web-app-capable" content="yes">
 
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/video.js@8.23.3/dist/video-js.min.css" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/@videojs/themes@1/dist/forest/index.css" rel="stylesheet" />
   <link
     href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     rel="stylesheet" />
 
   <link rel="stylesheet" href="/main.css?v=2025041700">
+  <!-- main.js's modules, so they load beside it instead of after it. -->
+  <link rel="modulepreload" href="/stream-routing.mjs">
+  <link rel="modulepreload" href="/resort-bookmarks.mjs">
+  <link rel="modulepreload" href="/save-image.mjs">
+  <link rel="modulepreload" href="/weather-data.mjs">
+  <link rel="modulepreload" href="/slope-status.mjs">
+  <link rel="modulepreload" href="/timelapse-viewer.mjs">
+  <link rel="modulepreload" href="/timelapse-slug.mjs">
+  <link rel="modulepreload" href="/webcam-reorders.mjs">
 </head>
 
 <body>
@@ -332,7 +339,6 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/video.js@8.23.3/dist/alt/video.novtt.min.js"></script>
   <script src="/main.js"></script>
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.min.css">
@@ -343,8 +349,6 @@
   <script type="application/ld+json" src="/videos+ld.json"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-TDF3M6JH2R"></script>
   <script async src="/analytics.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 </body>
 
 </html>
