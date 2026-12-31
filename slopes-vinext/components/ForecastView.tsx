@@ -52,6 +52,16 @@ export const ForecastView = React.memo(function ForecastView() {
     if (!forecasts.length) return;
 
     let cancelled = false;
+    // Each chart is drawn as it comes near the screen. The canvases sit in boxes of a fixed height, so nothing moves.
+    const drawings = new Map<Element, () => void>();
+    const nearScreen = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        nearScreen.unobserve(target);
+        drawings.get(target)?.();
+        drawings.delete(target);
+      }
+    }, { rootMargin: "400px" });
 
     function renderCharts() {
       // Destroy old charts before recreating
@@ -67,107 +77,110 @@ export const ForecastView = React.memo(function ForecastView() {
         const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
         if (!canvas || !forecast.data?.length) return;
 
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
+        drawings.set(canvas, () => {
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
 
-        const labels = forecast.data.map(d => new Date(d.time).toLocaleString(undefined, { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
-        const temps = forecast.data.map(d => d.temperature);
-        const wetBulbs = forecast.data.map(d => d.wet_bulb);
-        const humidities = forecast.data.map(d => d.humidity);
-        const winds = forecast.data.map(d => d.wind_speed);
-        const snows = forecast.data.map(d => d.snowfall_3hr);
+          const labels = forecast.data.map(d => new Date(d.time).toLocaleString(undefined, { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+          const temps = forecast.data.map(d => d.temperature);
+          const wetBulbs = forecast.data.map(d => d.wet_bulb);
+          const humidities = forecast.data.map(d => d.humidity);
+          const winds = forecast.data.map(d => d.wind_speed);
+          const snows = forecast.data.map(d => d.snowfall_3hr);
 
-        const isDark = document.documentElement.getAttribute("data-theme") !== "light";
-        const textColor = isDark ? "#ccc" : "#333";
-        const gridColor = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
+          const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+          const textColor = isDark ? "#ccc" : "#333";
+          const gridColor = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
 
-        const chart = new Chart(ctx, {
-          type: "line",
-          data: {
-            labels,
-            datasets: [
-              {
-                label: t("weather.temperature") || "Temperature",
-                data: temps,
-                borderColor: "#ff6384",
-                backgroundColor: "rgba(255, 99, 132, 0.1)",
-                yAxisID: "y",
-                tension: 0.3,
-              },
-              {
-                label: t("forecast.wetBulbLabel"),
-                data: wetBulbs,
-                borderColor: "#ff9f40",
-                backgroundColor: "rgba(255, 159, 64, 0.1)",
-                borderWidth: 1.5,
-                borderDash: [4, 3],
-                pointRadius: 0,
-                yAxisID: "y",
-                tension: 0.3,
-                spanGaps: true,
-                hidden: wetBulbs.every(value => value === null),
-              },
-              {
-                label: t("weather.windSpeed") || "Wind (m/s)",
-                data: winds,
-                borderColor: "#36a2eb",
-                backgroundColor: "rgba(54, 162, 235, 0.1)",
-                yAxisID: "y",
-                tension: 0.3,
-              },
-              {
-                label: t("forecast.snowLabel"),
-                data: snows,
-                borderColor: "#4bc0c0",
-                backgroundColor: "rgba(75, 192, 192, 0.3)",
-                type: "bar",
-                yAxisID: "y1",
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: "index", intersect: false },
-            scales: {
-              x: {
-                ticks: { color: textColor, maxRotation: 45 },
-                grid: { color: gridColor },
-              },
-              y: {
-                type: "linear",
-                position: "left",
-                ticks: { color: textColor },
-                grid: { color: gridColor },
-              },
-              y1: {
-                type: "linear",
-                position: "right",
-                min: 0,
-                ticks: { color: textColor },
-                grid: { drawOnChartArea: false },
-              },
+          const chart = new Chart(ctx, {
+            type: "line",
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: t("weather.temperature") || "Temperature",
+                  data: temps,
+                  borderColor: "#ff6384",
+                  backgroundColor: "rgba(255, 99, 132, 0.1)",
+                  yAxisID: "y",
+                  tension: 0.3,
+                },
+                {
+                  label: t("forecast.wetBulbLabel"),
+                  data: wetBulbs,
+                  borderColor: "#ff9f40",
+                  backgroundColor: "rgba(255, 159, 64, 0.1)",
+                  borderWidth: 1.5,
+                  borderDash: [4, 3],
+                  pointRadius: 0,
+                  yAxisID: "y",
+                  tension: 0.3,
+                  spanGaps: true,
+                  hidden: wetBulbs.every(value => value === null),
+                },
+                {
+                  label: t("weather.windSpeed") || "Wind (m/s)",
+                  data: winds,
+                  borderColor: "#36a2eb",
+                  backgroundColor: "rgba(54, 162, 235, 0.1)",
+                  yAxisID: "y",
+                  tension: 0.3,
+                },
+                {
+                  label: t("forecast.snowLabel"),
+                  data: snows,
+                  borderColor: "#4bc0c0",
+                  backgroundColor: "rgba(75, 192, 192, 0.3)",
+                  type: "bar",
+                  yAxisID: "y1",
+                },
+              ],
             },
-            plugins: {
-              legend: { labels: { color: textColor } },
-              tooltip: {
-                callbacks: {
-                  afterBody: (items: Array<{ dataIndex: number }>) => {
-                    const humidity = humidities[items[0]?.dataIndex];
-                    return humidity === null || humidity === undefined ? "" : `${t("weather.humidity")}: ${humidity.toFixed(0)}%`;
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: "index", intersect: false },
+              scales: {
+                x: {
+                  ticks: { color: textColor, maxRotation: 45 },
+                  grid: { color: gridColor },
+                },
+                y: {
+                  type: "linear",
+                  position: "left",
+                  ticks: { color: textColor },
+                  grid: { color: gridColor },
+                },
+                y1: {
+                  type: "linear",
+                  position: "right",
+                  min: 0,
+                  ticks: { color: textColor },
+                  grid: { drawOnChartArea: false },
+                },
+              },
+              plugins: {
+                legend: { labels: { color: textColor } },
+                tooltip: {
+                  callbacks: {
+                    afterBody: (items: Array<{ dataIndex: number }>) => {
+                      const humidity = humidities[items[0]?.dataIndex];
+                      return humidity === null || humidity === undefined ? "" : `${t("weather.humidity")}: ${humidity.toFixed(0)}%`;
+                    },
                   },
                 },
               },
             },
-          },
-        });
+          });
 
-        chartsRef.current.set(canvasId, chart);
+          chartsRef.current.set(canvasId, chart);
+        });
+        nearScreen.observe(canvas);
       });
     }
 
     loadCharts().then(() => { if (!cancelled) renderCharts(); }, (error) => console.error("Forecast charts:", error));
-    return () => { cancelled = true; };
+    return () => { cancelled = true; nearScreen.disconnect(); };
   }, [forecasts, t]);
 
   if (loading) {
