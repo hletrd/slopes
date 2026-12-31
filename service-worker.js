@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slopes-cam-v31';
+const CACHE_NAME = 'slopes-cam-v32';
 const NETWORK_TIMEOUT = 4000;
 const urlsToCache = [
   './',
