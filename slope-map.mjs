@@ -95,6 +95,30 @@ export function loadMap(id, base = '') {
   return cache.get(id);
 }
 
+// Vertex normals of a grid of heights (xyz triples, `width` by `height` points `cell` apart), as Three.js's
+// computeVertexNormals gives them for a PlaneGeometry, in a fraction of the time: each cell's two triangles add their
+// normal to their corners.
+export function gridNormals(positions, width, height, cell, normals) {
+  normals.fill(0);
+  for (let row = 0; row < height - 1; row++) {
+    for (let column = 0; column < width - 1; column++) {
+      const a = (row * width + column) * 3, b = a + width * 3, c = b + 3, d = a + 3;
+      const ha = positions[a + 1], hb = positions[b + 1], hc = positions[c + 1], hd = positions[d + 1];
+      const x1 = ha - hd, z1 = ha - hb, x2 = hb - hc, z2 = hd - hc;
+      normals[a] += x1; normals[a + 1] += cell; normals[a + 2] += z1;
+      normals[b] += x1 + x2; normals[b + 1] += 2 * cell; normals[b + 2] += z1 + z2;
+      normals[c] += x2; normals[c + 1] += cell; normals[c + 2] += z2;
+      normals[d] += x1 + x2; normals[d + 1] += 2 * cell; normals[d + 2] += z1 + z2;
+    }
+  }
+  for (let i = 0; i < normals.length; i += 3) {
+    const length = Math.sqrt(normals[i] ** 2 + normals[i + 1] ** 2 + normals[i + 2] ** 2) || 1;
+    normals[i] /= length;
+    normals[i + 1] /= length;
+    normals[i + 2] /= length;
+  }
+}
+
 // Geometry uses pixel-edge coordinates (0..width); elevation sample i sits at the centre of pixel i (i + 0.5).
 export function heightAt({ meta, heights }, x, y) {
   const cx = Math.min(Math.max(x - 0.5, 0), meta.width - 1);
@@ -905,6 +929,9 @@ async function svgImage(svg) {
 
 // Probed once; the probe releases its context at once, since browsers cap live WebGL contexts.
 let webglSupport = null;
+// What the 3D view needs besides the map data. Repeated calls share the modules and the images.
+const loadScene = (id, base) => Promise.all([import(THREE_URL), import(ORBIT_URL), loadRenderAddons(), loadGround(id, base)]);
+
 function webglAvailable() {
   if (webglSupport === null) {
     try {
@@ -959,6 +986,8 @@ export async function mountSlopeMap(container, options) {
   if (signal?.aborted) return null;
   signal?.addEventListener('abort', teardown, { once: true });
 
+  // Three.js and the imagery start downloading along with the map data, not after it.
+  if (webglAvailable()) loadScene(id, base).catch(() => {});
   const data = await loadMap(id, base);
   if (destroyed) return null;
   const { meta } = data;
@@ -1322,7 +1351,7 @@ export async function mountSlopeMap(container, options) {
   // Everything slow (module import, relief and SVG rasterizing) happens before any GPU object exists, so a view
   // abandoned mid-load leaves nothing to clean up. From the renderer on, setup is synchronous.
   async function show3d(isCurrent) {
-    const [THREE, { OrbitControls }, addons, ground] = await Promise.all([import(THREE_URL), import(ORBIT_URL), loadRenderAddons(), loadGround(id, base)]);
+    const [THREE, { OrbitControls }, addons, ground] = await loadScene(id, base);
     if (!isCurrent()) return null;
 
     let lowest = null, highest = null;
@@ -1361,8 +1390,8 @@ export async function mountSlopeMap(container, options) {
       const geometry = new THREE.PlaneGeometry(width, depth, meta.width - 1, meta.height - 1);
       geometry.rotateX(-Math.PI / 2);
       const position = geometry.attributes.position;
-      for (let i = 0; i < position.count; i++) position.setY(i, (data.heights[i] - low) * EXAGGERATION);
-      geometry.computeVertexNormals();
+      for (let i = 0; i < position.count; i++) position.array[i * 3 + 1] = (data.heights[i] - low) * EXAGGERATION;
+      gridNormals(position.array, meta.width, meta.height, mpp, geometry.attributes.normal.array);
 
       const makeTexture = canvas => {
         const map = new THREE.CanvasTexture(canvas);
@@ -1397,15 +1426,12 @@ export async function mountSlopeMap(container, options) {
       const [columns, rows] = [focus[2] - focus[0], focus[3] - focus[1]];
       const overlayGeometry = new THREE.PlaneGeometry((columns - 1) * mpp, (rows - 1) * mpp, columns - 1, rows - 1);
       overlayGeometry.rotateX(-Math.PI / 2);
-      const overlayPosition = overlayGeometry.attributes.position;
-      for (let i = 0; i < overlayPosition.count; i++) {
-        const source = (focus[1] + Math.floor(i / columns)) * meta.width + focus[0] + i % columns;
-        overlayPosition.setXYZ(i, position.getX(source), position.getY(source), position.getZ(source));
-      }
-      overlayGeometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(overlayPosition.count * 3), 3));
-      for (let i = 0; i < overlayPosition.count; i++) {
-        const source = (focus[1] + Math.floor(i / columns)) * meta.width + focus[0] + i % columns;
-        overlayGeometry.attributes.normal.setXYZ(i, geometry.attributes.normal.getX(source), geometry.attributes.normal.getY(source), geometry.attributes.normal.getZ(source));
+      for (const name of ['position', 'normal']) {
+        const [from, to] = [geometry.attributes[name].array, overlayGeometry.attributes[name].array];
+        for (let row = 0; row < rows; row++) {
+          const start = ((focus[1] + row) * meta.width + focus[0]) * 3;
+          to.set(from.subarray(start, start + columns * 3), row * columns * 3);
+        }
       }
       const overlayMaterial = hazeMaterial(THREE, {
         map: makeTexture(firstOverlay), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -1595,6 +1621,7 @@ export async function mountSlopeMap(container, options) {
         if (ground) material.userData.uniforms.uSnowBoost.value = next ? 1 : 0;
         else material.map = groundMap();
         snowfall.setActive(next);
+        if (next && !minimapDrawn) drawMinimap();
         minimap.hidden = !next;
         viewport.classList.toggle('is-previewing', next);
       };
@@ -1609,10 +1636,14 @@ export async function mountSlopeMap(container, options) {
         if (t < 1) requestRender();
         else { glide = null; controls.update(); }
       };
+      // The loading note stays until the first frame, which waits for the shaders.
+      let compiled = false;
+      let waiting = true;
+      const note = stage.querySelector('.slope-map-message');
       const requestRender = () => { if (!frame && !disposed) frame = requestAnimationFrame(render); };
       function render() {
         frame = 0;
-        if (!visible || disposed) return;
+        if (!visible || disposed || !compiled) return;
         if (following && location) { glide = null; rideCamera(); }
         else if (glide) glideCamera();
         else {
@@ -1650,6 +1681,11 @@ export async function mountSlopeMap(container, options) {
         post.render();
         placeLabels();
         placeMarker();
+        if (waiting) {
+          waiting = false;
+          note?.remove();
+          for (const layer of [renderer.domElement, labelLayer]) layer.classList.remove('is-waiting');
+        }
       }
       controls.addEventListener('change', requestRender);
 
@@ -1672,7 +1708,8 @@ export async function mountSlopeMap(container, options) {
         requestRender();
       };
 
-      stage.replaceChildren(renderer.domElement, labelLayer);
+      for (const layer of [renderer.domElement, labelLayer]) layer.classList.add('is-waiting');
+      stage.replaceChildren(...(note ? [note] : []), renderer.domElement, labelLayer);
       buildLabels();
 
       // The minimap sits in the toolbar on a row of its own, so it stays below the buttons however they wrap.
@@ -1687,14 +1724,15 @@ export async function mountSlopeMap(container, options) {
       minimapMarker.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true"><path/><circle r="4.5"/></svg>';
       const cone = minimapMarker.querySelector('path');
       let coneHalf = null;
+      let minimapDrawn = false;   // Only the run preview shows it, so it is drawn when that first opens.
       const drawMinimap = () => {
+        minimapDrawn = true;
         const relief = reliefCanvas(data, Math.min(2, 360 / Math.max(columns, rows)), dark, focus);
         relief.className = 'slope-map-minimap-relief';
         minimapMap.innerHTML = minimapSvg(meta, matches, liftMatches);
         minimapMap.prepend(relief);
         minimapMap.append(minimapMarker);
       };
-      drawMinimap();
       minimap.append(minimapMap);
       toolbar.append(minimap);
       // The longer side spans 180 pixels, 112 on a phone.
@@ -1875,6 +1913,9 @@ export async function mountSlopeMap(container, options) {
         standAt(run && !run.area ? nearestOnLine(run.points, spot).near : spot, hit);
       });
 
+      const start = () => { compiled = true; requestRender(); };
+      post.compile().then(start, start);
+
       let refreshes = 0;
       let reliefDark = dark;
       return {
@@ -1935,7 +1976,7 @@ export async function mountSlopeMap(container, options) {
             post.setTheme(dark);
           }
           buildLabels();
-          drawMinimap();
+          if (minimapDrawn) drawMinimap();
           cableMaterial.color.set(dark ? '#f1f3f4' : '#202124');
           retiredCableMaterial.color.set(dark ? RETIRED_CABLE.dark : RETIRED_CABLE.light);
           requestRender();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boundingRectangle, standTops, wallBase } from '../../slope-map-buildings.mjs';
-import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, previewFrom, fallLine, previewPitch, inSight, minimapSvg, minimapPose, minimapPoint, smoothRing, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
+import { compassHeading, normalizeName, matchRuns, matchLifts, resolveDifficulty, featureMetrics, gridPoint, nearestFeature, buildSvg, runPreview, previewFrom, fallLine, previewPitch, inSight, minimapSvg, minimapPose, minimapPoint, smoothRing, gridNormals, DIFFICULTY_COLORS, RETIRED_COLOR } from '../../slope-map.mjs';
 
 const meta = {
   width: 100, height: 80, metersPerPixel: 15,
@@ -372,4 +372,18 @@ test('run outlines lose their pixel steps but keep their place, closure and narr
   assert.ok(Math.max(...end.map(([x]) => x)) > 19.3, 'the end of the run stays within 7 m');
   const across = end.filter(([x]) => x > 18.5 && x < 19).map(([, y]) => y);
   assert.ok(Math.max(...across) - Math.min(...across) > 2.4, 'the end stays as wide as the run');
+});
+
+test('grid normals point up on flat ground and lean away from a slope', () => {
+  // 4 x 3 points 10 m apart, rising 10 m a column to the east.
+  const [width, height, cell] = [4, 3, 10];
+  const grid = rise => Float32Array.from({ length: width * height }, (_, i) => i).reduce((all, i) => {
+    all.set([(i % width) * cell, (i % width) * rise, Math.floor(i / width) * cell], i * 3);
+    return all;
+  }, new Float32Array(width * height * 3));
+  for (const [rise, expected] of [[0, [0, 1, 0]], [10, [-Math.SQRT1_2, Math.SQRT1_2, 0]]]) {
+    const positions = grid(rise), normals = new Float32Array(positions.length);
+    gridNormals(positions, width, height, cell, normals);
+    for (let i = 0; i < normals.length; i++) assert.ok(Math.abs(normals[i] - expected[i % 3]) < 1e-6, `rise ${rise}, ${i}: ${normals[i]}`);
+  }
 });
