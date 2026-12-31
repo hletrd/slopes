@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { forecastLocations, weatherTimeParts } from "../../weather-data.mjs";
 import { useI18n } from "@/lib/i18n";
+import { loadCharts } from "@/lib/libraries";
 import type { ForecastLocation } from "@/lib/types";
 
 declare const Chart: any;
@@ -50,20 +51,7 @@ export const ForecastView = React.memo(function ForecastView() {
   useEffect(() => {
     if (!forecasts.length) return;
 
-    // Wait for Chart.js to load (CDN, deferred)
-    let retryCount = 0;
-    const maxRetries = 50;
-
-    function tryRenderCharts() {
-      if (typeof Chart === "undefined") {
-        retryCount++;
-        if (retryCount < maxRetries) {
-          setTimeout(tryRenderCharts, 100);
-        }
-        return;
-      }
-      renderCharts();
-    }
+    let cancelled = false;
 
     function renderCharts() {
       // Destroy old charts before recreating
@@ -178,7 +166,8 @@ export const ForecastView = React.memo(function ForecastView() {
       });
     }
 
-    tryRenderCharts();
+    loadCharts().then(() => { if (!cancelled) renderCharts(); }, (error) => console.error("Forecast charts:", error));
+    return () => { cancelled = true; };
   }, [forecasts, t]);
 
   if (loading) {

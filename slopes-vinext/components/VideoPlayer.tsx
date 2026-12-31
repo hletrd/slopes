@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useCallback, useState } from "react";
+import { loadVideoJs } from "@/lib/libraries";
 import { useI18n } from "@/lib/i18n";
 import { getYoutubeId, sanitizeForFilename, formatTimestamp, saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame, relayImageUrl, relayVideoUrl, hasTimelapse, loadTimelapseManifest, openTimelapse, timelapseBase } from "@/lib/utils";
 import type { WebcamLink } from "@/lib/types";
@@ -319,25 +320,11 @@ export function VideoPlayer({
     observer.observe(playerHost);
     document.addEventListener("visibilitychange", syncPlayback);
 
-    // Wait for videojs to be available (loaded via CDN in layout)
-    let retryCount = 0;
-    const maxRetries = 50; // 5 seconds max
+    let ended = false; // This effect's own end: the shared ref is reset when the effect runs again.
+    const initPlayer = async () => {
+      await loadVideoJs().catch((error) => console.error("Video player:", error));
+      if (ended || disposedRef.current) return;
 
-    const initPlayer = () => {
-      if (disposedRef.current) return;
-
-      if (typeof videojs === "undefined") {
-        retryCount++;
-        if (retryCount < maxRetries) {
-          setTimeout(initPlayer, 100);
-        } else {
-          playerHost.innerHTML = `<div class="error-message">${t("errors.videoPlayerError") || "Video player failed to load"}</div>`;
-          if (onBookmark && resortId !== undefined && webcamIndex !== undefined) {
-            setBookmarkVariant("error");
-          }
-        }
-        return;
-      }
       try {
         const player = videojs(`webcam-player-${playerId}`, {
           autoplay: false,
@@ -412,8 +399,7 @@ export function VideoPlayer({
               setBookmarkVariant(null);
               playerHost.innerHTML = "";
               playerHost.appendChild(videoEl);
-              retryCount = 0;
-              initPlayer();
+              void initPlayer();
             });
           }
         });
@@ -430,12 +416,13 @@ export function VideoPlayer({
       }
     };
 
-    initPlayer();
+    void initPlayer();
 
     return () => {
       observer.disconnect();
       document.removeEventListener("visibilitychange", syncPlayback);
       clearTimeout(unloadTimer);
+      ended = true;
       disposedRef.current = true;
       if (playerRef.current && typeof playerRef.current.dispose === "function") {
         try {
