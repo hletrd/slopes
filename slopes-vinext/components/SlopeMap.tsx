@@ -79,7 +79,7 @@ export function SlopeMap({ resortId, resortName, status, darkMode }: { resortId:
           maxGrade: t("slopeMap.maxGrade"), width: t("slopeMap.width"), seats: t("slopeMap.seats"), seatsValue: t("slopeMap.seatsValue"),
           speed: t("slopeMap.speed"), capacity: t("slopeMap.capacity"), capacityValue: t("slopeMap.capacityValue"),
           grip: t("slopeMap.grip"), detachable: t("slopeMap.detachable"), fixedGrip: t("slopeMap.fixedGrip"),
-          maker: t("slopeMap.maker"), year: t("slopeMap.year"),
+          maker: t("slopeMap.maker"), year: t("slopeMap.year"), loading: t("slopeMap.loading"),
           sessions: {
             dawn: t("slopeStatus.sessions.dawn"), day: t("slopeStatus.sessions.day"),
             night: t("slopeStatus.sessions.night"), late: t("slopeStatus.sessions.late"),

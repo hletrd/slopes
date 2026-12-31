@@ -2116,6 +2116,14 @@ export async function mountSlopeMap(container, options) {
     syncButtons();
     view?.destroy();
     view = null;
+    // Three.js, the imagery and the textures take a moment, longer on a phone: the stage says so instead of standing
+    // empty, and the picture fades in over the note (see .slope-map-stage in main.css).
+    if (next === '3d') {
+      const note = document.createElement('div');
+      note.className = 'slope-map-message';
+      note.textContent = text.loading || '지도를 불러오는 중...';
+      stage.replaceChildren(note);
+    }
     let created = null;
     try {
       created = next === '3d' ? await show3d(isCurrent) : show2d();
