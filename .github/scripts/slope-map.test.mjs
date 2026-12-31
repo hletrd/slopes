@@ -354,13 +354,22 @@ test('the minimap draws runs in their colours, retired ones grey-brown, with str
   assert.ok(svg.indexOf(RETIRED_COLOR) < svg.indexOf(DIFFICULTY_COLORS.expert));
 });
 
-test('run outlines lose their pixel steps but keep their place and closure', () => {
-  // A 10 x 4 rectangle whose long sides zigzag by 1 like pixel steps.
-  const ring = [[0, 0], [2, 1], [4, 0], [6, 1], [8, 0], [10, 0], [10, 4], [8, 4], [6, 3], [4, 4], [2, 3], [0, 4], [0, 0]];
-  const smooth = smoothRing(ring);
+test('run outlines lose their pixel steps but keep their place, closure and narrow ends', () => {
+  // At 10 m a pixel: a 200 x 60 m run whose long sides step by 10 m every 20 m, and a 30 m wide tongue whose
+  // corners lie 100 m apart, as the traced outlines do.
+  const steps = [];
+  for (let x = 0; x <= 20; x += 2) steps.push([x, 0], [x + 1, 1]);
+  const ring = [...steps.slice(0, -1), [20, 0], [20, 6], ...steps.slice(0, -1).map(([x, y]) => [20 - x, 6 - y]).slice(1), [0, 6], [0, 0]];
+  const smooth = smoothRing(ring, 10);
   assert.deepEqual(smooth[0], smooth.at(-1));
-  const top = smooth.filter(([x, y]) => x > 2 && x < 8 && y < 2).map(([, y]) => y);
-  assert.ok(Math.max(...top) - Math.min(...top) < 0.5, `steps left: ${Math.max(...top) - Math.min(...top)}`);
+  const top = smooth.filter(([x, y]) => x > 4 && x < 16 && y < 3).map(([, y]) => y);
+  assert.ok(Math.max(...top) - Math.min(...top) < 0.15, `steps left: ${Math.max(...top) - Math.min(...top)}`);
   const cx = smooth.reduce((sum, [x]) => sum + x, 0) / smooth.length;
-  assert.ok(Math.abs(cx - 5) < 0.5);
+  assert.ok(Math.abs(cx - 10) < 0.5);
+
+  const tongue = [[0, 0], [10, 0], [20, 1], [20, 4], [10, 3], [0, 3], [0, 0]];
+  const end = smoothRing(tongue, 10);
+  assert.ok(Math.max(...end.map(([x]) => x)) > 19.3, 'the end of the run stays within 7 m');
+  const across = end.filter(([x]) => x > 18.5 && x < 19).map(([, y]) => y);
+  assert.ok(Math.max(...across) - Math.min(...across) > 2.4, 'the end stays as wide as the run');
 });
