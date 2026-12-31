@@ -5,6 +5,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useQuadView } from "@/hooks/useQuadView";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
+import { GitHubButton } from "@/components/GitHubButton";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { useI18n } from "@/lib/i18n";
 import { getResortWebcams } from "@/lib/utils";
@@ -909,30 +910,12 @@ const HomeIntro = React.memo(function HomeIntro({
           {t("buttons.bugReport") || "Report"}
         </button>
         <span className="github-button-issue">
-          <iframe
-            title="GitHub issue button"
-            src="https://buttons.github.io/buttons.html?user=hletrd&repo=slopes&type=issue&size=small"
-            width="58"
-            height="28"
-            style={{ border: 0, overflow: "hidden", verticalAlign: "middle" }}
-          />
+          <GitHubButton href="https://github.com/hletrd/slopes/issues" text="Issue" label="Issue hletrd/slopes on GitHub" icon="octicon-issue-opened" />
         </span>
       </p>
       <p className="lead github-buttons">
-        <iframe
-          title="GitHub star button"
-          src="https://buttons.github.io/buttons.html?user=hletrd&repo=slopes&type=star&count=true&size=small"
-          width="100"
-          height="28"
-          style={{ border: 0, overflow: "hidden", verticalAlign: "middle" }}
-        />{" "}
-        <iframe
-          title="GitHub follow button"
-          src="https://buttons.github.io/buttons.html?user=hletrd&type=follow&count=true&size=small"
-          width="158"
-          height="28"
-          style={{ border: 0, overflow: "hidden", verticalAlign: "middle" }}
-        />
+        <GitHubButton href="https://github.com/hletrd/slopes" text="Star" label="Star hletrd/slopes on GitHub" icon="octicon-star" showCount />{" "}
+        <GitHubButton href="https://github.com/hletrd" text="Follow @hletrd" label="Follow @hletrd on GitHub" showCount />
       </p>
       <p className="lead" style={{ fontSize: "0.8rem", marginTop: "1rem" }}>
         Current version:{" "}
