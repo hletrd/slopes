@@ -50,13 +50,21 @@ export function groundCanvas(photo, width, height, fade) {
   context.drawImage(photo, 0, 0);
   if (fade > 0) {
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = image.data;
     const sx = (width - 1) / canvas.width, sy = (height - 1) / canvas.height;
+    // Distances from the grid's edge; only pixels nearer than `fade` change, so the inside of each row is skipped.
+    const across = Float32Array.from({ length: canvas.width }, (_, px) => {
+      const x = 0.5 + (px + 0.5) * sx;
+      return Math.min(x - 1, width - x - 1);
+    });
+    const from = across.findIndex(edge => edge >= fade), to = across.findLastIndex(edge => edge >= fade);
     for (let py = 0; py < canvas.height; py++) {
       const y = 0.5 + (py + 0.5) * sy;
-      for (let px = 0; px < canvas.width; px++) {
-        const x = 0.5 + (px + 0.5) * sx;
-        const edge = Math.min(x - 1, y - 1, width - x - 1, height - y - 1);
-        image.data[(py * canvas.width + px) * 4 + 3] = 255 * Math.min(1, Math.max(0, edge / fade));
+      const down = Math.min(y - 1, height - y - 1);
+      for (let px = 0; px < across.length; px++) {
+        if (px === from && down >= fade) px = to + 1;
+        if (px >= across.length) break;
+        pixels[(py * across.length + px) * 4 + 3] = 255 * Math.min(1, Math.max(0, Math.min(across[px], down) / fade));
       }
     }
     context.putImageData(image, 0, 0);
@@ -444,6 +452,18 @@ export function createPost(THREE, { EffectComposer, RenderPass, ShaderPass, Outp
         rays.uniforms.tDepth.value = composer.readBuffer.depthTexture;
       }
       composer.render();
+    },
+    // Builds the scene's shaders in the driver's own threads where the browser can, so the first frame does not hold
+    // the page. They depend on the target drawn to, hence the composer's.
+    compile() {
+      atmosphere.follow(camera);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(composer.readBuffer);
+      try {
+        return renderer.compileAsync(scene, camera);
+      } finally {
+        renderer.setRenderTarget(before);
+      }
     },
     setSize(width, height, ratio) {
       composer.setPixelRatio(ratio);

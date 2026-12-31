@@ -3180,6 +3180,11 @@ body.light-mode .location-name.clickable:hover {
   animation: slope-map-appear 0.35s ease-out;
 }
 
+.slope-map-stage > .is-waiting {
+  visibility: hidden;
+  animation: none;
+}
+
 @keyframes slope-map-appear {
   from { opacity: 0; }
 }
