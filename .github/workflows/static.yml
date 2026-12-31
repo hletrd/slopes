@@ -95,3 +95,8 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # Only a head start: nginx renews its copies by itself ten minutes after they were made.
+      - name: Refresh the site's nginx cache
+        continue-on-error: true
+        run: .github/scripts/refresh_site_cache.sh dist https://ski.atik.kr

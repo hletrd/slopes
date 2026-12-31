@@ -8,6 +8,7 @@ Mac mini #3 for the faster line, and because High1 blocks mac3's address.
 |---|---|
 | `compose.yaml` | `~/slopes/compose.yaml`: `slopes-nginx`, `slopes-relay`, `slopes-php`, `slopes-cron`, `slopes-runner` |
 | `nginx/nginx.conf`, `nginx/ski.conf` | Config of `slopes-nginx`, which takes 80 and 443 directly; mounted as a folder so a deploy's renamed files are seen |
+| `.github/scripts/refresh_site_cache.sh` | Last step of a site deploy: has nginx fetch every published file again. `X-Site-Cache` on a response says `HIT`, `STALE` (renewing behind it) or `MISS`; to empty the copies, recreate `slopes-nginx` |
 | `../mac3/cron/` | Image for the scheduled jobs in `ops/cron/` (supercronic, `crontab`) |
 | `../mac3/runner/` | Self-hosted GitHub Actions runner `mac3-slopes` for `static.yml` (the registration kept its name) |
 | `letsencrypt.sh` | Certificate by Cloudflare DNS-01; weekly from the host crontab |
