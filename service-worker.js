@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slopes-cam-v32';
+const CACHE_NAME = 'slopes-cam-v33';
 const NETWORK_TIMEOUT = 4000;
 const urlsToCache = [
   './',
@@ -37,10 +37,6 @@ const urlsToCache = [
   './icons/skiing-128x128.png',
   './icons/skiing-180x180.png',
   './icons/skiing-192x192.png',
-  './icons/skiing-512x512.png',
-  './icons/skiing-maskable-192x192.png',
-  './icons/skiing-maskable-512x512.png',
-  './preview.png',
   './vivaldi.html',
   './vivaldi.js',
   './vivaldi-player.js',
@@ -54,7 +50,6 @@ const externalResources = [
   'https://cdn.jsdelivr.net/npm/video.js@8.23.3/dist/alt/video.novtt.min.js',
   'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.min.css',
   'https://buttons.github.io/buttons.js',
-  'https://www.googletagmanager.com/gtag/js',
 ];
 
 const isLocalhost = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
