@@ -182,7 +182,7 @@ export function VideoPlayer({
           setBookmarkVariant("vivaldi");
         }
       } else {
-        playerHost.innerHTML = `<div class="error-message">${t("errors.invalidVivaldiUrl") || "Invalid vivaldi video URL format."}</div>`;
+        playerHost.innerHTML = `<div class="error-message">${t("errors.invalidVivaldiUrl")}</div>`;
         if (onBookmark && resortId !== undefined && webcamIndex !== undefined) {
           setBookmarkVariant("error");
         }
@@ -260,7 +260,7 @@ export function VideoPlayer({
       linkBtn.target = "_blank";
       linkBtn.rel = "noopener noreferrer";
       linkBtn.className = "btn btn-primary btn-lg";
-      linkBtn.innerHTML = `<i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>${t("buttons.externalLink") || "Open Link"}`;
+      linkBtn.innerHTML = `<i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>${t("buttons.externalLink")}`;
       linkContainer.appendChild(linkBtn);
       playerHost.appendChild(linkContainer);
       setControlsReady(true);
@@ -345,7 +345,7 @@ export function VideoPlayer({
             captionsButton: false,
             pictureInPictureToggle: false,
           },
-          notSupportedMessage: t("errors.videoPlayback") || "Video playback error",
+          notSupportedMessage: t("errors.videoPlayback"),
         });
 
         setControlsReady(true);
@@ -378,12 +378,12 @@ export function VideoPlayer({
           }
 
           const directLink = webcam.link || null;
-          let errorHtml = `<div class="error-message"><p>${t("errors.videoPlayback") || "Video playback error"}</p>`;
+          let errorHtml = `<div class="error-message"><p>${t("errors.videoPlayback")}</p>`;
           errorHtml += '<div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">';
           if (directLink) {
-            errorHtml += `<a href="${directLink}" target="_blank" rel="noopener noreferrer" class="btn btn-primary"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>${t("buttons.originalLink") || "Original"}</a>`;
+            errorHtml += `<a href="${directLink}" target="_blank" rel="noopener noreferrer" class="btn btn-primary"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>${t("buttons.originalLink")}</a>`;
           }
-          errorHtml += `<button class="btn btn-secondary retry-button"><i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>${t("buttons.retry") || "Retry"}</button>`;
+          errorHtml += `<button class="btn btn-secondary retry-button"><i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>${t("buttons.retry")}</button>`;
           errorHtml += "</div></div>";
           setControlsReady(false);
           playerHost.innerHTML = errorHtml;
@@ -411,7 +411,7 @@ export function VideoPlayer({
         player.ready(syncPlayback);
       } catch (e) {
         console.error("Error creating video player:", e);
-        playerHost.innerHTML = `<div class="error-message">${t("errors.videoPlayerError") || "Video player error"}</div>`;
+        playerHost.innerHTML = `<div class="error-message">${t("errors.videoPlayerError")}</div>`;
         if (onBookmark && resortId !== undefined && webcamIndex !== undefined) {
           setBookmarkVariant("error");
         }
@@ -438,7 +438,7 @@ export function VideoPlayer({
   }, [videoUrl, videoType, autoplay, playerId, t, webcam.link, webcamName]);
 
   if (!videoUrl) {
-    return <div className="error-message">{t("errors.noVideoStream") || "No video stream available"}</div>;
+    return <div className="error-message">{t("errors.noVideoStream")}</div>;
   }
 
   const showCaptureButton =
@@ -461,8 +461,8 @@ export function VideoPlayer({
       <div className="video-player-host" ref={playerHostRef} />
       {/* Video content rendered imperatively via useEffect */}
       {showCaptureButton && (
-        <button className="capture-button" onClick={capture} aria-label={t("buttons.capture") || "Capture"}>
-          <i className="bi bi-camera" aria-hidden="true" /> {t("buttons.capture") || "Capture"}
+        <button className="capture-button" onClick={capture} aria-label={t("buttons.capture")}>
+          <i className="bi bi-camera" aria-hidden="true" /> {t("buttons.capture")}
         </button>
       )}
       {hasFrames && (
@@ -480,13 +480,13 @@ export function VideoPlayer({
         <button
           className={`${bookmarkClassName}${isBookmarked ? " active" : ""}`}
           onClick={onBookmark}
-          aria-label={isBookmarked ? (t("buttons.removeBookmark") || "Remove Bookmark") : (t("buttons.bookmark") || "Bookmark")}
+          aria-label={isBookmarked ? t("buttons.removeBookmark") : t("buttons.bookmark")}
           aria-pressed={isBookmarked}
         >
           <span className="bookmark-icon">
             <i className={`bi ${isBookmarked ? "bi-bookmark-fill" : "bi-bookmark"}`} aria-hidden="true" />
           </span>
-          {t("buttons.bookmark") || "Bookmark"}
+          {t("buttons.bookmark")}
         </button>
       )}
     </div>

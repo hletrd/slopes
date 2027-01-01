@@ -162,22 +162,6 @@ body.light-mode .site-notice a {
   display: block;
 }
 
-.resort-image {
-  width: 100%;
-  max-height: 300px;
-  object-fit: cover;
-  border-radius: 5px;
-  margin-bottom: 15px;
-}
-
-.page-header {
-  padding: 15px;
-  background-color: #1e1e1e;
-  border-radius: 5px;
-  margin-bottom: 20px;
-  font-weight: 800;
-}
-
 .video-container {
   width: 100%;
   margin-bottom: 16px;
@@ -216,14 +200,6 @@ body.light-mode .site-notice a {
   left: -2px;
   width: calc(100% + 4px);
   height: calc(100% + 4px);
-}
-
-.webcam-info {
-  margin-top: 15px;
-  padding: 10px;
-  background-color: #2a2a2a;
-  border-radius: 5px;
-  font-weight: 450;
 }
 
 .toggle-menu {
@@ -1455,17 +1431,6 @@ b {
   display: none;
 }
 
-.drag-instructions {
-  width: 100%;
-  text-align: center;
-  color: #888;
-  padding: 8px;
-  margin-bottom: 16px;
-  font-size: 0.9rem;
-  border-radius: 4px;
-  background-color: rgba(255, 255, 255, 0.05);
-}
-
 .favorite-card {
   position: relative;
   cursor: grab;
@@ -1543,10 +1508,6 @@ b {
   font-size: 16px;
   font-weight: 400;
   color: #aaa;
-}
-
-.link-open:before {
-  margin-left: 5px;
 }
 
 .location-name.clickable:hover {
@@ -1629,20 +1590,6 @@ b {
   background-color: #f3f5fb;
 }
 
-.quad-page-header {
-  margin-bottom: 12px;
-  color: #fefefe;
-}
-
-.quad-page.light-mode .quad-page-header {
-  color: #0f172a;
-}
-
-.quad-page-controls {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .quad-select {
   width: 100%;
   padding: 8px 32px 8px 10px;
@@ -1678,10 +1625,6 @@ b {
   flex-direction: column;
   gap: 8px;
   height: 100%;
-}
-
-.quad-label {
-  font-weight: 650;
 }
 
 .quad-select:focus {
@@ -2059,8 +2002,7 @@ body.light-mode .mobile-nav {
 }
 
 body.light-mode .info-content,
-body.light-mode .settings-content,
-body.light-mode .quad-content {
+body.light-mode .settings-content {
   background-color: #ffffff;
   color: #1b1b1b;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
@@ -2079,8 +2021,7 @@ body.light-mode .info-text {
 }
 
 body.light-mode .settings-close,
-body.light-mode .info-close,
-body.light-mode .quad-close {
+body.light-mode .info-close {
   color: #555;
 }
 
@@ -2730,31 +2671,6 @@ body.light-mode .location-name.clickable:hover {
 }
 
 /* Bug Report Modal Styles */
-.bug-report-button {
-  background-color: #dc3545;
-  /* Bootstrap danger color for bugs */
-  color: white;
-  border-radius: 50%;
-  width: 50px;
-  height: 50px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
-  z-index: 100;
-  cursor: pointer;
-  border: none;
-  font-weight: 600;
-}
-
-.bug-report-button:hover {
-  background-color: #bb2d3b;
-}
-
-.bug-report-button i {
-  font-size: 24px;
-}
-
 .bug-report-link {
   background-color: rgba(128, 128, 128, 0.2);
   color: inherit;

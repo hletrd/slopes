@@ -902,21 +902,14 @@ document.addEventListener('DOMContentLoaded', async function () {
     const weatherDataDiv = document.createElement('div');
     weatherDataDiv.className = 'weather-data';
 
-    class WeatherMetric {
-      constructor(className, iconClass, value, unit, decimals = 1) {
-        this.span = document.createElement('span');
-        this.span.className = className;
-
-        const icon = document.createElement('i');
-        icon.className = iconClass;
-        this.span.appendChild(icon);
-
-        const formattedValue = Number(value).toFixed(decimals);
-        this.span.appendChild(document.createTextNode(`${formattedValue}${unit}`));
-
-        return this.span;
-      }
-    }
+    const createMetric = (className, iconClass, value, unit, decimals) => {
+      const span = document.createElement('span');
+      span.className = className;
+      const icon = document.createElement('i');
+      icon.className = iconClass;
+      span.append(icon, `${Number(value).toFixed(decimals)}${unit}`);
+      return span;
+    };
 
     const metrics = [
       ['temperature', 'temperature', 'bi bi-thermometer-half', '°C', 1],
@@ -931,7 +924,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     };
     for (const [field, className, icon, unit, decimals] of metrics) {
       if (data[field] === null) continue;
-      const span = new WeatherMetric(className, icon, data[field], unit, decimals);
+      const span = createMetric(className, icon, data[field], unit, decimals);
       if (field === 'humidity') span.title = t('weather.humidity');
       append(span);
       if (field === 'humidity') {
@@ -1494,7 +1487,6 @@ document.addEventListener('DOMContentLoaded', async function () {
             .then(data => {
               if (data) {
                 weatherData = data;
-                console.log('Weather data loaded:', weatherData.length, 'locations');
                 updateWeatherDisplay(resortId);
               }
             })
@@ -1886,7 +1878,6 @@ document.addEventListener('DOMContentLoaded', async function () {
     setupWeatherMapCard();
 
     sidebar.innerHTML = '<div class="site-title"><a href="./">Slopes cam</a></div>';
-    const defaultContent = document.getElementById('default-message');
     const otherContent = Array.from(document.querySelectorAll('.content-section:not(#default-message)'));
     otherContent.forEach(el => el.remove());
 
@@ -2488,7 +2479,6 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     if (videoType === 'vivaldi') {
-      const vivaldiContainerId = `vivaldi-player-${id}`;
       const vivaldiContainer = document.createElement('div');
       vivaldiContainer.className = 'iframe-container';
 
@@ -2836,7 +2826,6 @@ document.addEventListener('DOMContentLoaded', async function () {
           if (retryBtn) {
             retryBtn.addEventListener('click', function (e) {
               e.preventDefault();
-              console.log('Retrying video load:', id);
               createVideoPlayer(videoUrl, container, id, videoType);
             });
           }
@@ -3297,7 +3286,6 @@ document.addEventListener('DOMContentLoaded', async function () {
       .then(weatherResult => {
         if (weatherResult) {
           weatherData = weatherResult;
-          console.log('Weather data loaded:', weatherData.length, 'locations');
 
           if (window.location.hash) {
             const parts = window.location.hash.substring(1).split('/');
@@ -3421,12 +3409,6 @@ document.addEventListener('DOMContentLoaded', async function () {
         temp: point.temperature, humidity: point.humidity, wet_bulb: point.wet_bulb, wind_speed: point.wind_speed, snow_3h: point.snowfall_3hr }))
     }));
 
-    console.log("Weather data structure:", {
-      lastFetchTime: gridData.last_fetch_time,
-      weathersCount: forecastData.length,
-      sampleData: forecastData[0] || null
-    });
-
     resorts.forEach(resort => {
       const resortName = resort.name;
       const resortDisplayName = getResortName(resort);
@@ -3450,36 +3432,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       chartTitle.textContent = resortDisplayName;
       chartHeader.appendChild(chartTitle);
 
-      if (!resortData.forecasts) {
-        console.error(`Invalid data format for resort ${resortName}:`, resortData);
-
-        const errorMessage = document.createElement('div');
-        errorMessage.className = 'alert alert-warning';
-        errorMessage.textContent = t('errors.loadForecast');
-        chartContainer.appendChild(errorMessage);
-        chartGrid.appendChild(chartContainer);
-        return;
-      }
-
-      // Ensure forecasts data is valid by filtering out null/undefined entries
-      const validForecasts = resortData.forecasts.filter(f => f && typeof f === 'object');
-
-      // Log the first forecast to debug
-      if (validForecasts.length > 0) {
-        console.log(`Sample forecast for ${resortName}:`, validForecasts[0]);
-      }
-
-      if (validForecasts.length === 0) {
-        console.error(`No valid forecasts for resort ${resortName}`);
-
-        const errorMessage = document.createElement('div');
-        errorMessage.className = 'alert alert-warning';
-        errorMessage.textContent = t('errors.loadForecast');
-        chartContainer.appendChild(errorMessage);
-        chartGrid.appendChild(chartContainer);
-        return;
-      }
-
+      const validForecasts = resortData.forecasts;
       const maxTemp = Math.max(...validForecasts.map(d => d.temp));
       const minTemp = Math.min(...validForecasts.map(d => d.temp));
       const totalSnowfall = validForecasts.reduce((sum, d) => sum + (d.snow_3h || 0), 0);

@@ -102,7 +102,6 @@ export function WeatherDisplay({ weatherData, resortName, showSource = true }: W
           displayName = getWeatherLocationName(displayName);
         }
 
-
         return (
           <div key={`${locationData.resort}-${locationData.name}`} className="weather-info-wrapper">
             <div className="weather-info">
@@ -141,9 +140,8 @@ export function AllResortsWeather({ weatherData, resortNames, onSelectResort }: 
 
   for (const resort of resortNames) {
     const baseWeather = weatherData.find(w => w.resort === resort.name && w.name === "스키하우스");
-    const basePoint = latestWeather(baseWeather);
-    if (basePoint) {
-      const mostRecent = basePoint;
+    const mostRecent = latestWeather(baseWeather);
+    if (mostRecent) {
       kmaEntries.push({
         resortId: resort.id,
         displayName: getResortNameI18n(resort.id, resort.name),
@@ -174,9 +172,9 @@ export function AllResortsWeather({ weatherData, resortNames, onSelectResort }: 
       {kmaEntries.length > 0 && (
         <>
           <h3>
-            {t("weather.allResortsTitle") || "Weather"}{" "}
+            {t("weather.allResortsTitle")}{" "}
             <span style={{ fontSize: "0.6em", fontWeight: "normal", color: "#999", marginLeft: 6 }}>
-              {t("weather.kmaData") || "KMA data"}
+              {t("weather.kmaData")}
             </span>
           </h3>
           <SnowmakingHint />
@@ -205,9 +203,9 @@ export function AllResortsWeather({ weatherData, resortNames, onSelectResort }: 
       {resortEntries.length > 0 && (
         <>
           <h3 style={{ marginTop: 16 }}>
-            {t("weather.allResortsTitle") || "Weather"}{" "}
+            {t("weather.allResortsTitle")}{" "}
             <span style={{ fontSize: "0.6em", fontWeight: "normal", color: "#999", marginLeft: 6 }}>
-              {t("weather.resortData") || "Resort data"}
+              {t("weather.resortData")}
             </span>
           </h3>
           <div className="weather-container">

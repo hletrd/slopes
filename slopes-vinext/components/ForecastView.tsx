@@ -98,7 +98,7 @@ export const ForecastView = React.memo(function ForecastView() {
               labels,
               datasets: [
                 {
-                  label: t("weather.temperature") || "Temperature",
+                  label: t("weather.temperature"),
                   data: temps,
                   borderColor: "#ff6384",
                   backgroundColor: "rgba(255, 99, 132, 0.1)",
@@ -119,7 +119,7 @@ export const ForecastView = React.memo(function ForecastView() {
                   hidden: wetBulbs.every(value => value === null),
                 },
                 {
-                  label: t("weather.windSpeed") || "Wind (m/s)",
+                  label: t("weather.windSpeed"),
                   data: winds,
                   borderColor: "#36a2eb",
                   backgroundColor: "rgba(54, 162, 235, 0.1)",
@@ -186,7 +186,7 @@ export const ForecastView = React.memo(function ForecastView() {
   if (loading) {
     return (
       <div className="content-section active">
-        <h2>{t("nav.forecast") || "Forecast"}</h2>
+        <h2>{t("nav.forecast")}</h2>
         <div className="d-flex justify-content-center p-4">
           <div className="spinner-border" role="status">
             <span className="visually-hidden">Loading...</span>
@@ -199,12 +199,12 @@ export const ForecastView = React.memo(function ForecastView() {
   if (error) {
     return (
       <div className="content-section active">
-        <h2>{t("nav.forecast") || "Forecast"}</h2>
+        <h2>{t("nav.forecast")}</h2>
         <div className="text-center p-4">
-          <p>{t("forecast.loadError") || "Failed to load forecast data."}</p>
+          <p>{t("forecast.loadError")}</p>
           <button className="btn btn-secondary" onClick={fetchForecasts}>
             <i className="bi bi-arrow-clockwise me-2" />
-            {t("buttons.retry") || "Retry"}
+            {t("buttons.retry")}
           </button>
         </div>
       </div>
@@ -214,15 +214,15 @@ export const ForecastView = React.memo(function ForecastView() {
   if (!forecasts.length) {
     return (
       <div className="content-section active">
-        <h2>{t("nav.forecast") || "Forecast"}</h2>
-        <p>{t("forecast.noData") || "No forecast data available."}</p>
+        <h2>{t("nav.forecast")}</h2>
+        <p>{t("forecast.noData")}</p>
       </div>
     );
   }
 
   return (
     <div className="content-section active">
-      <h2>{t("nav.forecast") || "Forecast"}</h2>
+      <h2>{t("nav.forecast")}</h2>
       <a href="https://openweathermap.org/" target="_blank" rel="noopener noreferrer">OpenWeather</a>
       <div className="forecast-charts">
         {forecasts.map((forecast) => {

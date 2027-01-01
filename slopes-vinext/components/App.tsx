@@ -47,21 +47,6 @@ function parseHash(hash: string): AppRoute {
   return { kind: "resort", resortId: parts[0] };
 }
 
-function routeToHash(route: AppRoute): string {
-  switch (route.kind) {
-    case "home":
-      return "#";
-    case "resort":
-      return `#${route.resortId}`;
-    case "webcam":
-      return `#${route.resortId}/${route.webcamIndex}`;
-    case "quad":
-      return "#quad";
-    case "forecast":
-      return "#misc/forecast";
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Focus trap helper for modals
 // ---------------------------------------------------------------------------
@@ -128,7 +113,7 @@ function MobileNav({ onToggleSidebar, sidebarOpen }: MobileNavProps) {
   return (
     <div className="mobile-nav">
       <div className="mobile-nav-inner">
-        <button className="toggle-menu btn" onClick={onToggleSidebar} aria-label={t("nav.menu") || "Menu"} title={t("nav.menu") || "Menu"} aria-expanded={sidebarOpen}>
+        <button className="toggle-menu btn" onClick={onToggleSidebar} aria-label={t("nav.menu")} title={t("nav.menu")} aria-expanded={sidebarOpen}>
           &#9776;
         </button>
         <div className="mobile-title">
@@ -170,8 +155,8 @@ const FloatingButtons = React.memo(function FloatingButtons({
       <button
         id="addToHomeButton"
         className="add-to-home"
-        title={t("buttons.addToHome") || "Add to Home Screen"}
-        aria-label={t("buttons.addToHome") || "Add to Home Screen"}
+        title={t("buttons.addToHome")}
+        aria-label={t("buttons.addToHome")}
         onClick={onAddToHome}
       >
         <i className="bi bi-house-add" aria-hidden="true" />
@@ -180,16 +165,16 @@ const FloatingButtons = React.memo(function FloatingButtons({
         id="settingsButton"
         className="settings-button"
         onClick={onSettings}
-        aria-label={t("settings.title") || "Settings"}
-        title={t("settings.title") || "Settings"}
+        aria-label={t("settings.title")}
+        title={t("settings.title")}
       >
         <i className="bi bi-gear" aria-hidden="true" />
       </button>
       <button
         id="quadViewButton"
         className="quad-view-button"
-        title={t("buttons.quadView") || "Quad View"}
-        aria-label={t("buttons.quadView") || "Quad View"}
+        title={t("buttons.quadView")}
+        aria-label={t("buttons.quadView")}
         onClick={onQuadView}
       >
         <i className="bi bi-border-all" aria-hidden="true" />
@@ -230,7 +215,7 @@ const InfoModal = React.memo(function InfoModal({ open, onClose }: InfoModalProp
       }}
     >
       <div className="info-content" ref={trapRef}>
-        <button className="info-close" onClick={onClose} aria-label={t("buttons.back") || "Close"}>
+        <button className="info-close" onClick={onClose} aria-label={t("buttons.back")}>
           <i className="bi bi-x" aria-hidden="true" />
         </button>
         <h4 className="info-title" id="info-modal-title">Slopes cam</h4>
@@ -306,13 +291,13 @@ const SettingsModal = React.memo(function SettingsModal({
       }}
     >
       <div className="settings-content" ref={trapRef}>
-        <button className="settings-close" onClick={onClose} aria-label={t("buttons.back") || "Close"}>
+        <button className="settings-close" onClick={onClose} aria-label={t("buttons.back")}>
           <i className="bi bi-x" aria-hidden="true" />
         </button>
-        <h4 className="settings-title" id="settings-modal-title">{t("settings.title") || "Settings"}</h4>
+        <h4 className="settings-title" id="settings-modal-title">{t("settings.title")}</h4>
         <div className="settings-options">
           <div className="setting-item">
-            <label htmlFor="autoplayToggle">{t("settings.autoplay") || "Auto-play videos"}</label>
+            <label htmlFor="autoplayToggle">{t("settings.autoplay")}</label>
             <div className="toggle-switch">
               <input
                 type="checkbox"
@@ -324,7 +309,7 @@ const SettingsModal = React.memo(function SettingsModal({
             </div>
           </div>
           <div className="setting-item">
-            <label htmlFor="themeToggle">{t("settings.darkMode") || "Dark mode"}</label>
+            <label htmlFor="themeToggle">{t("settings.darkMode")}</label>
             <div className="toggle-switch">
               <input
                 type="checkbox"
@@ -336,7 +321,7 @@ const SettingsModal = React.memo(function SettingsModal({
             </div>
           </div>
           <div className="setting-item">
-            <label htmlFor="languageSelect">{t("settings.language") || "Language"}</label>
+            <label htmlFor="languageSelect">{t("settings.language")}</label>
             <select
               id="languageSelect"
               className="language-select"
@@ -410,7 +395,7 @@ const BugReportModal = React.memo(function BugReportModal({ open, onClose }: Bug
       try {
         await loadRecaptcha();
       } catch {
-        showToast(t("bugReport.captchaRequired") || "CAPTCHA required", "warning");
+        showToast(t("bugReport.captchaRequired"), "warning");
         return;
       }
       const token = await grecaptcha.execute(RECAPTCHA_KEY, { action: "submit" });
@@ -425,15 +410,15 @@ const BugReportModal = React.memo(function BugReportModal({ open, onClose }: Bug
         }),
       });
       if (res.ok) {
-        showToast(t("bugReport.success") || "Submitted successfully.", "success");
+        showToast(t("bugReport.success"), "success");
         setTitle("");
         setContent("");
         onClose();
       } else {
-        showToast(t("bugReport.submitFailed") || "Submission failed", "danger");
+        showToast(t("bugReport.submitFailed"), "danger");
       }
     } catch {
-      showToast(t("bugReport.submitError") || "An error occurred while submitting.", "danger");
+      showToast(t("bugReport.submitError"), "danger");
     } finally {
       setSubmitting(false);
     }
@@ -452,44 +437,44 @@ const BugReportModal = React.memo(function BugReportModal({ open, onClose }: Bug
       }}
     >
       <div className="bug-report-content" ref={trapRef}>
-        <button className="bug-report-close" onClick={onClose} aria-label={t("buttons.back") || "Close"}>
+        <button className="bug-report-close" onClick={onClose} aria-label={t("buttons.back")}>
           <i className="bi bi-x" aria-hidden="true" />
         </button>
-        <h4 className="bug-report-title" id="bugreport-modal-title">{t("bugReport.title") || "Contact"}</h4>
+        <h4 className="bug-report-title" id="bugreport-modal-title">{t("bugReport.title")}</h4>
         <form id="bugReportForm" onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="reportType">{t("bugReport.type") || "Type"}</label>
+            <label htmlFor="reportType">{t("bugReport.type")}</label>
             <select
               id="reportType"
               required
               value={type}
               onChange={(e) => setType(e.target.value)}
             >
-              <option value="bug">{t("bugReport.typeBug") || "Bug Report"}</option>
-              <option value="feature">{t("bugReport.typeFeature") || "Feature Request"}</option>
-              <option value="other">{t("bugReport.typeOther") || "Other"}</option>
+              <option value="bug">{t("bugReport.typeBug")}</option>
+              <option value="feature">{t("bugReport.typeFeature")}</option>
+              <option value="other">{t("bugReport.typeOther")}</option>
             </select>
           </div>
           <div className="form-group">
-            <label htmlFor="reportTitle">{t("bugReport.titleLabel") || "Title"}</label>
+            <label htmlFor="reportTitle">{t("bugReport.titleLabel")}</label>
             <input
               type="text"
               id="reportTitle"
               required
               maxLength={100}
-              placeholder={t("bugReport.titlePlaceholder") || "Enter a title. (Max 100 characters)"}
+              placeholder={t("bugReport.titlePlaceholder")}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
           </div>
           <div className="form-group">
-            <label htmlFor="reportContent">{t("bugReport.content") || "Content"}</label>
+            <label htmlFor="reportContent">{t("bugReport.content")}</label>
             <textarea
               id="reportContent"
               rows={5}
               required
               maxLength={1000}
-              placeholder={t("bugReport.contentPlaceholder") || "Enter your message. (Max 1000 characters)"}
+              placeholder={t("bugReport.contentPlaceholder")}
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />
@@ -499,7 +484,7 @@ const BugReportModal = React.memo(function BugReportModal({ open, onClose }: Bug
             className="submit-button"
             disabled={submitting}
           >
-            {submitting ? (t("bugReport.submitting") || "Submitting...") : (t("bugReport.submit") || "Submit")}
+            {submitting ? t("bugReport.submitting") : t("bugReport.submit")}
           </button>
         </form>
       </div>
@@ -533,28 +518,28 @@ const InstallationModal = React.memo(function InstallationModal({ open, onClose 
       aria-labelledby="installation-modal-title"
     >
       <div ref={trapRef}>
-        <button className="modal-close" onClick={onClose} aria-label={t("buttons.back") || "Close"}>
+        <button className="modal-close" onClick={onClose} aria-label={t("buttons.back")}>
           <i className="bi bi-x" aria-hidden="true" />
         </button>
-        <h4 id="installation-modal-title">{t("installation.title") || "Add to Home Screen"}</h4>
+        <h4 id="installation-modal-title">{t("installation.title")}</h4>
         <div className="installation-steps">
           <div id="iOSInstructions" style={{ display: isIOS ? "block" : "none" }}>
             <p>
-              <strong>{t("installation.iphone") || "iPhone"}</strong>
+              <strong>{t("installation.iphone")}</strong>
             </p>
             <ol>
-              <li dangerouslySetInnerHTML={{ __html: t("installation.iphoneStep1") || 'Tap the Share button <i class="bi bi-box-arrow-up"></i> in Safari' }} />
-              <li>{t("installation.iphoneStep2") || '"Add to Home Screen"'}</li>
-              <li>{t("installation.iphoneStep3") || 'Tap "Add"'}</li>
+              <li dangerouslySetInnerHTML={{ __html: t("installation.iphoneStep1") }} />
+              <li>{t("installation.iphoneStep2")}</li>
+              <li>{t("installation.iphoneStep3")}</li>
             </ol>
           </div>
           <div id="androidInstructions" style={{ display: isIOS ? "none" : "block" }}>
             <p>
-              <strong>{t("installation.android") || "Android"}</strong>
+              <strong>{t("installation.android")}</strong>
             </p>
             <ol>
-              <li dangerouslySetInnerHTML={{ __html: t("installation.androidStep1") || 'Tap the Chrome menu <i class="bi bi-three-dots-vertical"></i>' }} />
-              <li>{t("installation.androidStep2") || '"Install app" or "Add to Home screen"'}</li>
+              <li dangerouslySetInnerHTML={{ __html: t("installation.androidStep1") }} />
+              <li>{t("installation.androidStep2")}</li>
             </ol>
           </div>
         </div>
@@ -614,8 +599,8 @@ function QuadView({
         <button
           id="quadBackButton"
           className="quad-page-back"
-          title={t("buttons.back") || "Back"}
-          aria-label={t("buttons.back") || "Back"}
+          title={t("buttons.back")}
+          aria-label={t("buttons.back")}
           onClick={onClose}
         >
           <i className="bi bi-arrow-left" aria-hidden="true" />
@@ -623,8 +608,8 @@ function QuadView({
         <button
           id="quadAddToHomeButton"
           className="quad-page-add-home"
-          title={t("buttons.addToHome") || "Add to Home Screen"}
-          aria-label={t("buttons.addToHome") || "Add to Home Screen"}
+          title={t("buttons.addToHome")}
+          aria-label={t("buttons.addToHome")}
           onClick={onAddToHome}
         >
           <i className="bi bi-house-add" aria-hidden="true" />
@@ -638,9 +623,9 @@ function QuadView({
                   className="quad-select"
                   value={selections[slot] ?? ""}
                   onChange={(e) => onSelectionChange(slot, e.target.value)}
-                  aria-label={`${t("camera.select") || "Camera"} ${slot + 1}`}
+                  aria-label={`${t("camera.select")} ${slot + 1}`}
                 >
-                  <option value="">{t("camera.select") || "Select Camera"}</option>
+                  <option value="">{t("camera.select")}</option>
                   {resorts.map((resort) => {
                     const webcams = getResortWebcams(resort);
                     if (!webcams.length) return null;
@@ -869,8 +854,8 @@ const Sidebar = React.memo(function Sidebar({
         <a href="./">Slopes cam</a>
       </div>
       {domesticResorts.map(renderResort)}
-      {renderGroup("__group_closed__", t("nav.closedResorts") || "Closed Resorts", closedResorts, "bi-shop")}
-      {renderGroup("__group_nk__", t("nav.northKorea") || "North Korea", nkResorts, "bi-geo-alt")}
+      {renderGroup("__group_closed__", t("nav.closedResorts"), closedResorts, "bi-shop")}
+      {renderGroup("__group_nk__", t("nav.northKorea"), nkResorts, "bi-geo-alt")}
       {overseasResorts.map(renderResort)}
     </nav>
   );
@@ -906,9 +891,9 @@ const HomeIntro = React.memo(function HomeIntro({
   return (
     <>
       <p className="disclaimer mt-2" style={{ fontSize: "0.8rem" }}>
-        <span>{t("home.issueReport") || "Report issues, inquiries, and feature suggestions"}</span>
+        <span>{t("home.issueReport")}</span>
         <button className="bug-report-link" onClick={onBugReport}>
-          {t("buttons.bugReport") || "Report"}
+          {t("buttons.bugReport")}
         </button>
         <span className="github-button-issue">
           <GitHubButton href="https://github.com/hletrd/slopes/issues" text="Issue" label="Issue hletrd/slopes on GitHub" icon="octicon-issue-opened" />
@@ -963,9 +948,9 @@ function HomeContent({
       style={{ display: active ? undefined : "none" }}
     >
       <div className="text-center p-4">
-        <h2>{t("home.title") || "Live Ski Resort Webcams"}</h2>
+        <h2>{t("home.title")}</h2>
         <p className="lead" style={{ fontSize: "1.1rem" }}>
-          {t("nav.selectResort") || "Select a ski resort or camera from the menu."}
+          {t("nav.selectResort")}
         </p>
         <HomeIntro onBugReport={onBugReport} buildInfo={buildInfo} />
       </div>
@@ -985,10 +970,10 @@ function HomeContent({
             </div>
           </>
         )}
-        <h3 className="bookmarks-title">{t("bookmarks.title") || "Bookmarks"}</h3>
+        <h3 className="bookmarks-title">{t("bookmarks.title")}</h3>
         {favorites.length === 0 && (
           <div className="instruction">
-            <p>{t("bookmarks.empty") || "No bookmarks yet."}<br />{t("bookmarks.browserOnly") || ""}</p>
+            <p>{t("bookmarks.empty")}<br />{t("bookmarks.browserOnly")}</p>
           </div>
         )}
         <div id="favorites-grid" className="favorites-grid">
@@ -1038,8 +1023,8 @@ function HomeContent({
                   </div>
                   <button
                     className="favorites-remove-button"
-                    title={t("buttons.removeBookmark") || "Remove"}
-                    aria-label={t("buttons.removeBookmark") || "Remove bookmark"}
+                    title={t("buttons.removeBookmark")}
+                    aria-label={t("buttons.removeBookmark")}
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -1092,7 +1077,7 @@ const Footer = React.memo(function Footer() {
   const { t } = useI18n();
   return (
     <div className="footer">
-      {t("footer.disclaimer") || "This service is not officially provided by ski resorts. Please do not contact resorts regarding this service."}
+      {t("footer.disclaimer")}
     </div>
   );
 });
@@ -1480,10 +1465,10 @@ export function App({
         )}
         {resortsError && showHome && (
           <div className="content-section active text-center p-4">
-            <p>{t("errors.loadFailed") || "Failed to load resort information."}</p>
+            <p>{t("errors.loadFailed")}</p>
             <button className="btn btn-secondary" onClick={fetchResorts}>
               <i className="bi bi-arrow-clockwise me-2" aria-hidden="true" />
-              {t("buttons.retry") || "Retry"}
+              {t("buttons.retry")}
             </button>
           </div>
         )}
