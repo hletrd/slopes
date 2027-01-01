@@ -147,7 +147,7 @@ interface InfoButtonProps {
 function InfoButton({ onClick }: InfoButtonProps) {
   const { t } = useI18n();
   return (
-    <button id="infoButton" className="info-button" onClick={onClick} aria-label={t("info.q1") ? "Info" : "Info"}>
+    <button id="infoButton" className="info-button" onClick={onClick} aria-label={t("buttons.info")}>
       <i className="bi bi-file-earmark-text" aria-hidden="true" />
     </button>
   );
