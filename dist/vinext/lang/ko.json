@@ -71,6 +71,7 @@
   "weather": {
     "openHomepage": "{name} 홈페이지 열기",
     "allResortsTitle": "전국 스키장 날씨",
+    "outageNotice": "<strong>날씨 갱신 지연</strong> 기상청 서버가 응답하지 않아 대부분의 스키장 날씨가 {month}월 {day}일 {hours}:{minutes} 이전 값입니다. 복구되면 자동으로 갱신됩니다.",
     "kmaData": "기상청 데이터 기준",
     "resortData": "리조트 데이터 기준",
     "resortProvided": "리조트 제공",
