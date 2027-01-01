@@ -148,23 +148,36 @@ await Promise.all(Array.from({ length: 3 }, async () => {
 // Wait long enough to distinguish a live playlist from a cached/stalled one.
 const pending = rows.filter(row => row.status === 'media_received');
 await pause(Math.max(0, ...pending.map(row => row.sampledAt + (row.targetDuration + 3) * 1000 - Date.now())));
-next = 0;
-await Promise.all(Array.from({ length: 3 }, async () => {
-  while (next < pending.length) {
-    const row = pending[next++];
-    try {
-      const response = await request(row.leaf);
-      if (!response.ok) throw Error(`freshness HTTP ${response.status}`);
-      const text = await response.text();
-      const sequence = /^#EXT-X-MEDIA-SEQUENCE:(\d+)/m.exec(text)?.[1];
-      const last = text.split(/\r?\n/).filter(s => s && !s.startsWith('#')).at(-1);
-      row.status = sequence && sequence !== row.sequence || last !== row.lastSegment ? 'live_hls' : 'not_advancing';
-      row.latestSequence = sequence;
-    } catch (error) { row.status = 'unverified'; row.error = error.message; }
-    row.leaf = row.leaf.split('?')[0];
-    row.lastSegment = row.lastSegment?.split('?')[0];
-  }
-}));
+async function sampleAgain(list) {
+  let next = 0;
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    while (next < list.length) {
+      const row = list[next++];
+      try {
+        const response = await request(row.leaf);
+        if (!response.ok) throw Error(`freshness HTTP ${response.status}`);
+        const text = await response.text();
+        const sequence = /^#EXT-X-MEDIA-SEQUENCE:(\d+)/m.exec(text)?.[1];
+        const last = text.split(/\r?\n/).filter(s => s && !s.startsWith('#')).at(-1);
+        row.status = sequence && sequence !== row.sequence || last !== row.lastSegment ? 'live_hls' : 'not_advancing';
+        row.latestSequence = sequence;
+      } catch (error) { row.status = 'unverified'; row.error = error.message; }
+    }
+  }));
+}
+await sampleAgain(pending);
+
+// High1 is fetched only while someone watches and can take about 20 s per segment, so look once more before calling a camera stuck.
+const SLOW_WAIT = 30000;
+const stuck = pending.filter(row => row.status === 'not_advancing');
+if (stuck.length) {
+  await pause(SLOW_WAIT);
+  await sampleAgain(stuck);
+}
+for (const row of pending) {
+  row.leaf = row.leaf.split('?')[0];
+  row.lastSegment = row.lastSegment?.split('?')[0];
+}
 
 // Cameras marked offline in the committed catalog (not by the scraper) are still checked, so a recovery shows up, but their failures are not news.
 for (const row of rows.filter(row => row.markedOffline)) {
