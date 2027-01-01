@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { Resort } from "@/lib/types";
 

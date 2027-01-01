@@ -228,7 +228,6 @@ def generate_preview_image(weather_data, resorts):
   draw = ImageDraw.Draw(image)
 
   margin_x = int(width * 0.083)
-  margin_y = int(height * 0.048)
   title_y = int(height * 0.07)
   date_y = int(height * 0.135)
   separator_y = int(height * 0.183)
@@ -753,9 +752,7 @@ def main():
   fetch_tasks = []
   for resort in resorts:
     resort_name = resort.get("name", "")
-    resort_id = resort.get("id", "")
     coordinates = resort.get("coordinates", [])
-    weather_link = resort.get("weather_link")
     is_north_korea = resort.get("is_north_korea", False)
     if resort.get('fetch_weather', True) is False:
       continue

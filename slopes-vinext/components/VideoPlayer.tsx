@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import { loadVideoJs } from "@/lib/libraries";
 import { useI18n } from "@/lib/i18n";
 import { getYoutubeId, sanitizeForFilename, formatTimestamp, saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame, relayImageUrl, relayVideoUrl, hasTimelapse, loadTimelapseManifest, openTimelapse, timelapseBase } from "@/lib/utils";

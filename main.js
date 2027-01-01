@@ -1168,6 +1168,17 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
   }
 
+  async function showResortWeather(resortId) {
+    try {
+      if (!weatherData?.length) {
+        const response = await fetch(`weather.json?v=${Date.now()}`);
+        if (!response.ok) return;
+        weatherData = await response.json();
+      }
+      updateWeatherDisplay(resortId);
+    } catch (error) { console.error('Error loading weather data:', error); }
+  }
+
   function updateWeatherDisplay(resortId) {
     if (!weatherData || weatherData.length === 0) return;
 
@@ -1368,19 +1379,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           targetSection.classList.add('active');
           renderSlopeMapCard(resortId);
         }
-        if (weatherData && weatherData.length > 0) {
-          updateWeatherDisplay(resortId);
-        } else {
-          fetch('weather.json?v=' + new Date().getTime())
-            .then(response => (response.ok ? response.json() : null))
-            .then(loaded => {
-              if (loaded) {
-                weatherData = loaded;
-                updateWeatherDisplay(resortId);
-              }
-            })
-            .catch(error => console.error('Error loading weather data:', error));
-        }
+        showResortWeather(resortId);
       } else if (resortMenuItem) {
         document.querySelectorAll('.menu-item').forEach(mi => mi.classList.remove('active'));
         resortMenuItem.classList.add('active');
@@ -1473,27 +1472,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           }
         }
 
-        if (weatherData && weatherData.length > 0) {
-          updateWeatherDisplay(resortId);
-        } else {
-          fetch('weather.json?v=' + new Date().getTime())
-            .then(response => {
-              if (!response.ok) {
-                console.warn('Weather data not available');
-                return null;
-              }
-              return response.json();
-            })
-            .then(data => {
-              if (data) {
-                weatherData = data;
-                updateWeatherDisplay(resortId);
-              }
-            })
-            .catch(error => {
-              console.error('Error loading weather data:', error);
-            });
-        }
+        showResortWeather(resortId);
       }
     } finally {
       setTimeout(() => {

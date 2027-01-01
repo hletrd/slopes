@@ -1103,7 +1103,7 @@ export function App({
   const { quadSelections, updateQuadSelection, isOpen: quadOpen, open: openQuad, close: closeQuad, reloadQuadSelections } = useQuadView();
   const { t, language, setLanguage, getResortName: getResortNameI18n, getWebcamName: getWebcamNameI18n } = useI18n();
   useServiceWorker();
-  const { canInstall, promptInstall, isStandalone } = usePWAInstall();
+  const { canInstall, promptInstall } = usePWAInstall();
 
   const [resorts, setResorts] = useState<Resort[]>([]);
   const [weatherData, setWeatherData] = useState<WeatherLocation[]>([]);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { ResortSlopeStatus } from "@/lib/types";
 import { useResortBookmarks } from "@/hooks/useResortBookmarks";
