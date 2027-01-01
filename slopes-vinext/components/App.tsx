@@ -12,6 +12,7 @@ import { getResortWebcams } from "@/lib/utils";
 import type { Resort, SlopeStatusData, WeatherLocation, WebcamLink } from "@/lib/types";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { WeatherDisplay, AllResortsWeather } from "@/components/WeatherDisplay";
+import { WeatherNotice } from "@/components/WeatherNotice";
 import { WeatherMapCard } from "@/components/WeatherMapCard";
 import { SlopeStatus } from "@/components/SlopeStatus";
 import { SlopeMap } from "@/components/SlopeMap";
@@ -1469,6 +1470,7 @@ export function App({
 
       {/* Main content */}
       <div className="main-content" id="main-content">
+        <WeatherNotice weatherData={weatherData} />
         {resortsLoading && showHome && (
           <div className="d-flex justify-content-center p-5">
             <div className="spinner-border" role="status">

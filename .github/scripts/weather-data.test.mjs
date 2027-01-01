@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { latestWeather, weatherValue, weatherTimeParts, isWeatherStale, forecastLocations, wetBulbTemperature, canMakeSnow } from '../../weather-data.mjs';
+import { latestWeather, weatherValue, weatherTimeParts, isWeatherStale, weatherOutageSince, forecastLocations, wetBulbTemperature, canMakeSnow } from '../../weather-data.mjs';
 
 const now = Date.parse('2026-11-21T04:40:00+09:00');
 test('legacy header and missing latest rows cannot replace real observations', () => {
@@ -93,4 +93,14 @@ test('forecasts carry humidity and the wet-bulb temperature derived from it', ()
   assert.equal(second.wet_bulb, null);
   assert.equal(third.humidity, null);
   assert.equal(third.wet_bulb, null);
+});
+test('an outage is most places stale while others still update', () => {
+  const at = minutes => ({ data: [{ time: new Date(now - minutes * 60000).toISOString(), temperature: -3 }] });
+  const time = minutes => new Date(now - minutes * 60000).toISOString();
+  assert.equal(weatherOutageSince([at(10), at(200), at(180), at(240)], now), time(180));
+  assert.equal(weatherOutageSince([at(10), at(20), at(180)], now), null);
+  assert.equal(weatherOutageSince([at(10), at(180)], now), null);
+  assert.equal(weatherOutageSince([at(180), at(200)], now), null);
+  assert.equal(weatherOutageSince([], now), null);
+  assert.equal(weatherOutageSince(null, now), null);
 });

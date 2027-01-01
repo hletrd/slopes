@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     { relayVideoUrl, relayImageUrl },
     { BOOKMARKS_CHANGED, resortBookmarks, toggleResortBookmark },
     { saveImage, canCaptureTab, captureTab, youtubeThumbnail, vivaldiFrame, videoFrame },
-    { latestWeather, isWeatherStale, weatherTimeParts, forecastLocations, wetBulbTemperature, canMakeSnow },
+    { latestWeather, isWeatherStale, weatherOutageSince, weatherTimeParts, forecastLocations, wetBulbTemperature, canMakeSnow },
     { SLOPE_SESSIONS, currentOperatingPhase, formatStatusTime, isStatusVisible, itemDisplayName, levelClass, scheduleSlots, sortStatusItems },
     { hasTimelapse, loadTimelapseManifest, openTimelapse, timelapseBase },
     { applyReorders },
@@ -995,8 +995,18 @@ document.addEventListener('DOMContentLoaded', async function () {
     return wrapper;
   }
 
+  function updateWeatherNotice() {
+    const notice = document.getElementById('weatherNotice');
+    if (!notice) return;
+    // A browser may hold the previous weather-data.mjs for up to ten minutes after a deploy.
+    const since = weatherOutageSince?.(weatherData);
+    notice.hidden = !since;
+    if (since) notice.innerHTML = t('weather.outageNotice', weatherTimeParts(since));
+  }
+
   function updateAllResortsWeather() {
     if (!weatherData || weatherData.length === 0) return;
+    updateWeatherNotice();
     if (!data || data.length === 0) return;
 
     const defaultMessage = document.getElementById('default-message');

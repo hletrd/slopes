@@ -51,6 +51,15 @@ export function isWeatherStale(point, now = Date.now()) {
   return now - Date.parse(point.time) > 2 * 60 * 60 * 1000;
 }
 
+// When most places have gone stale while others still update, the KMA source is down: returns the newest time among the
+// stale ones, or null. Everything stale at once means this copy is old (offline, a sleeping tab), not that KMA failed.
+export function weatherOutageSince(locations, now = Date.now()) {
+  const points = (locations || []).map(location => latestWeather(location, now)).filter(Boolean);
+  const stale = points.filter(point => isWeatherStale(point, now));
+  if (stale.length === points.length || stale.length * 2 <= points.length) return null;
+  return stale.reduce((newest, point) => Date.parse(point.time) > Date.parse(newest) ? point.time : newest, stale[0].time);
+}
+
 export function weatherTimeParts(time) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
