@@ -954,7 +954,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     icon.className = 'bi bi-thermometer-snow';
     span.append(icon, `${t('weather.wetBulbShort')} ${wetBulb.toFixed(1)}°C`);
     // A small check marks conditions cold and dry enough; the tooltip and screen readers say what it means.
-    if (canMakeSnow(wetBulb)) {
+    // Outdated observations get no mark.
+    if (canMakeSnow(wetBulb) && !isWeatherStale(data)) {
       const mark = document.createElement('i');
       mark.className = 'bi bi-check-lg snowmaking-ok';
       mark.setAttribute('aria-hidden', 'true');

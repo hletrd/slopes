@@ -24,12 +24,12 @@ function WeatherMetric({ className, icon, value, unit, decimals = 1, title }: We
 }
 
 // Snowmaking depends on the wet-bulb temperature, which humidity alone does not tell. A small check marks conditions
-// cold and dry enough; the tooltip and screen readers say what it means.
+// cold and dry enough; the tooltip and screen readers say what it means. Outdated observations get no mark.
 function WetBulbMetric({ data }: { data: WeatherDataPoint }) {
   const { t } = useI18n();
   const wetBulb = wetBulbTemperature(data.temperature, data.humidity);
   if (wetBulb === null) return null;
-  const ok = canMakeSnow(wetBulb);
+  const ok = canMakeSnow(wetBulb) && !isWeatherStale(data);
   return (
     <span className="wet-bulb" title={ok ? `${t('weather.wetBulb')} (${t('weather.snowmakingOk')})` : t('weather.wetBulb')}>
       <i className="bi bi-thermometer-snow" />
