@@ -10,7 +10,7 @@
   'use strict';
 
   // ========================================================================
-  //  MD5 (RFC 1321) — needed for WESP login authentication (level 1)
+  //  MD5 (RFC 1321): needed for WESP login authentication (level 1)
   // ========================================================================
 
   const md5 = (function() {
@@ -217,7 +217,7 @@
   }
 
   // ========================================================================
-  //  WespConnection — single WebSocket with full WESP protocol
+  //  WespConnection: single WebSocket with full WESP protocol
   // ========================================================================
 
   class WespConnection {
@@ -308,7 +308,7 @@
       this._sendVideoStart();
     }
 
-    // — WebSocket handlers —
+    // WebSocket handlers
 
     _onOpen() {
       if (this._connectTimer) { clearTimeout(this._connectTimer); this._connectTimer = null; }
@@ -359,7 +359,7 @@
       }
     }
 
-    // — Login —
+    // Login
 
     async _handleLogin(hdr, data) {
       if (hdr.transmit === Transmit.RES) {
@@ -393,7 +393,7 @@
       }
     }
 
-    // — Handshake sequence —
+    // Handshake sequence
 
     _handleOpenSite(hdr) {
       if (hdr.transmit === Transmit.RES) {
@@ -465,7 +465,7 @@
       }
     }
 
-    // — Video streaming —
+    // Video streaming
 
     _handleServiceStart(hdr, data) {
       if (hdr.transmit === Transmit.RES) {
@@ -523,7 +523,7 @@
       }
     }
 
-    // — Send helpers —
+    // Send helpers
 
     _send(buf) {
       if (this.ws && this.ws.readyState === this.WebSocket.OPEN) this.ws.send(buf);
@@ -598,7 +598,7 @@
   }
 
   // ========================================================================
-  //  MonitorUIController — API-compatible with original WespJSSDK
+  //  MonitorUIController: API-compatible with original WespJSSDK
   // ========================================================================
 
   // Global cache: once decrypted, reuse across instances (same page lifecycle)
@@ -771,7 +771,7 @@
   };
 
   // ========================================================================
-  //  Export — same shape as original WespJSSDK for drop-in compatibility
+  //  Export: same shape as original WespJSSDK for drop-in compatibility
   // ========================================================================
 
   if (typeof module !== 'undefined' && module.exports) {
