@@ -948,7 +948,7 @@ function HomeContent({
       style={{ display: active ? undefined : "none" }}
     >
       <div className="text-center p-4">
-        <h2>{t("home.title")}</h2>
+        <h1 className="h2">{t("home.title")}</h1>
         <p className="lead" style={{ fontSize: "1.1rem" }}>
           {t("nav.selectResort")}
         </p>
@@ -1076,9 +1076,9 @@ function HomeContent({
 const Footer = React.memo(function Footer() {
   const { t } = useI18n();
   return (
-    <div className="footer">
+    <footer className="footer">
       {t("footer.disclaimer")}
-    </div>
+    </footer>
   );
 });
 
@@ -1454,7 +1454,7 @@ export function App({
       />
 
       {/* Main content */}
-      <div className="main-content" id="main-content">
+      <main className="main-content" id="main-content">
         <WeatherNotice weatherData={weatherData} />
         {resortsLoading && showHome && (
           <div className="d-flex justify-content-center p-5">
@@ -1632,7 +1632,7 @@ export function App({
             )}
           </div>
         )}
-      </div>
+      </main>
 
       <Footer />
     </>
