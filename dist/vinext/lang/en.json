@@ -69,7 +69,7 @@
   "weather": {
     "openHomepage": "Open the {name} website",
     "allResortsTitle": "Weather at All Resorts",
-    "outageNotice": "<strong>Weather delayed</strong> The Korea Meteorological Administration's server is not responding, so most resorts show weather from {month}/{day} {hours}:{minutes} KST or earlier. It will update by itself once the server recovers.",
+    "outageNotice": "Weather updates delayed by a KMA server outage (as of {month}/{day} {hours}:{minutes} KST)",
     "kmaData": "Based on KMA data",
     "resortData": "Based on resort data",
     "resortProvided": "Resort provided",
